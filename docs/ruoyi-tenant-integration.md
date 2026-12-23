@@ -159,3 +159,12 @@ class MomPlatformIntegrationConfiguration {
 
 
 统一引入入口：`MomPlatformSecurityConfiguration` 会导入 `MomTenantMybatisConfiguration` 和 `MomTenantRequestConfiguration`。宿主仍需提供 `AuthenticatedUserIdProvider`，并显式将 `TenantContextInterceptor` 注册到认证之后的 MOM API 路径。
+
+
+## 9. 数据库组织授权查询
+
+新增 `JdbcOrganizationAuthorizationService`，从 `mom_org` 与 `mom_user_org_grant` 读取当前租户、当前登录用户的组织树和授权，并调用 `OrganizationScopeResolver` 解析 SELF/SUBTREE 范围。对外方法只从 `TenantContext.require()` 取得身份，不接受调用方传入的 tenantId/userId；`requireAccess(targetOrgId)` 对无授权、禁用组织和无效组织树失败关闭。
+
+已补充 H2/MySQL 模式测试：SELF 不包含子级、SUBTREE 只包含启用节点、无授权默认拒绝、其他租户授权不生效、授权指向禁用节点拒绝。H2 测试用于快速验证 SQL 映射和策略，不替代正式 MySQL 8 集成测试。
+
+业务服务在读取/修改组织资源前必须调用 `requireAccess(targetOrgId)`，并在查询列表时使用 `accessibleOrganizationIds()` 限定组织范围。仅调用租户 SQL 拦截器并不能代替组织数据权限。
