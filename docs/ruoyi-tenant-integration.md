@@ -1,0 +1,73 @@
+# RuoYi-Vue-Plus 认证与 MyBatis 租户隔离接入记录
+
+> 状态：适配设计已根据固定上游源码核查；生产接入尚未完成。本文不代表租户隔离已经启用。
+
+## 1. 固定基线与核查范围
+
+- 上游仓库：`dromara/RuoYi-Vue-Plus`
+- 固定提交：`835246ebeb7b70ee9b5c9b8dd20c935f736be4d2`
+- 版本：根 POM 声明 RuoYi-Vue-Plus 6.1.0、JDK 21、Spring Boot 4.1.2、MyBatis-Plus 3.5.18、Sa-Token 1.46.0。
+- MOM 后端以 Git 子模块固定该提交，不直接修改上游子模块文件。
+
+## 2. 已核实的接入点
+
+### 2.1 登录态
+
+上游登录用户对象：`ruoyi-api/src/main/java/org/dromara/system/api/model/LoginUser.java`。
+
+当前对象包含 `userId`、`deptId`、角色、岗位和权限等字段，但没有 MOM 的 `tenantId`、租户成员状态或当前组织授权集合。不能把 `deptId` 当作租户 ID，也不能把部门数据权限直接当作 MOM 组织授权。
+
+登录用户组装入口：`ruoyi-admin/src/main/java/org/dromara/web/service/SysLoginService.java` 的 `buildLoginUser(SysUserVo)`。后续应通过 MOM 租户成员服务验证用户可进入的租户，并建立独立的租户选择/切换流程。租户选择值即使来自 Header，也必须在服务端查询并验证 `userId + tenantId + membership status`，不能直接信任客户端值。
+
+### 2.2 请求认证
+
+上游认证入口：`ruoyi-common/ruoyi-common-security/src/main/java/org/dromara/common/security/config/SecurityConfig.java`。
+
+其 Sa-Token MVC 拦截器执行 `StpUtil.checkLogin()`、校验 clientId 与 token 扩展信息。MOM 租户上下文必须在认证成功后建立，并在请求结束时关闭；未认证请求、健康检查、登录/租户选择等排除路径不得意外获得租户业务上下文。
+
+实施时应使用独立适配配置，明确与 SaInterceptor 的执行顺序，并用 MockMvc 集成测试证明：无登录态、无租户、租户成员无效、租户停用均不能进入租户业务服务。不得在静态工具类中读取未经验证的 Header 来创建上下文。
+
+### 2.3 MyBatis-Plus
+
+上游配置：`ruoyi-common/ruoyi-common-mybatis/src/main/java/org/dromara/common/mybatis/config/MybatisPlusConfig.java`。
+
+固定提交当前 `MybatisPlusInterceptor` 顺序为：
+1. `PlusDataPermissionInterceptor`
+2. `PaginationInnerInterceptor`
+3. `OptimisticLockerInnerInterceptor`
+
+实际没有注册 `TenantLineInnerInterceptor`。源码注释中提到插件能力不等于已经启用。
+
+MOM 集成应由受控配置扩展拦截器链，租户过滤先于组织数据权限与分页执行。租户条件必须从已验证的 `TenantContext` 取得；缺少上下文时租户业务 SQL 应失败关闭，而不是退化为不过滤。插入操作必须校验/注入当前 tenant_id。全局表白名单必须极少、显式、可审计。
+
+## 3. 建议的集成边界
+
+保持 `mom-platform-security` 为不依赖 RuoYi 的纯 Java 安全核心；另建 MOM 适配层承接框架耦合：
+
+- Sa-Token / Spring MVC 适配：解析登录用户、验证租户成员、建立和关闭 TenantContext。
+- MyBatis-Plus 适配：TenantLineHandler、租户字段注入与全局表策略。
+- 组织范围适配：从可信组织表与授权表加载数据，调用 OrganizationScopeResolver。
+- 异步适配：线程池、定时任务、消息消费者、导出任务显式传递 TenantContextSnapshot。
+- 审计适配：记录用户、租户、组织、操作、对象与跨租户运维原因。
+
+不得把 MOM 适配代码直接提交到上游子模块；通过 MOM 自有模块和受控配置扩展。
+
+## 4. 必须完成的集成测试
+
+| 范围 | 用例 | 预期 |
+|---|---|---|
+| 请求认证 | 未登录访问租户 API | 401/拒绝，无 TenantContext |
+| 租户成员 | 用户选择非成员租户 | 拒绝 |
+| 租户状态 | 租户停用或成员禁用 | 拒绝 |
+| 请求清理 | 请求成功、异常、超时 | ThreadLocal 均清理 |
+| SQL 查询 | A 租户查询 B 租户记录 | 无数据 |
+| SQL 写入 | A 租户更新/删除 B 记录 | 拒绝或影响 0 行 |
+| SQL 插入 | 请求体伪造 tenant_id | 服务端覆盖或拒绝 |
+| SQL 组合 | JOIN、子查询、分页、批量、XML、原生 SQL | 不得跨租户 |
+| 组织范围 | 租户内未授权工厂 | 无数据/拒绝 |
+| 异步 | 线程池任务执行后复用线程 | 不发生上下文泄漏 |
+| 全局表 | 访问全局字典/配置表 | 仅显式白名单允许 |
+
+## 5. 上线门槛
+
+在上述适配代码、集成测试、迁移脚本与审计链路合并并通过 CI 之前，MOM 仍处于“租户安全基础构件已开发、框架隔离尚未接通”的状态。不得把当前进度标记为多租户生产可用。

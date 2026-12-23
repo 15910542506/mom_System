@@ -56,6 +56,7 @@ git submodule update --init --recursive
 - [工程基线与上游接入记录](docs/engineering-baseline.md)
 - [数据库初始化设计](db/migration/V001__mom_platform_base.sql)
 - [租户隔离设计](docs/tenant-isolation-design.md)
+- [RuoYi 认证与 MyBatis 租户隔离接入记录](docs/ruoyi-tenant-integration.md)
 - [租户成员模型](docs/tenant-membership-model.md)
 - [离线 License 规范](docs/offline-license-spec.md)
 - [工作流平台设计](docs/workflow-platform-design.md)
