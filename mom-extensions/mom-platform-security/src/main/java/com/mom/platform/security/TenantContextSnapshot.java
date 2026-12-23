@@ -27,7 +27,7 @@ public record TenantContextSnapshot(TenantIdentity identity) {
     }
 
     private void runWithContext(Runnable task) {
-        TenantIdentity previous = TenantContext.detach();
+        TenantContext.Frame previous = TenantContext.detach();
         try (TenantContext.Scope ignored = TenantContext.open(identity)) {
             task.run();
         } finally {
@@ -36,7 +36,7 @@ public record TenantContextSnapshot(TenantIdentity identity) {
     }
 
     private <T> T callWithContext(Callable<T> task) throws Exception {
-        TenantIdentity previous = TenantContext.detach();
+        TenantContext.Frame previous = TenantContext.detach();
         try (TenantContext.Scope ignored = TenantContext.open(identity)) {
             return task.call();
         } finally {
