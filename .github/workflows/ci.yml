@@ -60,3 +60,19 @@ jobs:
       - name: Build frontend
         working-directory: frontend/plus-ui
         run: pnpm build
+
+  license:
+    name: Offline License verification tests (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run License verifier tests
+        working-directory: mom-extensions/mom-license
+        run: mvn -B test
