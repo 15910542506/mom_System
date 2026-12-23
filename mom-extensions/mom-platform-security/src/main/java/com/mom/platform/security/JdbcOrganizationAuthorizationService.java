@@ -17,7 +17,8 @@ public final class JdbcOrganizationAuthorizationService {
         this.jdbcTemplate = jdbcTemplate;
     }
 
-    public Set<Long> accessibleOrganizationIds(TenantIdentity identity) {
+    public Set<Long> accessibleOrganizationIds() {
+        TenantIdentity identity = TenantContext.require();
         List<OrganizationNode> nodes = jdbcTemplate.query("""
             SELECT tenant_id, id, parent_id, org_status, deleted
               FROM mom_org
@@ -45,8 +46,8 @@ public final class JdbcOrganizationAuthorizationService {
         return OrganizationScopeResolver.resolve(identity, nodes, grants);
     }
 
-    public void requireAccess(TenantIdentity identity, long targetOrgId) {
-        if (targetOrgId <= 0 || !accessibleOrganizationIds(identity).contains(targetOrgId)) {
+    public void requireAccess(long targetOrgId) {
+        if (targetOrgId <= 0 || !accessibleOrganizationIds().contains(targetOrgId)) {
             throw new SecurityException("Organization access denied");
         }
     }
