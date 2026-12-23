@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -44,7 +43,8 @@ class LicenseVerifierTest {
     @Test
     void rejectsExpiredLicense() throws Exception {
         KeyPair pair = keyPair();
-        byte[] payload = payloadJson().toString().replace("2027-12-23T12:00:00Z", "2026-12-23T11:59:59Z")
+        byte[] payload = new String(payloadJson(), StandardCharsets.UTF_8)
+            .replace("2027-12-23T12:00:00Z", "2026-12-23T11:59:59Z")
             .getBytes(StandardCharsets.UTF_8);
         LicenseValidationException ex = assertThrows(
             LicenseValidationException.class, () -> verifier(pair).verify(envelope(pair, payload)));

@@ -1,6 +1,7 @@
 package com.mom.license;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import java.security.KeyFactory;
 import java.security.Signature;
@@ -36,6 +37,7 @@ public final class LicenseVerifier {
         String machineFingerprint
     ) {
         this.objectMapper = Objects.requireNonNull(objectMapper);
+        this.objectMapper.registerModule(new JavaTimeModule());
         this.clock = Objects.requireNonNull(clock);
         this.expectedProductCode = requireText(expectedProductCode, "expectedProductCode");
         this.expectedCustomerCode = requireText(expectedCustomerCode, "expectedCustomerCode");
