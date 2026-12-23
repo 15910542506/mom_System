@@ -30,7 +30,9 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         try {
             statement = CCJSqlParserUtil.parse(sql);
         } catch (Exception ex) {
-            if (sql != null && sql.toLowerCase(Locale.ROOT).contains("insert")\n                && sql.toLowerCase(Locale.ROOT).contains("mom_")) {
+            if (sql != null
+                && sql.toLowerCase(Locale.ROOT).contains("insert")
+                && sql.toLowerCase(Locale.ROOT).contains("mom_")) {
                 throw new IllegalStateException("Unable to validate MOM INSERT tenant column", ex);
             }
             return;
@@ -65,12 +67,12 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         if (tableName == null) {
             return "";
         }
-        String normalized = tableName.replace("`", "").replace("\"", "").trim().toLowerCase(Locale.ROOT);
+        String normalized = tableName.replace("`", "").trim().toLowerCase(Locale.ROOT);
         int dot = normalized.lastIndexOf('.');
         return dot >= 0 ? normalized.substring(dot + 1) : normalized;
     }
 
     private String unquote(String identifier) {
-        return identifier == null ? "" : identifier.replace("`", "").replace("\"", "").trim();
+        return identifier == null ? "" : identifier.replace("`", "").trim();
     }
 }
