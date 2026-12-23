@@ -92,3 +92,29 @@ jobs:
       - name: Run platform security tests
         working-directory: mom-extensions/mom-platform-security
         run: mvn -B test
+
+
+  ruoyi-integration:
+    name: RuoYi MOM integration compile (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: framework/ruoyi-vue-plus/**/pom.xml
+      - name: Install pinned RuoYi reactor
+        working-directory: framework/ruoyi-vue-plus
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -DskipTests install
+      - name: Install MOM security core
+        run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+      - name: Test MOM RuoYi adapter
+        run: mvn -B -f mom-extensions/mom-ruoyi-integration/pom.xml test

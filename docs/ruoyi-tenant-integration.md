@@ -187,3 +187,16 @@ class MomPlatformIntegrationConfiguration {
 已增加 SQL 解析单元测试，覆盖显式伪造租户列拒绝、缺少租户列的 INSERT 放行、无列清单 INSERT 拒绝、UPDATE 租户字段篡改拒绝、正常 UPDATE 放行、缺少租户上下文拒绝，以及全局/非 MOM 表排除。提交 `2dcfc117bfab52a587162528ca472ae45f620978` 的四项 CI job 均成功。
 
 **边界与未覆盖项**：当前 Guard 仅作用于经过 MyBatis `StatementHandler` 的、可由 JSQLParser 识别的单条 INSERT/UPDATE；不能覆盖直接 JDBC、存储过程、数据库触发器、外部批量导入、多语句/特殊方言 SQL 等通道。DELETE/SELECT 的租户条件依赖 `TenantLineInnerInterceptor` 在宿主应用实际挂载。JOIN、子查询、动态表名、XML Mapper、`@InterceptorIgnore` 与原生 SQL 必须通过真实 MySQL 8 集成测试；禁止业务 Mapper 无审批关闭租户插件。
+
+
+## 11. RuoYi 认证适配模块
+
+新增独立模块 `mom-ruoyi-integration`，不修改上游 Git 子模块：
+
+- `RuoYiAuthenticatedUserIdProvider` 直接调用固定上游 `org.dromara.common.satoken.utils.LoginHelper.getUserId()`。已核对该方法返回 `Long`，从 Sa-Token token extra 读取用户 ID；未登录/缺失身份会失败关闭。
+- `MomRuoYiIntegrationConfiguration` 提供明确的 `@Import` 入口，导入 MOM 平台安全配置，并在宿主未自定义时提供上述认证用户适配 Bean。
+- 模块依赖固定 `ruoyi-common-satoken:6.1.0`，构建时先安装固定上游 Maven reactor，再安装 MOM 安全核心，最后编译本适配模块。
+
+宿主仍必须把 `TenantContextInterceptor` 注册到 MOM 租户业务路径，并确保执行顺序晚于 RuoYi Sa-Token 认证拦截器。当前适配模块不擅自重排上游 MVC 拦截器，避免顺序猜测导致未认证请求打开租户上下文。该顺序必须由宿主 MockMvc 集成测试验证。
+
+该模块只完成身份适配代码和显式装配入口，不代表宿主应用已经导入配置，也不代表 SQL 租户隔离已在运行时生效。
