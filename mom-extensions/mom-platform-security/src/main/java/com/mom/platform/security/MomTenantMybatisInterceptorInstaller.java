@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Installs MOM tenant filtering as the first MyBatis-Plus inner interceptor.
- * Tenant filtering must run before upstream data-permission and pagination handlers.
+ * Installs MOM's insert guard and tenant filtering before upstream data-permission,
+ * pagination, and optimistic-lock handlers.
  */
 public final class MomTenantMybatisInterceptorInstaller {
 
@@ -21,24 +21,43 @@ public final class MomTenantMybatisInterceptorInstaller {
         Objects.requireNonNull(interceptor, "interceptor");
         List<InnerInterceptor> chain = new ArrayList<>(interceptor.getInterceptors());
 
-        int existingIndex = -1;\n        int guardIndex = -1;
-        for (int i = 0; i < chain.size(); i++) {
-            if (chain.get(i) instanceof MomTenantInsertGuardInterceptor) {\n                if (guardIndex >= 0) {\n                    throw new IllegalStateException("Multiple MOM tenant insert guards are configured");\n                }\n                guardIndex = i;\n            }\n            if (chain.get(i) instanceof TenantLineInnerInterceptor) {
-                if (existingIndex >= 0) {
+        InnerInterceptor tenantInterceptor = null;
+        InnerInterceptor insertGuard = null;
+        for (InnerInterceptor candidate : chain) {
+            if (candidate instanceof TenantLineInnerInterceptor) {
+                if (tenantInterceptor != null) {
                     throw new IllegalStateException("Multiple TenantLineInnerInterceptor instances are configured");
                 }
-                existingIndex = i;
+                tenantInterceptor = candidate;
+            }
+            if (candidate instanceof MomTenantInsertGuardInterceptor) {
+                if (insertGuard != null) {
+                    throw new IllegalStateException("Multiple MOM tenant insert guards are configured");
+                }
+                insertGuard = candidate;
             }
         }
 
-        InnerInterceptor tenantInterceptor = existingIndex >= 0
-            ? chain.remove(existingIndex)
-            : new TenantLineInnerInterceptor(new MomTenantLineHandler());
+        chain.removeIf(candidate ->
+            candidate instanceof TenantLineInnerInterceptor
+                || candidate instanceof MomTenantInsertGuardInterceptor);
+
+        if (tenantInterceptor == null) {
+            tenantInterceptor = new TenantLineInnerInterceptor(new MomTenantLineHandler());
+        }
+        if (insertGuard == null) {
+            insertGuard = new MomTenantInsertGuardInterceptor();
+        }
+
         chain.add(0, tenantInterceptor);
+        chain.add(0, insertGuard);
         interceptor.setInterceptors(chain);
 
-        if (interceptor.getInterceptors().get(0) != tenantInterceptor) {
-            throw new IllegalStateException("MOM tenant interceptor must be first in the MyBatis chain");
+        List<InnerInterceptor> installed = interceptor.getInterceptors();
+        if (installed.size() < 2
+            || installed.get(0) != insertGuard
+            || installed.get(1) != tenantInterceptor) {
+            throw new IllegalStateException("MOM insert guard and tenant interceptor must lead the MyBatis chain");
         }
     }
 }
