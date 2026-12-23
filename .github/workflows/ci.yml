@@ -76,3 +76,19 @@ jobs:
       - name: Run License verifier tests
         working-directory: mom-extensions/mom-license
         run: mvn -B test
+
+  platform-security:
+    name: Platform security context tests (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Run platform security tests
+        working-directory: mom-extensions/mom-platform-security
+        run: mvn -B test
