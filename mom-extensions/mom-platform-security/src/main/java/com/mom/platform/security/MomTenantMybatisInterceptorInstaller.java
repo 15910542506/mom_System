@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -18,7 +19,7 @@ public final class MomTenantMybatisInterceptorInstaller {
 
     public static void install(MybatisPlusInterceptor interceptor) {
         Objects.requireNonNull(interceptor, "interceptor");
-        List<InnerInterceptor> chain = interceptor.getInterceptors();
+        List<InnerInterceptor> chain = new ArrayList<>(interceptor.getInterceptors());
 
         int existingIndex = -1;
         for (int i = 0; i < chain.size(); i++) {
@@ -34,8 +35,9 @@ public final class MomTenantMybatisInterceptorInstaller {
             ? chain.remove(existingIndex)
             : new TenantLineInnerInterceptor(new MomTenantLineHandler());
         chain.add(0, tenantInterceptor);
+        interceptor.setInterceptors(chain);
 
-        if (chain.get(0) != tenantInterceptor) {
+        if (interceptor.getInterceptors().get(0) != tenantInterceptor) {
             throw new IllegalStateException("MOM tenant interceptor must be first in the MyBatis chain");
         }
     }
