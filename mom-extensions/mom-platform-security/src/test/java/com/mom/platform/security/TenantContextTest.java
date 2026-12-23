@@ -43,9 +43,9 @@ class TenantContextTest {
     }
 
     @Test
-    void rejectsOutOfOrderScopeClose() {
+    void rejectsOutOfOrderScopeCloseEvenWhenNestedIdentityIsEqual() {
         var outer = TenantContext.open(tenantA);
-        var inner = TenantContext.open(new TenantIdentity(100, 11, 1002));
+        var inner = TenantContext.open(tenantA);
         assertThrows(IllegalStateException.class, outer::close);
         inner.close();
         outer.close();

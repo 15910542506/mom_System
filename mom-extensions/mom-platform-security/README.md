@@ -9,7 +9,8 @@ A small JDK 21 library providing explicit tenant identity scoping and safe propa
 - Wrap request handling in `try (var scope = TenantContext.open(identity)) { ... }`.
 - Capture and propagate identity explicitly with `TenantContextSnapshot.capture().wrap(task)`; do not use `InheritableThreadLocal`.
 - Every pooled-thread task must use a wrapper or start with a clean context. The wrapper restores the worker's previous context even when the task fails.
-- This module does not implement SQL interception, membership lookup, organization-scope resolution, authentication, or audit logging. It is a foundation, not proof that tenant isolation is complete.
+- Organization grants are resolved by `OrganizationScopeResolver` using trusted tenant-local organization nodes and SELF/SUBTREE grants. No grant means no organization access; missing/disabled grant targets and broken/cyclic trees fail closed.
+- This module does not implement SQL interception, membership lookup from the IAM database, authentication, or audit logging. It is a foundation, not proof that tenant isolation is complete.
 
 ## Build
 

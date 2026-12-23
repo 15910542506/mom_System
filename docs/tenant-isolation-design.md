@@ -65,3 +65,6 @@
 ## 9. 已落地的上下文基础库
 
 新增 `mom-extensions/mom-platform-security`，提供不可变 `TenantIdentity`、try-with-resources `TenantContext` 和显式 `TenantContextSnapshot`。当前测试覆盖无上下文拒绝、作用域恢复、嵌套跨租户切换阻断、逆序关闭保护、异步传播与线程上下文恢复。作用域以内部 frame 身份判断 LIFO，避免同租户相同身份嵌套时误关闭。该库尚未接入 RuoYi 登录链、MyBatis SQL 拦截器或组织授权服务；在这些接入和集成测试完成前，不得宣称 P0 租户隔离验收通过。
+
+
+组织范围解析已提供纯 Java 基础实现：从可信组织树与数据库授权记录计算 SELF/SUBTREE 可访问节点集合；无授权返回空集合，授权指向禁用/不存在节点、组织树断链或循环时拒绝继续。此解析器尚需由认证/授权服务提供可信数据，并在服务层和 SQL 查询层强制应用。
