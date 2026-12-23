@@ -18,6 +18,9 @@
 - BI-01 Apache Superset 6.1.0 部署与嵌入 POC。
 - BI-02 数据集、指标语义层、主题数据模型。
 - BI-03 可视化设计器、仪表盘、联动、钻取。
+- BI-03A Monaco 源码编辑器：JavaScript/TypeScript、HTML/CSS、ECharts option、数据映射与实时预览。
+- BI-03B 图表插件 SDK/注册中心：ECharts 默认适配，扩展 AntV G2/G2Plot 等图表引擎；插件 manifest、版本、签名、离线包、启停和回滚。
+- BI-03C 自定义组件沙箱与治理：隔离 iframe/CSP、依赖白名单、静态扫描、审批发布、租户权限与审计。
 - BI-04 多租户/组织 RLS、短期嵌入令牌、导出安全。
 - BI-05 调度订阅、缓存、异步导出和审计。
 - RPT-01 JasperReports 服务模块与 JRXML 模板中心。
