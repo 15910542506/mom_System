@@ -7,18 +7,34 @@
 - 正式仓库：`15910542506/mom_System`
 - 开发分支：`develop`（所有开发先进入此分支，`main` 保持稳定）
 - 后端基础框架：Dromara RuoYi-Vue-Plus **6.1.0**
-- 上游仓库： https://github.com/dromara/RuoYi-Vue-Plus
-- 上游分支：`6.X`
-- 上游基线提交：`835246ebeb7b70ee9b5c9b8dd20c935f736be4d2`
-- 上游版本声明：`pom.xml` 中 `revision=6.1.0`
-- 前端：Vue 3 + TypeScript + Element Plus（采用上游官方 Vue 前端）
+- 后端源码子模块：`framework/ruoyi-vue-plus`
+- 前端源码子模块：`frontend/plus-ui`
+- 后端上游固定提交：`835246ebeb7b70ee9b5c9b8dd20c935f736be4d2`
+- 前端上游固定提交：`8f681f3c758cb0fdaaab13f8ba8d51b50c8acfe1`（6.X-Vue）
 - 部署：私有化部署；支持离线环境
 - 授权：离线 License 文件，客户端公钥验签
 - 租户：多租户；租户内支持多组织/多工厂数据权限
 
-## 技术基线提示
+## 获取完整源码
 
-上游 6.1.0 的 POM 声明 JDK 21、Spring Boot 4.1.2、MyBatis-Plus 3.5.18、Sa-Token 1.46.0。该版本作为当前候选固定基线；正式合入前必须完成 JDK/Maven/前端构建及依赖兼容性验证。不得将未经验证的 `master` 或浮动分支直接作为生产依赖。
+本项目通过 Git Submodule 固定上游源码版本，保留上游独立历史和许可证。首次克隆请使用：
+
+```bash
+git clone --recurse-submodules https://github.com/15910542506/mom_System.git
+cd mom_System
+git checkout develop
+git submodule status
+```
+
+已克隆但未下载子模块时执行：
+
+```bash
+git submodule update --init --recursive
+```
+
+## 技术基线
+
+后端上游固定在 RuoYi-Vue-Plus 6.1.0。其根 POM 声明 JDK 21、Spring Boot 4.1.2、MyBatis-Plus 3.5.18、Sa-Token 1.46.0。前端采用官方 6.X-Vue 分支。上游源码接入后仍须执行干净环境构建、依赖兼容性与安全验证，不能把源码已固定等同于构建已通过。
 
 ## 建设范围
 
@@ -31,7 +47,7 @@
 
 ## 当前状态
 
-当前提交建立 MOM 项目工程规范、架构决策与 P0 数据库初始设计；**这不是已完成的可运行系统**。上游 RuoYi-Vue-Plus 源码接入、模块集成、构建测试与业务功能将按阶段持续提交。
+已建立工程规范、架构决策、P0 数据库初始设计，并将后端和前端上游源码固定为 Git 子模块。**当前尚未执行完整前后端构建，也不是已完成的可运行 MOM 系统。**
 
 ## 文档
 

@@ -1,0 +1,9 @@
+[submodule "framework/ruoyi-vue-plus"]
+	path = framework/ruoyi-vue-plus
+	url = https://github.com/dromara/RuoYi-Vue-Plus.git
+	branch = 6.X
+
+[submodule "frontend/plus-ui"]
+	path = frontend/plus-ui
+	url = https://github.com/CrazyLionCat/plus-ui.git
+	branch = 6.X-Vue
