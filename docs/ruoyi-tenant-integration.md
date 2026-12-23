@@ -88,3 +88,31 @@ MOM 集成应由受控配置扩展拦截器链，租户过滤先于组织数据�
 表命名约束：所有新增租户业务表必须使用 `mom_` 前缀并具有非空 `tenant_id`；任何新增全局表都必须经过安全评审并显式加入白名单。禁止在业务代码中通过 `@InterceptorIgnore(tenantLine = "true")` 绕过隔离。原生 SQL、XML、动态表名和多表 JOIN 必须纳入集成测试。
 
 当前状态：策略组件已提交；CI 尚待针对该提交执行。请求级租户身份建立、成员状态验证、拦截器挂载与端到端隔离仍是未完成项。
+
+
+## 7. 请求级租户适配构件（待宿主应用注册）
+
+在 `mom-platform-security` 中新增了可供宿主应用装配的请求适配构件：
+
+- `JdbcTenantMembershipRepository`：通过服务端 `JdbcTemplate` 联查 `mom_user_tenant` 与 `mom_tenant`，以已认证 userId 和请求租户选择值为查询条件；租户有效期不满足时映射为 `EXPIRED`。客户端租户 Header 仅用于选择，不作为授权凭据。
+- `AuthenticatedUserIdProvider`：由宿主 IAM 适配实现，必须从 Sa-Token/RuoYi 已认证会话获取用户 ID，不得从请求参数或 Header 获取。
+- `TenantContextInterceptor`：在宿主认证拦截器之后，对指定 MOM 租户业务 API 读取 `X-MOM-Tenant-Id`，执行数据库成员校验后才打开 TenantContext；在正常结束、异常结束及 Servlet 异步处理切换时关闭上下文。
+
+宿主装配示意（仅对租户业务 API 注册，且顺序必须在 Sa-Token 登录认证之后）：
+
+```java
+registry.addInterceptor(tenantContextInterceptor)
+    .addPathPatterns("/mom/**")
+    .order(/* after the Sa-Token authentication interceptor */);
+```
+
+当前请求适配层不负责组织授权计算；创建上下文时 orgId 暂置为 0，业务服务仍必须在访问组织资源前调用可信组织授权解析器并校验目标组织。租户 Header 不得被用于绕过组织授权。
+
+**尚未完成的宿主集成事项**：
+1. 在 MOM 自有 Spring Boot 配置中提供 `AuthenticatedUserIdProvider`（通过固定版本 RuoYi 的 `LoginHelper` 获取已认证用户）。
+2. 注册 `JdbcTenantMembershipRepository`、`TenantMembershipValidator` 与 `TenantContextInterceptor` Bean，并明确 Sa-Token 拦截器先执行。
+3. 将 `TenantLineInnerInterceptor(new MomTenantLineHandler())` 实际加入 MyBatis-Plus 拦截器链，且置于数据权限与分页拦截器之前。
+4. 增加基于真实 MySQL/Testcontainers 的端到端测试，覆盖 A/B 租户隔离、伪造 Header、停用成员、过期租户、异常清理、异步 dispatch、JOIN/子查询/原生 SQL。
+5. 对登录、租户选择、健康检查等非租户业务路径显式排除；不允许这些路径隐式创建租户上下文。
+
+因此本节是“请求适配代码已具备、宿主应用尚未装配”的状态，不等同于已经启用生产隔离。
