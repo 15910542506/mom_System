@@ -10,29 +10,33 @@ import static org.junit.jupiter.api.Assertions.*;
 class MomTenantMybatisInterceptorInstallerTest {
 
     @Test
-    void installsTenantInterceptorBeforeExistingHandlers() {
+    void installsInsertGuardAndTenantInterceptorBeforeExistingHandlers() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
 
         MomTenantMybatisInterceptorInstaller.install(interceptor);
 
-        assertEquals(2, interceptor.getInterceptors().size());
-        assertInstanceOf(TenantLineInnerInterceptor.class, interceptor.getInterceptors().get(0));
-        assertInstanceOf(OptimisticLockerInnerInterceptor.class, interceptor.getInterceptors().get(1));
+        assertEquals(3, interceptor.getInterceptors().size());
+        assertInstanceOf(MomTenantInsertGuardInterceptor.class, interceptor.getInterceptors().get(0));
+        assertInstanceOf(TenantLineInnerInterceptor.class, interceptor.getInterceptors().get(1));
+        assertInstanceOf(OptimisticLockerInnerInterceptor.class, interceptor.getInterceptors().get(2));
     }
 
     @Test
-    void movesExistingTenantInterceptorToTheFrontWithoutDuplicatingIt() {
+    void installationIsIdempotentAndPreservesExistingTenantInterceptor() {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
         interceptor.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
         TenantLineInnerInterceptor tenant = new TenantLineInnerInterceptor(new MomTenantLineHandler());
         interceptor.addInnerInterceptor(tenant);
 
         MomTenantMybatisInterceptorInstaller.install(interceptor);
+        MomTenantInsertGuardInterceptor guard =
+            (MomTenantInsertGuardInterceptor) interceptor.getInterceptors().get(0);
         MomTenantMybatisInterceptorInstaller.install(interceptor);
 
-        assertEquals(2, interceptor.getInterceptors().size());
-        assertSame(tenant, interceptor.getInterceptors().get(0));
+        assertEquals(3, interceptor.getInterceptors().size());
+        assertSame(guard, interceptor.getInterceptors().get(0));
+        assertSame(tenant, interceptor.getInterceptors().get(1));
     }
 
     @Test
