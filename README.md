@@ -47,7 +47,7 @@ git submodule update --init --recursive
 
 ## 当前状态
 
-已建立工程规范、架构决策、P0 数据库初始设计，并将后端和前端上游源码固定为 Git 子模块。**当前尚未执行完整前后端构建，也不是已完成的可运行 MOM 系统。**
+已建立工程规范、架构决策、P0 数据库初始设计，并将后端和前端上游源码固定为 Git 子模块。**已增加独立的 Ed25519 License 验签模块与单元测试，并建立对应 CI 测试任务；已补充租户隔离设计和租户成员模型。完整前后端构建、License 模块实际测试及业务模块集成仍待 CI/本地环境验证，因此不是已完成的可运行 MOM 系统。**
 
 ## 文档
 
@@ -55,6 +55,9 @@ git submodule update --init --recursive
 - [开发路线图与验收标准](docs/roadmap.md)
 - [工程基线与上游接入记录](docs/engineering-baseline.md)
 - [数据库初始化设计](db/migration/V001__mom_platform_base.sql)
+- [租户隔离设计](docs/tenant-isolation-design.md)
+- [租户成员模型](docs/tenant-membership-model.md)
+- [离线 License 规范](docs/offline-license-spec.md)
 
 ## 开发约定
 
