@@ -58,6 +58,9 @@ git submodule update --init --recursive
 - [租户隔离设计](docs/tenant-isolation-design.md)
 - [租户成员模型](docs/tenant-membership-model.md)
 - [离线 License 规范](docs/offline-license-spec.md)
+- [工作流平台设计](docs/workflow-platform-design.md)
+- [报表与 BI 平台设计](docs/reporting-bi-platform-design.md)
+- [平台级能力扩展路线图](docs/platform-capabilities-roadmap.md)
 
 ## 开发约定
 

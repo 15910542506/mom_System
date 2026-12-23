@@ -52,7 +52,15 @@
 ## P4 设备、追溯与绩效
 点检、保养、维修、故障管理；产品全流程追溯；OEE、质量、交付与成本分析。
 
-## P5 集成与交付
+## P5 工作流、报表 BI 与集成交付
+
+### P5-A 工作流平台
+Flowable 8 + BPMN 2.0 设计器，覆盖表单、任务中心、审批模式、SLA、通知、监控、版本和租户隔离。详细方案见 [工作流平台设计](workflow-platform-design.md)。
+
+### P5-B 报表与 BI
+Apache Superset 自助 BI + JasperReports 固定格式报表，建设数据集、指标语义层、仪表盘、报表模板、调度导出和租户行级安全。详细方案见 [报表与 BI 平台设计](reporting-bi-platform-design.md)。
+
+### P5-C 集成与交付
 ERP/PLM/WMS/SCADA 接口、设备数据采集、离线安装包、升级回滚、备份恢复、License 签发续期。
 
 ## 当前进度
