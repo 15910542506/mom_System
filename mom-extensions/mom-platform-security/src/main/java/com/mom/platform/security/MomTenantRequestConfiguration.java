@@ -18,6 +18,11 @@ public class MomTenantRequestConfiguration {
     }
 
     @Bean
+    public JdbcOrganizationAuthorizationService momJdbcOrganizationAuthorizationService(JdbcTemplate jdbcTemplate) {
+        return new JdbcOrganizationAuthorizationService(jdbcTemplate);
+    }
+
+    @Bean
     public TenantMembershipValidator momTenantMembershipValidator() {
         return new TenantMembershipValidator();
     }
