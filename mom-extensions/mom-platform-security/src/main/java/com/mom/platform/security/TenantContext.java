@@ -45,7 +45,8 @@ public final class TenantContext {
         else CURRENT.set(frame);
     }
 
-    private record Frame(TenantIdentity identity, Frame parent) {}
+    // Package-private so the snapshot adapter can detach and restore the exact stack frame.
+    record Frame(TenantIdentity identity, Frame parent) {}
 
     public static final class Scope implements AutoCloseable {
         private final Frame previous;
