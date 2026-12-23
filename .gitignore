@@ -1,0 +1,38 @@
+# Java / Maven
+target/
+*.class
+*.log
+*.jar
+*.war
+.mvn/wrapper/maven-wrapper.jar
+
+# Node
+node_modules/
+dist/
+.npm/
+.pnpm-store/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+application-local.yml
+application-prod.yml
+*.pem
+*.key
+*.p12
+*.jks
+license*.json
+!license.example.json
+
+# OS
+.DS_Store
+Thumbs.db
