@@ -71,3 +71,18 @@ MOM 集成应由受控配置扩展拦截器链，租户过滤先于组织数据�
 ## 5. 上线门槛
 
 在上述适配代码、集成测试、迁移脚本与审计链路合并并通过 CI 之前，MOM 仍处于“租户安全基础构件已开发、框架隔离尚未接通”的状态。不得把当前进度标记为多租户生产可用。
+
+
+## 6. 已实现的 MyBatis 租户策略组件（待框架挂载）
+
+在 MOM 自有模块 `mom-platform-security` 中新增：
+
+- `MomTenantLineHandler`：基于 MyBatis-Plus 3.5.18 的 `TenantLineHandler`，租户 ID 只从 `TenantContext.require()` 读取；无上下文时抛出异常，失败关闭。
+- 仅对 `mom_*` 表启用租户谓词；`mom_tenant` 是当前唯一全局 MOM 表，因为它是租户目录且本身没有 `tenant_id`。上游 `sys_*` 等表暂不纳入此处理器，避免在未完成用户/角色迁移前破坏既有平台数据。
+- 新增测试覆盖 MOM 表范围、全局租户目录、从可信上下文取租户 ID、缺少上下文时拒绝。
+
+**挂载动作仍未完成**：固定上游的 `MybatisPlusConfig` 仍需在 MOM 维护的集成分支/配置中将 `new TenantLineInnerInterceptor(new MomTenantLineHandler())` 放在数据权限拦截器之前。不能仅凭 Handler 类存在就宣称 SQL 隔离已经生效。
+
+表命名约束：所有新增租户业务表必须使用 `mom_` 前缀并具有非空 `tenant_id`；任何新增全局表都必须经过安全评审并显式加入白名单。禁止在业务代码中通过 `@InterceptorIgnore(tenantLine = "true")` 绕过隔离。原生 SQL、XML、动态表名和多表 JOIN 必须纳入集成测试。
+
+当前状态：策略组件已提交；CI 尚待针对该提交执行。请求级租户身份建立、成员状态验证、拦截器挂载与端到端隔离仍是未完成项。
