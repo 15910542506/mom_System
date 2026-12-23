@@ -21,9 +21,9 @@ public final class MomTenantMybatisInterceptorInstaller {
         Objects.requireNonNull(interceptor, "interceptor");
         List<InnerInterceptor> chain = new ArrayList<>(interceptor.getInterceptors());
 
-        int existingIndex = -1;
+        int existingIndex = -1;\n        int guardIndex = -1;
         for (int i = 0; i < chain.size(); i++) {
-            if (chain.get(i) instanceof TenantLineInnerInterceptor) {
+            if (chain.get(i) instanceof MomTenantInsertGuardInterceptor) {\n                if (guardIndex >= 0) {\n                    throw new IllegalStateException("Multiple MOM tenant insert guards are configured");\n                }\n                guardIndex = i;\n            }\n            if (chain.get(i) instanceof TenantLineInnerInterceptor) {
                 if (existingIndex >= 0) {
                     throw new IllegalStateException("Multiple TenantLineInnerInterceptor instances are configured");
                 }
