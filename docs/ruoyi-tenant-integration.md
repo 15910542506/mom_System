@@ -77,6 +77,8 @@ MOM 集成应由受控配置扩展拦截器链，租户过滤先于组织数据�
 
 在 MOM 自有模块 `mom-platform-security` 中新增：
 
+- `TenantMembership` 与 `TenantMembershipValidator`：将用户-租户成员状态和租户状态作为独立可信查询结果；只有成员 `ENABLED` 且租户 `ENABLED` 才能生成 `TenantIdentity`。待加入数据库服务层，在创建请求上下文前调用；客户端传入的 tenantId 不能直接构造身份。
+
 - `MomTenantLineHandler`：基于 MyBatis-Plus 3.5.18 的 `TenantLineHandler`，租户 ID 只从 `TenantContext.require()` 读取；无上下文时抛出异常，失败关闭。
 - 仅对 `mom_*` 表启用租户谓词；`mom_tenant` 是当前唯一全局 MOM 表，因为它是租户目录且本身没有 `tenant_id`。上游 `sys_*` 等表暂不纳入此处理器，避免在未完成用户/角色迁移前破坏既有平台数据。
 - 新增测试覆盖 MOM 表范围、全局租户目录、从可信上下文取租户 ID、缺少上下文时拒绝。
