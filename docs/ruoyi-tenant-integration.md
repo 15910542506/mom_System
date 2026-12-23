@@ -116,3 +116,43 @@ registry.addInterceptor(tenantContextInterceptor)
 5. 对登录、租户选择、健康检查等非租户业务路径显式排除；不允许这些路径隐式创建租户上下文。
 
 因此本节是“请求适配代码已具备、宿主应用尚未装配”的状态，不等同于已经启用生产隔离。
+
+
+## 8. Spring 装配实现进展
+
+新增以下宿主适配构件（均位于 MOM 自有安全模块，不修改上游子模块）：
+
+- `MomTenantMybatisInterceptorInstaller`：复制现有内部拦截器列表、确保只有一个租户拦截器，并将 `TenantLineInnerInterceptor` 放在第一个位置后通过 MyBatis-Plus setter 写回。不能直接修改 `getInterceptors()` 返回的只读列表。
+- `MomTenantMybatisConfiguration`：宿主通过 `@Import(MomTenantMybatisConfiguration.class)` 引入后，对现有 `MybatisPlusInterceptor` Bean 执行安装；不会替换上游数据权限、分页和乐观锁配置。
+- `MomTenantRequestConfiguration`：提供 JDBC 成员仓储、成员验证器和请求拦截器 Bean。
+- `LongSupplierAuthenticatedUserIdProvider`：将宿主 IAM 的用户 ID 读取函数适配为认证身份接口；必须传入服务端会话读取函数。
+
+宿主集成示例（示意代码，需放入 MOM 自有 Spring 配置；RuoYi 的 `LoginHelper` 位于 `ruoyi-common-satoken` 模块）：
+
+```java
+@Bean
+AuthenticatedUserIdProvider momAuthenticatedUserIdProvider() {
+    return new LongSupplierAuthenticatedUserIdProvider(() -> {
+        Long id = LoginHelper.getUserId();
+        return id == null ? 0L : id;
+    });
+}
+
+// 在 MOM WebMvcConfigurer 中注册；确保该配置器在 RuoYi SecurityConfig 的 SaInterceptor 之后执行。
+@Override
+public void addInterceptors(InterceptorRegistry registry) {
+    registry.addInterceptor(momTenantContextInterceptor)
+        .addPathPatterns("/mom/**");
+}
+```
+
+MyBatis 配置引入：
+
+```java
+@Import(MomTenantMybatisConfiguration.class)
+@Configuration
+class MomPlatformIntegrationConfiguration {
+}
+```
+
+注意：`@Import` 只有在 MOM 宿主应用实际加载该配置后才生效；当前仓库仍以固定上游源码子模块为基础，尚无独立 MOM Boot 启动模块，因此不能声称生产运行时已自动加载。请求拦截器注册顺序必须通过宿主 MockMvc 测试验证；仅凭配置类声明不能证明 Sa-Token 一定先执行。
