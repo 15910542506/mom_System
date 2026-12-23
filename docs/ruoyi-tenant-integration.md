@@ -170,13 +170,13 @@ class MomPlatformIntegrationConfiguration {
 业务服务在读取/修改组织资源前必须调用 `requireAccess(targetOrgId)`，并在查询列表时使用 `accessibleOrganizationIds()` 限定组织范围。仅调用租户 SQL 拦截器并不能代替组织数据权限。
 
 
-## 10. INSERT 租户字段防伪造
+## 10. INSERT/UPDATE 租户字段防伪造
 
 复核 MyBatis-Plus 3.5.x 租户插件的 INSERT 处理后发现：默认 `ignoreInsert` 在 SQL 已显式包含 `tenant_id` 时会跳过租户列改写。这意味着仅安装 `TenantLineInnerInterceptor` 并不足以阻止调用方提交伪造租户 ID。
 
 为此新增 `MomTenantInsertGuardInterceptor`，并由安装器确保顺序为：
 
-1. `MomTenantInsertGuardInterceptor`：解析 INSERT；对 `mom_*` 租户业务表要求显式列清单，并拒绝 SQL 自带 `tenant_id`。
+1. `MomTenantInsertGuardInterceptor`：解析 INSERT/UPDATE；对 `mom_*` 租户业务表要求 INSERT 显式列清单并拒绝 SQL 自带 `tenant_id`，同时拒绝 UPDATE 修改 `tenant_id`；两类写操作均要求可信租户上下文。
 2. `TenantLineInnerInterceptor`：仅在 SQL 未提供租户列时追加从 `TenantContext` 读取的可信租户 ID。
 3. 上游数据权限、分页、乐观锁等既有拦截器。
 
@@ -184,4 +184,6 @@ class MomPlatformIntegrationConfiguration {
 
 **实体映射约束**：MOM 业务实体的 `tenant_id` 不得由请求 DTO 直接绑定或进入 Mapper INSERT 列清单；推荐将该字段设为仅查询映射（例如 MyBatis-Plus `FieldStrategy.NEVER` 的 insert 策略），由租户插件补入可信值。任何自定义 XML/原生 SQL 都必须满足相同约束。
 
-已增加 SQL 解析单元测试，覆盖显式伪造租户列拒绝、缺少租户列的 INSERT 放行、无列清单 INSERT 拒绝，以及全局/非 MOM 表排除。该测试仍需随 CI 和后续真实 MySQL 集成测试验证。
+已增加 SQL 解析单元测试，覆盖显式伪造租户列拒绝、缺少租户列的 INSERT 放行、无列清单 INSERT 拒绝、UPDATE 租户字段篡改拒绝、正常 UPDATE 放行、缺少租户上下文拒绝，以及全局/非 MOM 表排除。提交 `2dcfc117bfab52a587162528ca472ae45f620978` 的四项 CI job 均成功。
+
+**边界与未覆盖项**：当前 Guard 仅作用于经过 MyBatis `StatementHandler` 的、可由 JSQLParser 识别的单条 INSERT/UPDATE；不能覆盖直接 JDBC、存储过程、数据库触发器、外部批量导入、多语句/特殊方言 SQL 等通道。DELETE/SELECT 的租户条件依赖 `TenantLineInnerInterceptor` 在宿主应用实际挂载。JOIN、子查询、动态表名、XML Mapper、`@InterceptorIgnore` 与原生 SQL 必须通过真实 MySQL 8 集成测试；禁止业务 Mapper 无审批关闭租户插件。

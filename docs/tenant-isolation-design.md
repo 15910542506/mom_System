@@ -68,3 +68,9 @@
 
 
 组织范围解析已提供纯 Java 基础实现：从可信组织树与数据库授权记录计算 SELF/SUBTREE 可访问节点集合；无授权返回空集合，授权指向禁用/不存在节点、组织树断链或循环时拒绝继续。此解析器尚需由认证/授权服务提供可信数据，并在服务层和 SQL 查询层强制应用。
+
+## 10. 写入租户字段防篡改实现状态
+
+`mom-platform-security` 的 `MomTenantInsertGuardInterceptor` 已扩展为 INSERT/UPDATE 写入守卫：MOM 业务 INSERT 必须声明列清单且不得包含 `tenant_id`；MOM 业务 UPDATE 不得赋值 `tenant_id`；两类语句均要求可信 `TenantContext`。守卫位于租户拦截器之前。提交 `2dcfc117bfab52a587162528ca472ae45f620978` 对应 CI 的后端、前端、License、安全测试四项全部通过。
+
+该实现只保护经 MyBatis `StatementHandler` 且能被 JSQLParser 识别的单条 INSERT/UPDATE。它不覆盖直接 JDBC、存储过程、触发器、外部导入、多语句/部分方言语法等路径。DELETE/SELECT 过滤依赖宿主成功挂载租户插件；JOIN、子查询、动态表名、XML/原生 SQL、插件忽略及异步任务仍需真实 MySQL 8 集成测试。当前状态仍为安全组件完成部分加固、宿主集成未完成，不能作为生产隔离验收通过。

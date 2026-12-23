@@ -71,6 +71,8 @@ ERP/PLM/WMS/SCADA 接口、设备数据采集、离线安装包、升级回滚�
 - [ ] 子模块递归克隆与构建验证。
 - [x] MOM 自有安全核心：租户上下文、异步上下文快照、组织授权解析、租户成员状态验证、MyBatis TenantLineHandler 策略、数据库成员查询与请求拦截器适配构件已提交。
 - [x] MOM 安全适配构件：JDBC 成员查询、请求拦截器、Spring Bean 配置、MyBatis 租户拦截器安装器及顺序测试已提交。
+- [x] MOM 写入字段防篡改：拦截 MOM 业务 INSERT 伪造 `tenant_id`，拒绝 UPDATE 修改 `tenant_id`，并要求可信租户上下文；单元测试及 CI 已通过。
+- [ ] MyBatis SQL 全通道审计：DELETE/SELECT、JOIN/子查询、批量、多语句、XML/原生 SQL、插件忽略与 JDBC 绕过仍待 MySQL 8 集成验证。
 - [ ] 将 MOM 自有模块接入正式 Maven 聚合工程并在宿主应用加载配置；Sa-Token 后的请求拦截器注册仍待宿主完成。
 - [ ] 使用真实 MySQL 完成 SQL 租户过滤、组织授权、原生 SQL 与异步请求集成测试。
 - [ ] 完成 MySQL 端到端跨租户/组织隔离测试、审计链路及 P0-02 至 P0-05 生产功能。
