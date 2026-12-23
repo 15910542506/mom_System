@@ -52,32 +52,40 @@ class JdbcOrganizationAuthorizationServiceTest {
     void subtreeGrantIncludesEnabledDescendantsOnly() {
         grant(1, 100, 7, 10, "SUBTREE");
 
-        assertEquals(Set.of(10L, 11L), service.accessibleOrganizationIds(identity));
-        service.requireAccess(identity, 11L);
-        assertThrows(SecurityException.class, () -> service.requireAccess(identity, 12L));
+        try (var scope = TenantContext.open(identity)) {
+            assertEquals(Set.of(10L, 11L), service.accessibleOrganizationIds());
+            service.requireAccess(11L);
+            assertThrows(SecurityException.class, () -> service.requireAccess(12L));
+        }
     }
 
     @Test
     void selfGrantDoesNotIncludeChildren() {
         grant(1, 100, 7, 10, "SELF");
 
-        assertEquals(Set.of(10L), service.accessibleOrganizationIds(identity));
-        assertThrows(SecurityException.class, () -> service.requireAccess(identity, 11L));
+        try (var scope = TenantContext.open(identity)) {
+            assertEquals(Set.of(10L), service.accessibleOrganizationIds());
+            assertThrows(SecurityException.class, () -> service.requireAccess(11L));
+        }
     }
 
     @Test
     void noGrantMeansNoOrganizationAccessAndOtherTenantGrantsAreIgnored() {
         grant(1, 200, 7, 20, "SUBTREE");
 
-        assertTrue(service.accessibleOrganizationIds(identity).isEmpty());
-        assertThrows(SecurityException.class, () -> service.requireAccess(identity, 10L));
+        try (var scope = TenantContext.open(identity)) {
+            assertTrue(service.accessibleOrganizationIds().isEmpty());
+            assertThrows(SecurityException.class, () -> service.requireAccess(10L));
+        }
     }
 
     @Test
     void grantToDisabledNodeFailsClosed() {
         grant(1, 100, 7, 12, "SELF");
 
-        assertThrows(IllegalStateException.class, () -> service.accessibleOrganizationIds(identity));
+        try (var scope = TenantContext.open(identity)) {
+            assertThrows(IllegalStateException.class, service::accessibleOrganizationIds);
+        }
     }
 
     private void grant(long id, long tenantId, long userId, long orgId, String scope) {
