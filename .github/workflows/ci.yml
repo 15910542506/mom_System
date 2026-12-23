@@ -1,0 +1,62 @@
+name: MOM CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mom-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend build (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: framework/ruoyi-vue-plus/**/pom.xml
+      - name: Build upstream backend
+        working-directory: framework/ruoyi-vue-plus
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -DskipTests package
+
+  frontend:
+    name: Frontend build (Node 22 / pnpm)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout with pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.5
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+          cache: pnpm
+          cache-dependency-path: frontend/plus-ui/pnpm-lock.yaml
+      - name: Install dependencies
+        working-directory: frontend/plus-ui
+        run: pnpm install --frozen-lockfile
+      - name: Build frontend
+        working-directory: frontend/plus-ui
+        run: pnpm build
