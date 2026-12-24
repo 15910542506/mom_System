@@ -186,6 +186,7 @@ jobs:
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V007__demo_api_docs_menu.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V008__demo_stroller_manufacturer.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V012__demo_stroller_purchasing.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V013__demo_stroller_purchase_receipt.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/test/V009__manufacturing_inventory_constraints.sql
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_bom_line bl JOIN mom_bom b ON b.tenant_id=bl.tenant_id AND b.id=bl.bom_id WHERE bl.tenant_id=990000000000000001 AND b.bom_code='CI-BOM-FRAME'")" = "1"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_inventory_reservation WHERE tenant_id=990000000000000001 AND reservation_status='RESERVED'")" = "1"
@@ -201,6 +202,11 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_supplier WHERE tenant_id=990000000000000001 AND deleted=0")" = "3"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_purchase_order WHERE tenant_id=990000000000000001 AND order_status='RELEASED'")" = "2"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_purchase_order_line WHERE tenant_id=990000000000000001")" = "2"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_purchase_receipt WHERE tenant_id=990000000000000001 AND receipt_status='POSTED'")" = "1"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_purchase_receipt_line WHERE tenant_id=990000000000000001 AND accepted_quantity=990 AND rejected_quantity=10")" = "1"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_inventory_transaction WHERE tenant_id=990000000000000001 AND source_document_no='PR-202612-001' AND quantity_delta=990")" = "1"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_inventory_balance WHERE tenant_id=990000000000000001 AND material_code='MAT-AL-001' AND warehouse_code='WH-RAW' AND on_hand_quantity=990")" = "1"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_purchase_order WHERE tenant_id=990000000000000001 AND purchase_order_no='PO-202612-001' AND order_status='PARTIAL_RECEIVED'")" = "1"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('mom_supplier','mom_purchase_order','mom_purchase_order_line','mom_purchase_receipt','mom_purchase_receipt_line')")" = "5"
           echo "RuoYi base schema, Warm-Flow, MOM V001-V006, V009 manufacturing/inventory and V011 purchasing schemas, API docs menu and stroller demo tenant applied successfully on MySQL 8"
           
