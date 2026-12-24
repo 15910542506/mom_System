@@ -19,6 +19,7 @@ overlay 将 MOM API 封装复制到 `frontend/plus-ui/src/api/mom`，将页面�
 | 客户档案 | `mom/customer/index` | `/mom/api/v1/customers` |
 | 库存查询 | `mom/inventory/index` | `/mom/api/v1/inventory/balances/**`、`/mom/api/v1/inventory/transactions` |
 | 采购订单 | `mom/purchase-order/index` | `/mom/api/v1/purchase-orders`、`/drafts`、`/{purchaseOrderNo}/release` |
+| 采购收货 | `mom/purchase-receipt/index` | `/mom/api/v1/purchase-receipts`、`/mom/api/v1/purchase-orders/{purchaseOrderNo}` |
 
 页面复用统一主数据表格/编辑组件，保留 RuoYi 现有登录态、Axios 请求拦截器、按钮权限指令和分页组件。后端仍是权限最终执行者；前端按钮隐藏不构成安全边界。
 
@@ -28,4 +29,4 @@ overlay 将 MOM API 封装复制到 `frontend/plus-ui/src/api/mom`，将页面�
 
 ## 当前范围与验收限制
 
-当前首批前端页面覆盖物料、仓库、供应商和客户的列表、新增、编辑，以及库存余额和事务流水查询、采购订单查询/草稿创建/发布；采购草稿页面目前录入单条采购明细。尚未覆盖主数据状态启停交互、多明细采购、收货过账、库存调整/领退料、BOM/工艺、生产、质量、完工入库和销售页面。页面构建成功只证明 Vue/TypeScript 可编译；仍需在完整 RuoYi Admin 宿主启动后验证动态菜单、权限、登录态、API base path 与真实 MySQL 数据。
+当前前端页面覆盖物料、仓库、供应商和客户的列表、新增、编辑，库存余额和事务流水查询，采购订单查询/草稿创建/发布，以及采购收货多明细过账。采购订单草稿页面目前录入单条采购明细；采购收货页面可选择已发布或部分收货订单，按订单行登记本次收货、合格和不合格数量，并调用后端过账接口。尚未覆盖主数据状态启停交互、多明细采购订单、库存调整/领退料、BOM/工艺、生产、质量、完工入库和销售页面。页面构建成功只证明 Vue/TypeScript 可编译；仍需在完整 RuoYi Admin 宿主启动后验证动态菜单、权限、登录态、API base path 与真实 MySQL 数据。
