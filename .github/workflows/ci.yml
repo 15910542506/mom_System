@@ -213,6 +213,23 @@ jobs:
         working-directory: mom-extensions/mom-manufacturing-core
         run: mvn -B -U test
 
+  manufacturing-persistence:
+    name: Manufacturing inventory persistence tests (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: mom-extensions/mom-manufacturing-persistence/pom.xml
+      - name: Verify transactional inventory persistence
+        working-directory: mom-extensions/mom-manufacturing-persistence
+        run: mvn -B test
+
   license:
     name: Offline License verification tests (JDK 17)
     runs-on: ubuntu-latest
