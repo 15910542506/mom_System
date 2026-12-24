@@ -74,3 +74,8 @@
 `mom-platform-security` 的 `MomTenantInsertGuardInterceptor` 已扩展为 INSERT/UPDATE 写入守卫：MOM 业务 INSERT 必须声明列清单且不得包含 `tenant_id`；MOM 业务 UPDATE 不得赋值 `tenant_id`；两类语句均要求可信 `TenantContext`。守卫位于租户拦截器之前。提交 `2dcfc117bfab52a587162528ca472ae45f620978` 对应 CI 的后端、前端、License、安全测试四项全部通过。
 
 该实现只保护经 MyBatis `StatementHandler` 且能被 JSQLParser 识别的单条 INSERT/UPDATE。它不覆盖直接 JDBC、存储过程、触发器、外部导入、多语句/部分方言语法等路径。DELETE/SELECT 过滤依赖宿主成功挂载租户插件；JOIN、子查询、动态表名、XML/原生 SQL、插件忽略及异步任务仍需真实 MySQL 8 集成测试。当前状态仍为安全组件完成部分加固、宿主集成未完成，不能作为生产隔离验收通过。
+
+
+## 异步线程池接入
+
+MOM 安全模块提供 `TenantContextTaskDecorator`，用于 Spring `ThreadPoolTaskExecutor` 的 `setTaskDecorator(...)`。仅在请求/任务已完成认证与租户成员校验后捕获上下文；未携带租户上下文提交的任务执行时会清理工作线程上的残留上下文，不会继承提交线程的其他身份。每个 MOM 异步执行器必须显式配置该装饰器；消息消费者、Quartz/调度器和第三方线程池仍需在消费入口单独建立可信租户上下文，不能假定自动传播。
