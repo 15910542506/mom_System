@@ -119,6 +119,32 @@ class JdbcBomRevisionServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.createDraft(selfLine));
     }
 
+    @Test
+    void findsOnlyReleasedTenantScopedRevisionEffectiveOnProductionDate() {
+        var released = service.createDraft(command(7, "BOM-EFFECTIVE", 3,
+                LocalDate.of(2026, 4, 1), LocalDate.of(2026, 9, 30)));
+        service.release(7, released.bomId(), 9001);
+        var future = service.createDraft(command(7, "BOM-FUTURE", 4,
+                LocalDate.of(2026, 10, 1), null));
+        // Deliberately leave the future revision in DRAFT state.
+        var otherTenant = service.createDraft(command(8, "BOM-OTHER", 3,
+                LocalDate.of(2026, 4, 1), null, "FG-1"));
+        service.release(8, otherTenant.bomId(), 9002);
+
+        var effective = service.findEffective(7, "FG-1", LocalDate.of(2026, 9, 30));
+        assertEquals(1, effective.size());
+        assertEquals(released.bomId(), effective.get(0).bomId());
+        assertEquals("RELEASED", effective.get(0).status());
+        assertEquals(1, effective.get(0).lineCount());
+
+        assertTrue(service.findEffective(7, "FG-1", LocalDate.of(2026, 10, 1)).isEmpty());
+        assertTrue(service.findEffective(7, "FG-1", LocalDate.of(2026, 3, 31)).isEmpty());
+        assertTrue(service.findEffective(8, "FG-1", LocalDate.of(2026, 9, 30)).stream()
+                .anyMatch(row -> row.bomId() == otherTenant.bomId()));
+        assertEquals("DRAFT", new org.springframework.jdbc.core.JdbcTemplate(dataSource)
+                .queryForObject("SELECT bom_status FROM mom_bom WHERE id=?", String.class, future.bomId()));
+    }
+
     private BomRevisionDraftCommand command(long tenant, String code, int revision,
                                              LocalDate from, LocalDate to) {
         return command(tenant, code, revision, from, to, "FG-1");
