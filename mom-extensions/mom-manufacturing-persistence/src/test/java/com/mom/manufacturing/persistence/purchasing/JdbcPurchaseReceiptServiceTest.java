@@ -27,7 +27,7 @@ class JdbcPurchaseReceiptServiceTest {
         JdbcDataSource ds=new JdbcDataSource(); ds.setURL("jdbc:h2:mem:receiving;MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE IF NOT EXISTS mom_supplier(id BIGINT,tenant_id BIGINT,supplier_code VARCHAR(64),supplier_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,supplier_code))");
-        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,material_code))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),base_unit VARCHAR(16),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,material_code))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS mom_warehouse(id BIGINT,tenant_id BIGINT,warehouse_code VARCHAR(64),warehouse_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,warehouse_code))");
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS mom_purchase_order(id BIGINT,tenant_id BIGINT,purchase_order_no VARCHAR(64),supplier_code VARCHAR(64),
@@ -80,7 +80,7 @@ class JdbcPurchaseReceiptServiceTest {
         jdbc.update("DELETE FROM mom_material");
         jdbc.update("DELETE FROM mom_warehouse");
         jdbc.update("INSERT INTO mom_supplier VALUES(1,77,'SUP-01','ENABLED',0)");
-        jdbc.update("INSERT INTO mom_material VALUES(1,77,'MAT-01','ENABLED',0)");
+        jdbc.update("INSERT INTO mom_material VALUES(1,77,'MAT-01','ENABLED','件',0)");
         jdbc.update("INSERT INTO mom_warehouse VALUES(1,77,'WH-01','ENABLED',0)");
         ids=new AtomicLong(100);
         orders=new JdbcPurchaseOrderService(ds,ids::incrementAndGet,clock);

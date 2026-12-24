@@ -147,6 +147,34 @@ public final class ManufacturingApiService {
         return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
     }
 
+    public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(PurchaseOrderDraftRequest request) {
+        TenantIdentity actor=authorized("mom:purchase-order:add");
+        List<com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand.Line> lines=request.lines().stream()
+                .map(line->new com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand.Line(
+                        line.materialCode(),line.warehouseCode(),line.quantity(),line.unitCode(),line.unitPrice(),
+                        line.expectedDate(),line.remark())).toList();
+        return persistence.createPurchaseOrderDraft(new com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand(
+                actor.tenantId(),request.purchaseOrderNo(),request.supplierCode(),request.orderDate(),request.expectedDate(),
+                request.currencyCode(),request.exchangeRate(),actor.userId(),request.remark(),lines));
+    }
+    public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt releasePurchaseOrder(String no) {
+        TenantIdentity actor=authorized("mom:purchase-order:release");
+        return persistence.releasePurchaseOrder(actor.tenantId(),no,actor.userId());
+    }
+    public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt findPurchaseOrder(String no) {
+        TenantIdentity actor=authorized("mom:purchase-order:query");
+        return persistence.findPurchaseOrder(actor.tenantId(),no);
+    }
+    public com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(PurchaseReceiptRequest request) {
+        TenantIdentity actor=authorized("mom:purchase-receipt:add");
+        List<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand.Line> lines=request.lines().stream()
+                .map(line->new com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand.Line(
+                        line.purchaseOrderLineId(),line.receivedQuantity(),line.acceptedQuantity(),line.rejectedQuantity(),line.remark())).toList();
+        return persistence.postPurchaseReceipt(new com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand(
+                actor.tenantId(),request.receiptNo(),request.idempotencyKey(),request.purchaseOrderNo(),
+                request.receivedAt(),actor.userId(),request.remark(),lines));
+    }
+
     private TenantIdentity authorized(String permission) {
         TenantIdentity actor = TenantContext.current().orElseThrow(
                 () -> new ManufacturingAccessDeniedException("Authenticated tenant context is required"));
@@ -154,6 +182,19 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record PurchaseOrderDraftRequest(String purchaseOrderNo,String supplierCode,LocalDate orderDate,
+            LocalDate expectedDate,String currencyCode,java.math.BigDecimal exchangeRate,String remark,
+            List<PurchaseOrderLineRequest> lines) {
+        public PurchaseOrderDraftRequest { lines=List.copyOf(Objects.requireNonNull(lines,"lines")); }
+    }
+    public record PurchaseOrderLineRequest(String materialCode,String warehouseCode,java.math.BigDecimal quantity,
+            String unitCode,java.math.BigDecimal unitPrice,LocalDate expectedDate,String remark) { }
+    public record PurchaseReceiptRequest(String receiptNo,String idempotencyKey,String purchaseOrderNo,
+            java.time.Instant receivedAt,String remark,List<PurchaseReceiptLineRequest> lines) {
+        public PurchaseReceiptRequest { lines=List.copyOf(Objects.requireNonNull(lines,"lines")); }
+    }
+    public record PurchaseReceiptLineRequest(long purchaseOrderLineId,java.math.BigDecimal receivedQuantity,
+            java.math.BigDecimal acceptedQuantity,java.math.BigDecimal rejectedQuantity,String remark) { }
     public record MaterialCreateRequest(String materialCode, String materialName, String materialType, String baseUnit, String specification) { }
     public record MaterialUpdateRequest(String materialName, String materialType, String baseUnit, String specification) { }
     public record WarehouseCreateRequest(String warehouseCode, String warehouseName, Long organizationId) { }

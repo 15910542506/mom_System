@@ -71,6 +71,23 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @PostMapping("/purchase-orders/drafts")
+    public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(
+            @RequestBody ManufacturingApiService.PurchaseOrderDraftRequest request) {
+        return service.createPurchaseOrderDraft(request);
+    }
+    @PostMapping("/purchase-orders/{purchaseOrderNo}/release")
+    public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt releasePurchaseOrder(
+            @PathVariable("purchaseOrderNo") String no) { return service.releasePurchaseOrder(no); }
+    @GetMapping("/purchase-orders/{purchaseOrderNo}")
+    public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt findPurchaseOrder(
+            @PathVariable("purchaseOrderNo") String no) { return service.findPurchaseOrder(no); }
+    @PostMapping("/purchase-receipts")
+    public com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(
+            @RequestBody ManufacturingApiService.PurchaseReceiptRequest request) {
+        return service.postPurchaseReceipt(request);
+    }
+
     @GetMapping("/materials")
     public MasterPage<MaterialReceipt> searchMaterials(
             @RequestParam(value = "keyword", required = false) String keyword,

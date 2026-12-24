@@ -4,6 +4,7 @@ import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.*;
 import com.mom.manufacturing.persistence.material.*;
 import com.mom.manufacturing.persistence.routing.*;
+import com.mom.manufacturing.persistence.purchasing.*;
 import javax.sql.DataSource;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -20,6 +21,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcBomSubstituteService substitutes;
     private final JdbcMaterialMasterService materials;
     private final JdbcWarehouseMasterService warehouses;
+    private final JdbcPurchaseOrderService purchaseOrders;
+    private final JdbcPurchaseReceiptService purchaseReceipts;
 
     public JdbcManufacturingPersistenceAdapter(DataSource dataSource, LongSupplier idSupplier, Clock clock) {
         Objects.requireNonNull(dataSource, "dataSource");
@@ -33,9 +36,16 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
         materials = new JdbcMaterialMasterService(dataSource, idSupplier);
         warehouses = new JdbcWarehouseMasterService(dataSource, idSupplier);
+        purchaseOrders = new JdbcPurchaseOrderService(dataSource, idSupplier, clock);
+        purchaseReceipts = new JdbcPurchaseReceiptService(dataSource, idSupplier, clock, movements);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
+    @Override public PurchaseOrderReceipt createPurchaseOrderDraft(PurchaseOrderDraftCommand command) { return purchaseOrders.createDraft(command); }
+    @Override public PurchaseOrderReceipt releasePurchaseOrder(long tenantId,String no,long approver) { return purchaseOrders.release(tenantId,no,approver); }
+    @Override public PurchaseOrderReceipt findPurchaseOrder(long tenantId,String no) { return purchaseOrders.find(tenantId,no); }
+    @Override public PurchaseReceiptReceipt postPurchaseReceipt(PurchaseReceiptPostCommand command) { return purchaseReceipts.post(command); }
+
     @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return movements.post(command); }
     @Override public InventoryBalanceReceipt findInventoryBalance(long tenantId, String materialCode, String warehouseCode) {
         return inventoryQueries.findBalance(tenantId, materialCode, warehouseCode);

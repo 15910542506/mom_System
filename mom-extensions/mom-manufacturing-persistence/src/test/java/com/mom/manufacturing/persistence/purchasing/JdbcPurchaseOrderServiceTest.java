@@ -25,7 +25,7 @@ class JdbcPurchaseOrderServiceTest {
         ds.setURL("jdbc:h2:mem:purchase;MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE IF NOT EXISTS mom_supplier(id BIGINT,tenant_id BIGINT,supplier_code VARCHAR(64),supplier_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,supplier_code))");
-        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,material_code))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),base_unit VARCHAR(16),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,material_code))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS mom_warehouse(id BIGINT,tenant_id BIGINT,warehouse_code VARCHAR(64),warehouse_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,warehouse_code))");
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS mom_purchase_order(id BIGINT,tenant_id BIGINT,purchase_order_no VARCHAR(64),supplier_code VARCHAR(64),
@@ -46,7 +46,7 @@ class JdbcPurchaseOrderServiceTest {
         jdbc.update("DELETE FROM mom_material");
         jdbc.update("DELETE FROM mom_warehouse");
         jdbc.update("INSERT INTO mom_supplier VALUES(1,77,'SUP-01','ENABLED',0),(2,78,'SUP-01','ENABLED',0),(3,77,'SUP-OFF','DISABLED',0)");
-        jdbc.update("INSERT INTO mom_material VALUES(1,77,'MAT-01','ENABLED',0),(2,78,'MAT-01','ENABLED',0),(3,77,'MAT-OFF','DISABLED',0)");
+        jdbc.update("INSERT INTO mom_material VALUES(1,77,'MAT-01','ENABLED','件',0),(2,78,'MAT-01','ENABLED','件',0),(3,77,'MAT-OFF','DISABLED','件',0)");
         jdbc.update("INSERT INTO mom_warehouse VALUES(1,77,'WH-01','ENABLED',0),(2,78,'WH-01','ENABLED',0),(3,77,'WH-OFF','DISABLED',0)");
         ids=new AtomicLong(100);
         service=new JdbcPurchaseOrderService(ds,ids::incrementAndGet,Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"),ZoneOffset.UTC));

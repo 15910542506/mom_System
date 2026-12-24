@@ -17,6 +17,23 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(
+            com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand command) {
+        throw new UnsupportedOperationException("Purchase orders are not configured");
+    }
+    default com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt releasePurchaseOrder(
+            long tenantId,String purchaseOrderNo,long approverUserId) {
+        throw new UnsupportedOperationException("Purchase orders are not configured");
+    }
+    default com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt findPurchaseOrder(
+            long tenantId,String purchaseOrderNo) {
+        throw new UnsupportedOperationException("Purchase orders are not configured");
+    }
+    default com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(
+            com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand command) {
+        throw new UnsupportedOperationException("Purchase receiving is not configured");
+    }
+
     InventoryReservationReceipt reserve(InventoryReservationCommand command);
     InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command);
     InventoryBalanceReceipt findInventoryBalance(long tenantId, String materialCode, String warehouseCode);

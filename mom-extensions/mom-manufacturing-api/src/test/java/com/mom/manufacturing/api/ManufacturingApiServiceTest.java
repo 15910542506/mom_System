@@ -288,6 +288,54 @@ class ManufacturingApiServiceTest {
         assertEquals(91L, materialTenant.get());
         assertEquals(91L, warehouseTenant.get());
     }
+    @Test void purchaseOrderDraftUsesAuthenticatedTenantAndPermission() {
+        AtomicReference<com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand> captured=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(
+                    com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand command) {
+                captured.set(command); return null;
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(333,444,0))) {
+            new ManufacturingApiService(port,permission::set).createPurchaseOrderDraft(
+                    new ManufacturingApiService.PurchaseOrderDraftRequest("PO-API-1","SUP-1",
+                            LocalDate.parse("2026-12-24"),null,"CNY",BigDecimal.ONE,null,
+                            List.of(new ManufacturingApiService.PurchaseOrderLineRequest("MAT-1","WH-1",
+                                    BigDecimal.TEN,"EA",new BigDecimal("2.5"),null,null))));
+        }
+        assertEquals(333L,captured.get().tenantId());
+        assertEquals("SUP-1",captured.get().supplierCode());
+        assertEquals(444L,captured.get().buyerUserId());
+        assertEquals("mom:purchase-order:add",permission.get());
+    }
+
+    @Test void purchaseReceiptUsesAuthenticatedTenantAndActorPermission() {
+        AtomicReference<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand> captured=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(
+                    com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand command) {
+                captured.set(command); return null;
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(555,666,0))) {
+            new ManufacturingApiService(port,permission::set).postPurchaseReceipt(
+                    new ManufacturingApiService.PurchaseReceiptRequest("PR-API-1","IDEMP-1","PO-API-1",
+                            java.time.Instant.parse("2026-12-24T08:00:00Z"),null,
+                            List.of(new ManufacturingApiService.PurchaseReceiptLineRequest(9001,
+                                    new BigDecimal("5"),new BigDecimal("4"),BigDecimal.ONE,null))));
+        }
+        assertEquals(555L,captured.get().tenantId());
+        assertEquals(666L,captured.get().receivedBy());
+        assertEquals("mom:purchase-receipt:add",permission.get());
+    }
+
+    @Test void purchaseOrderLookupFailsClosedWithoutTenantContext() {
+        assertThrows(ManufacturingAccessDeniedException.class,
+                ()->new ManufacturingApiService(new StubPort(),permission->{ }).findPurchaseOrder("PO-1"));
+    }
+
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
