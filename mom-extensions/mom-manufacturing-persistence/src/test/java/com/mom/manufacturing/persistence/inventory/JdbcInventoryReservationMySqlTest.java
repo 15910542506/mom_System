@@ -113,6 +113,32 @@ class JdbcInventoryReservationMySqlTest {
         }
     }
 
+    @Test
+    void mysqlMovementReceiptIsIdempotentAndIssueRespectsSafetyStock() {
+        JdbcInventoryMovementService movements = new JdbcInventoryMovementService(dataSource,
+                ids::incrementAndGet, Clock.fixed(Instant.parse("2026-12-24T00:00:00Z"), ZoneOffset.UTC));
+        InventoryMovementCommand receipt = new InventoryMovementCommand(77, "MYSQL-RCV-1", "MYSQL-IDEMP-1",
+                "MAT-LOCK", "WH-LOCK", InventoryMovementCommand.Type.RECEIPT, new BigDecimal("25"),
+                "PURCHASE_RECEIPT", "PR-MYSQL-1", 9001L, "mysql integration");
+        var first = movements.post(receipt);
+        var replay = movements.post(receipt);
+        assertFalse(first.replayed());
+        assertTrue(replay.replayed());
+        assertEquals(0, new BigDecimal("125").compareTo(jdbc.queryForObject(
+                "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77", BigDecimal.class)));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM mom_inventory_transaction WHERE tenant_id=77", Integer.class));
+
+        InventoryMovementCommand excessiveIssue = new InventoryMovementCommand(77, "MYSQL-ISS-1", "MYSQL-IDEMP-2",
+                "MAT-LOCK", "WH-LOCK", InventoryMovementCommand.Type.ISSUE, new BigDecimal("-116"),
+                "WORK_ORDER", "WO-MYSQL-1", 9001L, "must preserve safety stock");
+        assertThrows(InventoryReservationException.class, () -> movements.post(excessiveIssue));
+        assertEquals(0, new BigDecimal("125").compareTo(jdbc.queryForObject(
+                "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77", BigDecimal.class)));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM mom_inventory_transaction WHERE tenant_id=77", Integer.class));
+    }
+
     private boolean attemptReservation(CountDownLatch start, String reservationNo) throws Exception {
         start.await();
         try {
