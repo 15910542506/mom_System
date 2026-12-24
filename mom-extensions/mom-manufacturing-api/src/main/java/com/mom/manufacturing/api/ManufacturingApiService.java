@@ -8,6 +8,7 @@ import com.mom.manufacturing.persistence.routing.*;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -24,6 +25,15 @@ public final class ManufacturingApiService {
         TenantIdentity actor = authorized("mom:inventory:reservation:add");
         return persistence.reserve(new InventoryReservationCommand(actor.tenantId(), request.reservationNo(), request.lineNo(),
                 request.sourceDocumentType(), request.sourceDocumentNo(), request.materialCode(), request.warehouseCode(), request.quantity()));
+    }
+    public InventoryBalanceReceipt findInventoryBalance(String materialCode, String warehouseCode) {
+        TenantIdentity actor = authorized("mom:inventory:balance:query");
+        return persistence.findInventoryBalance(actor.tenantId(), materialCode, warehouseCode);
+    }
+    public List<InventoryTransactionReceipt> findInventoryTransactions(String materialCode, String warehouseCode,
+            LocalDateTime from, LocalDateTime to, int limit) {
+        TenantIdentity actor = authorized("mom:inventory:transaction:query");
+        return persistence.findInventoryTransactions(actor.tenantId(), materialCode, warehouseCode, from, to, limit);
     }
     public InventoryMovementReceipt postInventoryMovement(InventoryMovementRequest request) {
         TenantIdentity actor = authorized(movementPermission(request.type()));

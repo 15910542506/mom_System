@@ -3,12 +3,16 @@ package com.mom.manufacturing.api;
 import com.mom.manufacturing.persistence.bom.BomRevisionReceipt;
 import com.mom.manufacturing.persistence.bom.BomSubstituteReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.inventory.InventoryBalanceReceipt;
+import com.mom.manufacturing.persistence.inventory.InventoryTransactionReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -16,6 +20,21 @@ import java.util.List;
 public final class ManufacturingApiController {
     private final ManufacturingApiService service;
     public ManufacturingApiController(ManufacturingApiService service) { this.service = service; }
+
+    @GetMapping("/inventory/balances/{materialCode}/{warehouseCode}")
+    public InventoryBalanceReceipt findInventoryBalance(@PathVariable("materialCode") String materialCode,
+            @PathVariable("warehouseCode") String warehouseCode) {
+        return service.findInventoryBalance(materialCode, warehouseCode);
+    }
+    @GetMapping("/inventory/transactions")
+    public List<InventoryTransactionReceipt> findInventoryTransactions(
+            @RequestParam(value = "materialCode", required = false) String materialCode,
+            @RequestParam(value = "warehouseCode", required = false) String warehouseCode,
+            @RequestParam(value = "from", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime from,
+            @RequestParam(value = "to", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime to,
+            @RequestParam(value = "limit", defaultValue = "50") int limit) {
+        return service.findInventoryTransactions(materialCode, warehouseCode, from, to, limit);
+    }
 
     @PostMapping("/inventory/movements")
     public InventoryMovementReceipt postInventoryMovement(@RequestBody ManufacturingApiService.InventoryMovementRequest request) {

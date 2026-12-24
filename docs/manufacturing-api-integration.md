@@ -21,6 +21,8 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 - GET `/mom/api/v1/materials/{materialCode}`, POST `/mom/api/v1/materials`, PUT `/mom/api/v1/materials/{materialCode}`, PATCH `/mom/api/v1/materials/{materialCode}/status` — tenant-scoped material query/create/update/enable-disable.
 - GET `/mom/api/v1/warehouses/{warehouseCode}`, POST `/mom/api/v1/warehouses`, PUT `/mom/api/v1/warehouses/{warehouseCode}`, PATCH `/mom/api/v1/warehouses/{warehouseCode}/status` — tenant-scoped warehouse query/create/update/enable-disable.
+- GET `/mom/api/v1/inventory/balances/{materialCode}/{warehouseCode}` — tenant-scoped on-hand, reserved, safety-stock and available quantities.
+- GET `/mom/api/v1/inventory/transactions?materialCode=...&warehouseCode=...&from=...&to=...&limit=50` — tenant-scoped movement ledger, newest first; limit is 1–200 and time bounds are inclusive.
 - POST `/mom/api/v1/inventory/movements` — signed stock receipt, issue, return, or adjustment; POST `/mom/api/v1/inventory/reservations`; release/consume at `/{reservationNo}/{lineNo}/release|consume`.
 - POST `/mom/api/v1/routings/drafts`; POST `/routings/{routingId}/release`; GET `/routings/effective`.
 - POST `/mom/api/v1/boms/drafts`; POST `/boms/{bomId}/release`; GET `/boms/effective?parentMaterialCode=...&productionDate=YYYY-MM-DD`.
@@ -28,7 +30,7 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Security contract
 
-Every endpoint checks a dedicated permission before persistence. Keys: `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
+Every endpoint checks a dedicated permission before persistence. Keys: `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:balance:query|transaction:query|receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
 
 ## Limitations
 

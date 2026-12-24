@@ -2,6 +2,8 @@ package com.mom.manufacturing.api;
 
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryBalanceReceipt;
+import com.mom.manufacturing.persistence.inventory.InventoryTransactionReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementCommand;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
@@ -14,6 +16,7 @@ import com.mom.platform.security.TenantIdentity;
 import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.*;
@@ -217,9 +220,49 @@ class ManufacturingApiServiceTest {
         assertEquals(78L, tenant.get());
         assertEquals("mom:warehouse:add", permission.get());
     }
+    @Test void inventoryBalanceQueryUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public InventoryBalanceReceipt findInventoryBalance(long tenantId, String material, String warehouse) {
+                tenant.set(tenantId);
+                return new InventoryBalanceReceipt(tenantId, material, warehouse, new BigDecimal("100"),
+                        new BigDecimal("10"), new BigDecimal("5"), new BigDecimal("85"), 2);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(88, 903, 0))) {
+            InventoryBalanceReceipt result = new ManufacturingApiService(port, permission::set)
+                    .findInventoryBalance("FRAME", "WH1");
+            assertEquals(0, new BigDecimal("85").compareTo(result.availableQuantity()));
+        }
+        assertEquals(88L, tenant.get());
+        assertEquals("mom:inventory:balance:query", permission.get());
+    }
+    @Test void inventoryTransactionQueryUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public List<InventoryTransactionReceipt> findInventoryTransactions(long tenantId, String material,
+                    String warehouse, LocalDateTime from, LocalDateTime to, int limit) {
+                tenant.set(tenantId);
+                assertEquals("FRAME", material);
+                assertEquals("WH1", warehouse);
+                assertEquals(25, limit);
+                return List.of();
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(89, 904, 0))) {
+            new ManufacturingApiService(port, permission::set).findInventoryTransactions("FRAME", "WH1",
+                    LocalDateTime.parse("2026-12-01T00:00:00"), null, 25);
+        }
+        assertEquals(89L, tenant.get());
+        assertEquals("mom:inventory:transaction:query", permission.get());
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
+        @Override public InventoryBalanceReceipt findInventoryBalance(long tenant, String material, String warehouse) { return null; }
+        @Override public List<InventoryTransactionReceipt> findInventoryTransactions(long tenant, String material, String warehouse, LocalDateTime from, LocalDateTime to, int limit) { return List.of(); }
         @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
         @Override public InventoryReservationReceipt consumeReservation(long tenant, String no, int line, long actor) { return null; }
         @Override public RoutingRevisionReceipt createRoutingDraft(RoutingRevisionDraftCommand command) { return null; }
