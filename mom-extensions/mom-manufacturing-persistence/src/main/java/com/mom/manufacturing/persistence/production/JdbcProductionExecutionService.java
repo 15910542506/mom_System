@@ -77,6 +77,13 @@ public final class JdbcProductionExecutionService {
             SalesLine sales=lockSalesLine(tenantId,source.salesOrderId,source.salesLineId);
             if(!Set.of("CONFIRMED","RELEASED").contains(sales.orderStatus)||!h.productCode.equals(sales.materialCode))
                 throw new IllegalStateException("Source sales order is no longer eligible for production release");
+            BigDecimal allocated=jdbc.queryForObject("""
+                SELECT COALESCE(SUM(planned_quantity),0) FROM mom_production_order
+                 WHERE tenant_id=? AND source_sales_order_id=? AND source_sales_order_line_id=?
+                   AND production_status<>'CANCELLED' AND deleted=0
+                """,BigDecimal.class,tenantId,source.salesOrderId,source.salesLineId);
+            if(allocated.compareTo(sales.remaining)>0)
+                throw new IllegalStateException("Allocated production quantity now exceeds remaining sales demand");
             assertEffectiveRevision("mom_bom","bom_status",tenantId,source.bomId,h.productCode,source.productionDate);
             assertEffectiveRevision("mom_routing","routing_status",tenantId,source.routingId,h.productCode,source.productionDate);
             Integer operations=jdbc.queryForObject("SELECT COUNT(*) FROM mom_routing_operation WHERE tenant_id=? AND routing_id=?",
