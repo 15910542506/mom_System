@@ -129,3 +129,12 @@ export const postMomFinishedGoodsReceipt = (data: Record<string, any>) =>
   request({ url: `${base}/finished-goods/receipts`, method: 'post', data });
 export const postMomSalesShipment = (data: Record<string, any>) =>
   request({ url: `${base}/sales-shipments`, method: 'post', data });
+
+export const createMomWorkOrderMaterialRequest = (data: Record<string, any>) =>
+  request({ url: `${base}/work-order-material-requests`, method: 'post', data });
+export const approveMomWorkOrderSupplement = (requestNo: string, reason: string) =>
+  request({ url: `${base}/work-order-material-requests/${encodeURIComponent(requestNo)}/approve-supplement`, method: 'post', data: { reason } });
+export const postMomWorkOrderMaterialRequest = (requestNo: string) =>
+  request({ url: `${base}/work-order-material-requests/${encodeURIComponent(requestNo)}/post`, method: 'post' });
+export const postMomWipTransfer = (data: Record<string, any>) =>
+  request({ url: `${base}/wip-transfers`, method: 'post', data });
