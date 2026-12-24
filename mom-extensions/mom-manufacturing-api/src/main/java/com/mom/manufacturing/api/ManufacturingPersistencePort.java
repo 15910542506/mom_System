@@ -15,6 +15,7 @@ import com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand;
 import com.mom.manufacturing.persistence.sales.SalesOrderReceipt;
 import com.mom.manufacturing.persistence.production.*;
 import com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt;
+import com.mom.manufacturing.persistence.quality.*;
 
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import java.time.LocalDate;
@@ -22,6 +23,13 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default InspectionLotReceipt createInspectionLot(InspectionLotCommand command) { throw new UnsupportedOperationException("Quality inspection is not configured"); }
+    default InspectionLotReceipt findInspectionLot(long tenantId,String lotNo) { throw new UnsupportedOperationException("Quality inspection is not configured"); }
+    default InspectionLotReceipt recordInspectionResult(InspectionResultCommand command) { throw new UnsupportedOperationException("Quality inspection is not configured"); }
+    default NonconformanceReceipt changeNonconformanceDisposition(long tenantId,String ncrNo,String disposition,long actor,String reason) { throw new UnsupportedOperationException("Quality disposition is not configured"); }
+    default NonconformanceReceipt closeNonconformance(long tenantId,String ncrNo,long actor) { throw new UnsupportedOperationException("Quality disposition is not configured"); }
+    default NonconformanceReceipt findNonconformance(long tenantId,String ncrNo) { throw new UnsupportedOperationException("Quality disposition is not configured"); }
+
     default MrpPlanningReceipt calculateMrp(long tenantId,String parentMaterialCode,java.math.BigDecimal quantity,LocalDate productionDate,int scale) {
         throw new UnsupportedOperationException("MRP planning is not configured");
     }

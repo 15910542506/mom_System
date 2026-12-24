@@ -8,6 +8,7 @@ import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.*;
 import com.mom.manufacturing.persistence.production.*;
 import com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt;
+import com.mom.manufacturing.persistence.quality.*;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
 import java.time.LocalDate;
@@ -147,6 +148,31 @@ public final class ManufacturingApiService {
     public WarehouseReceipt setWarehouseStatus(String code, StatusRequest request) {
         TenantIdentity actor = authorized("mom:warehouse:status");
         return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
+    }
+
+    public InspectionLotReceipt createInspectionLot(InspectionLotRequest r) {
+        TenantIdentity a=authorized("mom:quality:lot:add");
+        return persistence.createInspectionLot(new InspectionLotCommand(a.tenantId(),r.lotNo(),r.qualityPlanId(),
+            r.inspectionType(),r.sourceDocumentType(),r.sourceDocumentNo(),r.sourceDocumentLineId(),r.materialCode(),
+            r.warehouseCode(),r.batchNo(),r.inspectionQuantity(),a.userId(),r.remark()));
+    }
+    public InspectionLotReceipt findInspectionLot(String lotNo) {
+        TenantIdentity a=authorized("mom:quality:lot:query");return persistence.findInspectionLot(a.tenantId(),lotNo);
+    }
+    public InspectionLotReceipt recordInspectionResult(String lotNo,InspectionResultRequest r) {
+        TenantIdentity a=authorized("mom:quality:result:add");
+        return persistence.recordInspectionResult(new InspectionResultCommand(a.tenantId(),lotNo,r.characteristicCode(),
+            r.sampleNo(),r.measuredValue(),r.attributeResult(),a.userId(),r.inspectedAt(),r.remark()));
+    }
+    public NonconformanceReceipt changeNonconformanceDisposition(String ncrNo,DispositionRequest r) {
+        TenantIdentity a=authorized("mom:quality:ncr:disposition");
+        return persistence.changeNonconformanceDisposition(a.tenantId(),ncrNo,r.disposition(),a.userId(),r.reason());
+    }
+    public NonconformanceReceipt closeNonconformance(String ncrNo) {
+        TenantIdentity a=authorized("mom:quality:ncr:close");return persistence.closeNonconformance(a.tenantId(),ncrNo,a.userId());
+    }
+    public NonconformanceReceipt findNonconformance(String ncrNo) {
+        TenantIdentity a=authorized("mom:quality:ncr:query");return persistence.findNonconformance(a.tenantId(),ncrNo);
     }
 
     public MrpPlanningReceipt calculateMrp(MrpCalculationRequest request) {
@@ -307,6 +333,12 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record InspectionLotRequest(String lotNo,long qualityPlanId,String inspectionType,String sourceDocumentType,
+            String sourceDocumentNo,long sourceDocumentLineId,String materialCode,String warehouseCode,String batchNo,
+            java.math.BigDecimal inspectionQuantity,String remark) { }
+    public record InspectionResultRequest(String characteristicCode,int sampleNo,java.math.BigDecimal measuredValue,
+            String attributeResult,LocalDateTime inspectedAt,String remark) { }
+    public record DispositionRequest(String disposition,String reason) { }
     public record MrpCalculationRequest(String parentMaterialCode,java.math.BigDecimal productionQuantity,
             LocalDate productionDate,int scale) { }
     public record ProductionOrderRequest(String productionOrderNo,long salesOrderId,long salesOrderLineId,String productMaterialCode,

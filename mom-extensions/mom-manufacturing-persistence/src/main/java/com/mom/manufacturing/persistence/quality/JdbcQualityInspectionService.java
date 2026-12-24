@@ -1,0 +1,264 @@
+package com.mom.manufacturing.persistence.quality;
+
+import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import javax.sql.DataSource;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.LongSupplier;
+
+/** Tenant-scoped sampling, acceptance evaluation and nonconformance disposition. */
+public final class JdbcQualityInspectionService {
+    private static final Set<String> INSPECTION_TYPES=Set.of("INCOMING","IN_PROCESS","FINAL");
+    private static final Set<String> DISPOSITIONS=Set.of("REWORK","USE_AS_IS","REJECT","RETURN_TO_SUPPLIER");
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate tx;
+    private final LongSupplier ids;
+    private final Clock clock;
+
+    public JdbcQualityInspectionService(DataSource ds,LongSupplier ids,Clock clock) {
+        jdbc=new JdbcTemplate(Objects.requireNonNull(ds,"dataSource"));
+        tx=new TransactionTemplate(new DataSourceTransactionManager(ds));
+        this.ids=Objects.requireNonNull(ids,"idSupplier");
+        this.clock=Objects.requireNonNull(clock,"clock");
+    }
+
+    public InspectionLotReceipt createLot(InspectionLotCommand c) {
+        Objects.requireNonNull(c,"command");
+        if(!INSPECTION_TYPES.contains(c.inspectionType()))throw new IllegalArgumentException("Unsupported inspectionType");
+        if(!Set.of("WORK_ORDER_OPERATION","PURCHASE_RECEIPT").contains(c.sourceDocumentType()))
+            throw new IllegalArgumentException("Unsupported sourceDocumentType");
+        return tx.execute(status -> {
+            Plan plan=jdbc.queryForObject("""
+                SELECT material_code,inspection_type,plan_status,effective_from,effective_to
+                  FROM mom_quality_plan WHERE tenant_id=? AND id=? AND deleted=0 FOR UPDATE
+                """,(rs,n)->new Plan(rs.getString(1),rs.getString(2),rs.getString(3),
+                    rs.getDate(4).toLocalDate(),rs.getDate(5)==null?null:rs.getDate(5).toLocalDate()),
+                c.tenantId(),c.qualityPlanId());
+            var today=java.time.LocalDate.now(clock);
+            if(!"RELEASED".equals(plan.status)||!c.materialCode().equals(plan.materialCode)||
+                !c.inspectionType().equals(plan.inspectionType)||today.isBefore(plan.effectiveFrom)||
+                (plan.effectiveTo!=null&&today.isAfter(plan.effectiveTo)))
+                throw new IllegalArgumentException("Quality plan is not released/effective for this material and inspection type");
+            Integer material=jdbc.queryForObject("SELECT COUNT(*) FROM mom_material WHERE tenant_id=? AND material_code=? AND material_status='ENABLED' AND deleted=0",
+                Integer.class,c.tenantId(),c.materialCode());
+            if(material==null||material!=1)throw new IllegalArgumentException("Inspection material is missing or disabled in authenticated tenant");
+            if(c.sourceDocumentType().equals("WORK_ORDER_OPERATION"))
+                validateWorkOrderSource(c);
+            else
+                validatePurchaseReceiptSource(c);
+            if(c.warehouseCode()!=null) {
+                Integer warehouse=jdbc.queryForObject("SELECT COUNT(*) FROM mom_warehouse WHERE tenant_id=? AND warehouse_code=? AND warehouse_status='ENABLED' AND deleted=0",
+                    Integer.class,c.tenantId(),c.warehouseCode());
+                if(warehouse==null||warehouse!=1)throw new IllegalArgumentException("Warehouse is missing or disabled in authenticated tenant");
+            }
+            Integer characteristics=jdbc.queryForObject("SELECT COUNT(*) FROM mom_quality_plan_characteristic WHERE tenant_id=? AND quality_plan_id=? AND required_flag=1",
+                Integer.class,c.tenantId(),c.qualityPlanId());
+            if(characteristics==null||characteristics==0)throw new IllegalStateException("Released quality plan has no required characteristics");
+            long id=nextId();
+            jdbc.update("""
+                INSERT INTO mom_inspection_lot(id,tenant_id,lot_no,quality_plan_id,inspection_type,source_document_type,
+                  source_document_no,source_document_line_id,material_code,warehouse_code,batch_no,inspection_quantity,
+                  inspected_quantity,passed_quantity,failed_quantity,lot_status,opened_by,opened_at,remark)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?, ?,0,0,0,'OPEN',?,?,?)
+                """,id,c.tenantId(),c.lotNo(),c.qualityPlanId(),c.inspectionType(),c.sourceDocumentType(),
+                c.sourceDocumentNo(),c.sourceDocumentLineId(),c.materialCode(),c.warehouseCode(),c.batchNo(),
+                c.inspectionQuantity(),c.openedBy(),Timestamp.from(clock.instant()),c.remark());
+            return findLot(c.tenantId(),c.lotNo());
+        });
+    }
+
+    public InspectionLotReceipt recordResult(InspectionResultCommand c) {
+        Objects.requireNonNull(c,"command");
+        return tx.execute(status -> {
+            LotHeader lot=lockLot(c.tenantId(),c.lotNo());
+            if(!Set.of("OPEN","IN_PROGRESS").contains(lot.status))
+                throw new IllegalStateException("Inspection lot is not open for sampling");
+            Characteristic ch=jdbc.queryForObject("""
+                SELECT id,characteristic_name,characteristic_type,lower_spec,upper_spec,sample_size,acceptance_number,required_flag
+                  FROM mom_quality_plan_characteristic
+                 WHERE tenant_id=? AND quality_plan_id=? AND characteristic_code=?
+                """,(rs,n)->new Characteristic(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getBigDecimal(4),
+                    rs.getBigDecimal(5),rs.getInt(6),rs.getInt(7),rs.getInt(8)),c.tenantId(),lot.planId,c.characteristicCode());
+            if(ch.requiredFlag!=1)throw new IllegalArgumentException("Optional characteristics are not supported by this sampling endpoint");
+            if(c.sampleNo()>ch.sampleSize)throw new IllegalArgumentException("sampleNo exceeds characteristic sampleSize");
+            String result;
+            if("VARIABLE".equals(ch.type)) {
+                if(c.measuredValue()==null||c.attributeResult()!=null)
+                    throw new IllegalArgumentException("VARIABLE characteristic requires measuredValue only");
+                boolean below=ch.lowerSpec!=null&&c.measuredValue().compareTo(ch.lowerSpec)<0;
+                boolean above=ch.upperSpec!=null&&c.measuredValue().compareTo(ch.upperSpec)>0;
+                result=below||above?"FAIL":"PASS";
+            } else if("ATTRIBUTE".equals(ch.type)) {
+                if(c.measuredValue()!=null||c.attributeResult()==null)
+                    throw new IllegalArgumentException("ATTRIBUTE characteristic requires attributeResult only");
+                result=c.attributeResult();
+            } else throw new IllegalStateException("Unknown characteristic type");
+            long resultId=nextId();
+            jdbc.update("""
+                INSERT INTO mom_inspection_result(id,tenant_id,inspection_lot_id,characteristic_id,sample_no,
+                  measured_value,attribute_result,result_status,inspector_user_id,inspected_at,remark)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                """,resultId,c.tenantId(),lot.id,ch.id,c.sampleNo(),c.measuredValue(),c.attributeResult(),result,
+                c.inspectorUserId(),Timestamp.valueOf(c.inspectedAt()),c.remark());
+            Integer total=jdbc.queryForObject("SELECT COUNT(*) FROM mom_inspection_result WHERE tenant_id=? AND inspection_lot_id=?",
+                Integer.class,c.tenantId(),lot.id);
+            jdbc.update("UPDATE mom_inspection_lot SET lot_status='IN_PROGRESS',inspected_quantity=? WHERE tenant_id=? AND id=?",
+                total==null?0:total,c.tenantId(),lot.id);
+            Integer incomplete=jdbc.queryForObject("""
+                SELECT COUNT(*) FROM mom_quality_plan_characteristic c
+                 WHERE c.tenant_id=? AND c.quality_plan_id=? AND c.required_flag=1
+                   AND (SELECT COUNT(*) FROM mom_inspection_result r WHERE r.tenant_id=c.tenant_id
+                     AND r.inspection_lot_id=? AND r.characteristic_id=c.id)<c.sample_size
+                """,Integer.class,c.tenantId(),lot.planId,lot.id);
+            if(incomplete==null||incomplete==0) {
+                Integer failedCharacteristics=jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM mom_quality_plan_characteristic c
+                     WHERE c.tenant_id=? AND c.quality_plan_id=? AND c.required_flag=1
+                       AND (SELECT COUNT(*) FROM mom_inspection_result r WHERE r.tenant_id=c.tenant_id
+                         AND r.inspection_lot_id=? AND r.characteristic_id=c.id AND r.result_status='FAIL')>c.acceptance_number
+                    """,Integer.class,c.tenantId(),lot.planId,lot.id);
+                boolean failed=failedCharacteristics!=null&&failedCharacteristics>0;
+                jdbc.update("""
+                    UPDATE mom_inspection_lot SET lot_status=?,passed_quantity=?,failed_quantity=?
+                     WHERE tenant_id=? AND id=?
+                    """,failed?"FAILED":"PASSED",failed?BigDecimal.ZERO:lot.quantity,
+                    failed?lot.quantity:BigDecimal.ZERO,c.tenantId(),lot.id);
+                if(failed)createNonconformance(c.tenantId(),lot.id,lot.quantity,c.inspectorUserId());
+            }
+            return findLot(c.tenantId(),c.lotNo());
+        });
+    }
+
+    public InspectionLotReceipt findLot(long tenantId,String lotNo) {
+        requireTenant(tenantId);requireText(lotNo,64,"lotNo");
+        try {
+            LotHeader lot=jdbc.queryForObject("""
+                SELECT id,quality_plan_id,inspection_type,source_document_type,source_document_no,source_document_line_id,
+                  material_code,batch_no,inspection_quantity,inspected_quantity,passed_quantity,failed_quantity,lot_status,opened_at
+                 FROM mom_inspection_lot WHERE tenant_id=? AND lot_no=?
+                """,(rs,n)->new LotHeader(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),rs.getString(5),
+                    nullableLong(rs,6),rs.getString(7),rs.getString(8),rs.getBigDecimal(9),rs.getInt(10),rs.getBigDecimal(11),
+                    rs.getBigDecimal(12),rs.getString(13),rs.getTimestamp(14).toLocalDateTime()),tenantId,lotNo);
+            List<InspectionResultReceipt> results=jdbc.query("""
+                SELECT r.id,r.sample_no,c.characteristic_code,c.characteristic_name,r.measured_value,r.attribute_result,
+                  r.result_status,r.inspector_user_id,r.inspected_at,r.remark
+                 FROM mom_inspection_result r JOIN mom_quality_plan_characteristic c
+                   ON c.tenant_id=r.tenant_id AND c.id=r.characteristic_id
+                 WHERE r.tenant_id=? AND r.inspection_lot_id=? ORDER BY c.sequence_no,r.sample_no
+                """,(rs,n)->new InspectionResultReceipt(rs.getLong(1),rs.getInt(2),rs.getString(3),rs.getString(4),
+                    rs.getBigDecimal(5),rs.getString(6),rs.getString(7),rs.getLong(8),rs.getTimestamp(9).toLocalDateTime(),
+                    rs.getString(10)),tenantId,lot.id);
+            List<String> ncrs=jdbc.query("SELECT ncr_no FROM mom_nonconformance WHERE tenant_id=? AND inspection_lot_id=? ORDER BY id",
+                (rs,n)->rs.getString(1),tenantId,lot.id);
+            return new InspectionLotReceipt(lot.id,tenantId,lotNo,lot.planId,lot.inspectionType,lot.sourceType,
+                lot.sourceNo,lot.sourceLineId,lot.materialCode,lot.batchNo,lot.quantity,lot.inspected,lot.passed,
+                lot.failed,lot.status,lot.openedAt,ncrs.isEmpty()?null:ncrs.get(0),results);
+        } catch(EmptyResultDataAccessException ex) { return null; }
+    }
+
+    public NonconformanceReceipt changeDisposition(long tenantId,String ncrNo,String disposition,long actor,String reason) {
+        requireTenant(tenantId);requireText(ncrNo,64,"ncrNo");requireText(reason,500,"reason");
+        if(!DISPOSITIONS.contains(disposition))throw new IllegalArgumentException("Unsupported nonconformance disposition");
+        if(actor<=0)throw new IllegalArgumentException("actorUserId must be positive");
+        return tx.execute(status -> {
+            NcrHeader n=lockNcr(tenantId,ncrNo);
+            if("CLOSED".equals(n.status))throw new IllegalStateException("Closed nonconformance cannot be changed");
+            if(disposition.equals(n.disposition))return findNcr(tenantId,ncrNo);
+            jdbc.update("""
+                UPDATE mom_nonconformance SET disposition=?,ncr_status='DISPOSITIONED',
+                  disposition_by=?,disposition_at=? WHERE tenant_id=? AND id=?
+                """,disposition,actor,Timestamp.from(clock.instant()),tenantId,n.id);
+            jdbc.update("""
+                INSERT INTO mom_quality_disposition_history(id,tenant_id,nonconformance_id,previous_disposition,
+                  new_disposition,actor_user_id,action_at,reason) VALUES (?,?,?,?,?,?,?,?)
+                """,nextId(),tenantId,n.id,n.disposition,disposition,actor,Timestamp.from(clock.instant()),reason);
+            return findNcr(tenantId,ncrNo);
+        });
+    }
+
+    public NonconformanceReceipt closeNcr(long tenantId,String ncrNo,long actor) {
+        requireTenant(tenantId);requireText(ncrNo,64,"ncrNo");
+        if(actor<=0)throw new IllegalArgumentException("actorUserId must be positive");
+        return tx.execute(status -> {
+            NcrHeader n=lockNcr(tenantId,ncrNo);
+            if(!"DISPOSITIONED".equals(n.status)||"PENDING".equals(n.disposition))
+                throw new IllegalStateException("Nonconformance must have a disposition before closure");
+            jdbc.update("UPDATE mom_nonconformance SET ncr_status='CLOSED',closed_by=?,closed_at=? WHERE tenant_id=? AND id=?",
+                actor,Timestamp.from(clock.instant()),tenantId,n.id);
+            return findNcr(tenantId,ncrNo);
+        });
+    }
+
+    public NonconformanceReceipt findNcr(long tenantId,String ncrNo) {
+        requireTenant(tenantId);requireText(ncrNo,64,"ncrNo");
+        try{return jdbc.queryForObject("""
+            SELECT n.id,n.tenant_id,n.ncr_no,l.lot_no,n.defect_code,n.severity,n.defect_quantity,n.disposition,
+              n.ncr_status,n.opened_at,n.disposition_at,n.closed_at,n.remark
+             FROM mom_nonconformance n JOIN mom_inspection_lot l ON l.tenant_id=n.tenant_id AND l.id=n.inspection_lot_id
+             WHERE n.tenant_id=? AND n.ncr_no=?
+            """,(rs,n)->new NonconformanceReceipt(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),
+                rs.getString(5),rs.getString(6),rs.getBigDecimal(7),rs.getString(8),rs.getString(9),
+                rs.getTimestamp(10).toLocalDateTime(),rs.getTimestamp(11)==null?null:rs.getTimestamp(11).toLocalDateTime(),
+                rs.getTimestamp(12)==null?null:rs.getTimestamp(12).toLocalDateTime(),rs.getString(13)),tenantId,ncrNo);}
+        catch(EmptyResultDataAccessException ex){return null;}
+    }
+
+    private void validateWorkOrderSource(InspectionLotCommand c) {
+        Integer count=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM mom_work_order_operation o JOIN mom_work_order w
+              ON w.tenant_id=o.tenant_id AND w.id=o.work_order_id
+             WHERE o.tenant_id=? AND o.id=? AND w.work_order_no=? AND w.product_material_code=?
+            """,Integer.class,c.tenantId(),c.sourceDocumentLineId(),c.sourceDocumentNo(),c.materialCode());
+        if(count==null||count!=1)throw new IllegalArgumentException("Work order operation source does not match material and tenant");
+    }
+    private void validatePurchaseReceiptSource(InspectionLotCommand c) {
+        Integer count=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM mom_purchase_receipt_line rl
+              JOIN mom_purchase_receipt r ON r.tenant_id=rl.tenant_id AND r.id=rl.receipt_id
+              JOIN mom_purchase_order_line pol ON pol.tenant_id=rl.tenant_id AND pol.id=rl.purchase_order_line_id
+             WHERE rl.tenant_id=? AND rl.id=? AND r.receipt_no=? AND r.receipt_status='POSTED'
+               AND pol.material_code=? AND rl.received_quantity>=?
+            """,Integer.class,c.tenantId(),c.sourceDocumentLineId(),c.sourceDocumentNo(),c.materialCode(),c.inspectionQuantity());
+        if(count==null||count!=1)throw new IllegalArgumentException("Posted purchase receipt line does not match inspection material/quantity");
+    }
+    private void createNonconformance(long tenant,long lotId,BigDecimal qty,long actor) {
+        long id=nextId();
+        jdbc.update("""
+            INSERT INTO mom_nonconformance(id,tenant_id,ncr_no,inspection_lot_id,defect_code,severity,defect_quantity,
+              disposition,ncr_status,opened_by,opened_at,remark)
+            VALUES (?,?,?,?,?,'MAJOR',?,'PENDING','OPEN',?,?,?)
+            """,id,tenant,"NCR-"+id,lotId,"INSPECTION_SAMPLE_FAILURE",qty,actor,Timestamp.from(clock.instant()),
+            "Inspection acceptance criteria failed");
+    }
+    private LotHeader lockLot(long tenant,String no) {
+        try{return jdbc.queryForObject("""
+            SELECT id,quality_plan_id,inspection_quantity,lot_status FROM mom_inspection_lot
+             WHERE tenant_id=? AND lot_no=? FOR UPDATE
+            """,(rs,n)->new LotHeader(rs.getLong(1),rs.getLong(2),null,null,null,null,null,null,
+                rs.getBigDecimal(3),0,BigDecimal.ZERO,BigDecimal.ZERO,rs.getString(4),null),tenant,no);}
+        catch(EmptyResultDataAccessException ex){throw new IllegalArgumentException("Inspection lot does not exist in authenticated tenant");}
+    }
+    private NcrHeader lockNcr(long tenant,String no) {
+        try{return jdbc.queryForObject("SELECT id,disposition,ncr_status FROM mom_nonconformance WHERE tenant_id=? AND ncr_no=? FOR UPDATE",
+            (rs,n)->new NcrHeader(rs.getLong(1),rs.getString(2),rs.getString(3)),tenant,no);}
+        catch(EmptyResultDataAccessException ex){throw new IllegalArgumentException("Nonconformance does not exist in authenticated tenant");}
+    }
+    private long nextId(){long id=ids.getAsLong();if(id<=0)throw new IllegalStateException("ID supplier must return a positive ID");return id;}
+    private static Long nullableLong(java.sql.ResultSet rs,int index)throws java.sql.SQLException{long v=rs.getLong(index);return rs.wasNull()?null:v;}
+    private static void requireTenant(long id){if(id<=0)throw new IllegalArgumentException("tenantId must be positive");}
+    private static void requireText(String v,int max,String f){if(v==null||v.isBlank()||v.length()>max)throw new IllegalArgumentException(f+" is required and must not exceed "+max+" characters");}
+    private record Plan(String materialCode,String inspectionType,String status,java.time.LocalDate effectiveFrom,java.time.LocalDate effectiveTo){}
+    private record Characteristic(long id,String name,String type,BigDecimal lowerSpec,BigDecimal upperSpec,int sampleSize,int acceptanceNumber,int requiredFlag){}
+    private record LotHeader(long id,long planId,String inspectionType,String sourceType,String sourceNo,Long sourceLineId,
+        String materialCode,String batchNo,BigDecimal quantity,int inspected,BigDecimal passed,BigDecimal failed,String status,
+        java.time.LocalDateTime openedAt){}
+    private record NcrHeader(long id,String disposition,String status){}
+}

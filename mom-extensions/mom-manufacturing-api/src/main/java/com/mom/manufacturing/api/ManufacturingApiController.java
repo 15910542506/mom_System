@@ -71,6 +71,32 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @PostMapping("/quality/inspection-lots")
+    public com.mom.manufacturing.persistence.quality.InspectionLotReceipt createInspectionLot(
+            @RequestBody ManufacturingApiService.InspectionLotRequest request) { return service.createInspectionLot(request); }
+    @GetMapping("/quality/inspection-lots/{lotNo}")
+    public com.mom.manufacturing.persistence.quality.InspectionLotReceipt findInspectionLot(@PathVariable("lotNo") String no) {
+        return service.findInspectionLot(no);
+    }
+    @PostMapping("/quality/inspection-lots/{lotNo}/results")
+    public com.mom.manufacturing.persistence.quality.InspectionLotReceipt recordInspectionResult(
+            @PathVariable("lotNo") String no,@RequestBody ManufacturingApiService.InspectionResultRequest request) {
+        return service.recordInspectionResult(no,request);
+    }
+    @GetMapping("/quality/nonconformances/{ncrNo}")
+    public com.mom.manufacturing.persistence.quality.NonconformanceReceipt findNonconformance(@PathVariable("ncrNo") String no) {
+        return service.findNonconformance(no);
+    }
+    @PostMapping("/quality/nonconformances/{ncrNo}/disposition")
+    public com.mom.manufacturing.persistence.quality.NonconformanceReceipt changeNonconformanceDisposition(
+            @PathVariable("ncrNo") String no,@RequestBody ManufacturingApiService.DispositionRequest request) {
+        return service.changeNonconformanceDisposition(no,request);
+    }
+    @PostMapping("/quality/nonconformances/{ncrNo}/close")
+    public com.mom.manufacturing.persistence.quality.NonconformanceReceipt closeNonconformance(@PathVariable("ncrNo") String no) {
+        return service.closeNonconformance(no);
+    }
+
     @PostMapping("/mrp/material-requirements/calculate")
     public com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt calculateMrp(
             @RequestBody ManufacturingApiService.MrpCalculationRequest request) { return service.calculateMrp(request); }

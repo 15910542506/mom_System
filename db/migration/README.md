@@ -57,3 +57,8 @@ V009 is schema foundation only. It does not provide repositories, HTTP APIs, tra
 ## V015 sales demand and production execution
 
 V015 adds tenant-composite customer and sales-order master/line tables, production orders linked to source sales-order lines and released BOM/routing revisions, work orders, operation snapshots, and immutable shop-floor work reports. Composite foreign keys preserve tenant boundaries and bind a production order to a sales-order line belonging to the same sales order. V015 is a schema foundation; lifecycle services, dispatch, report posting transactions, inventory issue/backflush and production completion APIs are separate implementation gates.
+
+
+## V017 quality inspection and nonconformance
+
+V017 creates tenant-composite quality plans and characteristics, inspection lots, immutable sample results, nonconformance records and append-only disposition history. V018 seeds two stroller final-inspection plans, five characteristics, one failed lot with 15 samples and an open NCR, plus one open lot for the second stroller model. Sample-result acceptance is evaluated by the quality service; the migration seed represents a historical failed inspection.

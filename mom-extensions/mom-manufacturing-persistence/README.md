@@ -41,3 +41,8 @@ Production order creation validates source sales demand and released/effective B
 ## MRP calculation
 
 Tenant-scoped MRP preview now uses released/effective multi-level BOM revisions, applies effective substitute ratios per parent/component, nets on-hand less reservations and safety stock across tenant warehouses, and returns shortages and purchase suggestions without mutating inventory or creating purchase orders.
+
+
+## Quality inspection persistence
+
+Quality plans/characteristics, tenant-scoped inspection lots, immutable sample results, acceptance-number evaluation, automatic NCR creation, disposition history and closure are implemented. Disposition decisions are recorded only; stock quarantine/release, supplier returns and rework work-order integration remain separate workflows.

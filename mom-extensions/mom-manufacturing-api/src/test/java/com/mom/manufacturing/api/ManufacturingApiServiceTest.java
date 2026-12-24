@@ -396,6 +396,28 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:purchase-receipt:query",permission.get());
     }
 
+    @Test void qualityLotCreationUsesAuthenticatedTenantAndActor() {
+        AtomicReference<Long> tenant=new AtomicReference<>();AtomicReference<Long> actor=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.quality.InspectionLotReceipt createInspectionLot(
+                    com.mom.manufacturing.persistence.quality.InspectionLotCommand c) {
+                tenant.set(c.tenantId());actor.set(c.openedBy());
+                return new com.mom.manufacturing.persistence.quality.InspectionLotReceipt(1,c.tenantId(),c.lotNo(),
+                    c.qualityPlanId(),c.inspectionType(),c.sourceDocumentType(),c.sourceDocumentNo(),c.sourceDocumentLineId(),
+                    c.materialCode(),c.batchNo(),c.inspectionQuantity(),0,java.math.BigDecimal.ZERO,java.math.BigDecimal.ZERO,
+                    "OPEN",LocalDateTime.parse("2026-12-24T08:00:00"),null,List.of());
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(841,842,0))) {
+            var result=new ManufacturingApiService(port,p->permission.set(p)).createInspectionLot(
+                new ManufacturingApiService.InspectionLotRequest("IQ-API",10,"FINAL","WORK_ORDER_OPERATION",
+                    "WO-001",11,"FG-001",null,"LOT-001",java.math.BigDecimal.ONE,null));
+            assertEquals("IQ-API",result.lotNo());
+        }
+        assertEquals(841L,tenant.get());assertEquals(842L,actor.get());assertEquals("mom:quality:lot:add",permission.get());
+    }
+
     @Test void mrpCalculationUsesAuthenticatedTenantAndPermission() {
         AtomicReference<Long> tenant=new AtomicReference<>();AtomicReference<String> permission=new AtomicReference<>();
         ManufacturingPersistencePort port=new StubPort() {

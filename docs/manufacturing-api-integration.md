@@ -75,3 +75,14 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - The response includes gross material requirements, substitution trace, net shortages, and read-only purchase suggestions with required dates.
 - Permission: `mom:mrp:calculate`.
 - This endpoint is a calculation preview only: it does not create purchase orders, reserve stock, or run time-phased lead-time/capacity scheduling.
+
+
+## Quality inspection and nonconformance
+
+- `POST /mom/api/v1/quality/inspection-lots`: create an inspection lot tied to a released/effective quality plan and tenant-owned work-order operation or posted purchase-receipt line.
+- `GET /mom/api/v1/quality/inspection-lots/{lotNo}`: inspect lot and sample-result detail.
+- `POST /mom/api/v1/quality/inspection-lots/{lotNo}/results`: record variable or attribute samples. The server evaluates specification limits, sample sizes and acceptance numbers; the last required sample moves the lot to PASSED or FAILED.
+- Failed lots automatically create a nonconformance record.
+- `GET /mom/api/v1/quality/nonconformances/{ncrNo}`, `POST /quality/nonconformances/{ncrNo}/disposition`, `POST /quality/nonconformances/{ncrNo}/close`: query, record disposition and close NCR with append-only disposition history.
+- Permissions: `mom:quality:lot:add|query`, `mom:quality:result:add`, `mom:quality:ncr:query|disposition|close`.
+- Important boundary: disposition is recorded and audited, but REWORK/REJECT/RETURN_TO_SUPPLIER does not yet automatically post inventory movements, supplier returns or rework work orders. Quality records do not silently change stock balances.
