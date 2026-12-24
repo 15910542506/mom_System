@@ -84,6 +84,15 @@ class JdbcProductionExecutionServiceTest {
         service.report(new WorkReportCommand(77,"WR-002","idem-2","WO-001",20,
             new BigDecimal("8"),new BigDecimal("2"),902,"DAY",LocalDateTime.parse("2026-12-24T10:00:00"),null));
         assertEquals("COMPLETED",service.findWorkOrder(77,"WO-001").workOrderStatus());
+        var reports=service.findWorkReports(77,"WO-001",null,20);
+        assertEquals(2,reports.size());
+        assertEquals("WR-002",reports.get(0).reportNo());
+        assertEquals(1,service.findWorkReports(77,"WO-001",10,20).size());
+        assertThrows(IllegalArgumentException.class,()->service.findWorkReports(78,"WO-001",null,20));
+        var progress=service.findWorkOrderProgress(77,"WO-001");
+        assertEquals("COMPLETED",progress.workOrderStatus());
+        assertEquals(2,progress.operations().size());
+        assertEquals(2,progress.operations().get(1).reportCount());
         assertEquals("COMPLETED",service.findProductionOrder(77,"MO-001").productionStatus());
         assertEquals(new BigDecimal("8.000000"),service.findProductionOrder(77,"MO-001").completedQuantity());
         assertEquals(new BigDecimal("2.000000"),service.findProductionOrder(77,"MO-001").scrappedQuantity());
