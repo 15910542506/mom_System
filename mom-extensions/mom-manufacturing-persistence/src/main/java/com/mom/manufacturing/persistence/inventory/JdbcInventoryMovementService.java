@@ -86,12 +86,12 @@ public final class JdbcInventoryMovementService {
 
             jdbc.update("""
                     INSERT INTO mom_inventory_transaction
-                      (id, tenant_id, transaction_no, idempotency_key, material_code, warehouse_code,
+                      (id, tenant_id, transaction_no, idempotency_key, material_code, warehouse_code,lot_no,
                        transaction_type, quantity_delta, source_document_type, source_document_no,
                        occurred_at, actor_user_id, remark)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, nextId(), command.tenantId(), command.transactionNo(), command.idempotencyKey(),
-                    command.materialCode(), command.warehouseCode(), command.type().name(), command.quantityDelta(),
+                    command.materialCode(), command.warehouseCode(),command.lotNo(), command.type().name(), command.quantityDelta(),
                     command.sourceDocumentType(), command.sourceDocumentNo(), Timestamp.from(clock.instant()),
                     command.actorUserId(), command.remark());
 
@@ -146,7 +146,10 @@ public final class JdbcInventoryMovementService {
     }
 
     private void verifySameRequest(InventoryMovementCommand command, InventoryMovementReceipt prior) {
-        if (!prior.transactionNo().equals(command.transactionNo())
+        String priorLot = jdbc.queryForObject("SELECT lot_no FROM mom_inventory_transaction WHERE tenant_id=? AND idempotency_key=?",
+                String.class, command.tenantId(), command.idempotencyKey());
+        if (!Objects.equals(priorLot, command.lotNo())
+                || !prior.transactionNo().equals(command.transactionNo())
                 || !prior.materialCode().equals(command.materialCode())
                 || !prior.warehouseCode().equals(command.warehouseCode())
                 || prior.type() != command.type()
