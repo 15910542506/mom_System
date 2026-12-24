@@ -6,10 +6,10 @@ import java.util.Set;
 /**
  * Central allowlist of tables protected by the MOM tenant-line interceptor.
  *
- * <p>Warm-Flow 2.1.1 core tables use the flow_ prefix and already declare tenant_id
- * in the pinned upstream MySQL schema. The business extension table is covered by
- * MOM migration V002. Global workflow catalog/expression tables are deliberately
- * excluded and must be protected by platform-admin authorization.
+ * <p>Warm-Flow 2.1.1 core tables use flow_ names and declare tenant_id in the pinned
+ * upstream MySQL schema. The business extension table is covered by MOM migration V002.
+ * The demo table is deliberately included even though its upstream DDL lacks tenant_id:
+ * SQL then fails closed until the demo controller/table is removed or migrated.
  */
 final class TenantTablePolicy {
 
@@ -22,10 +22,16 @@ final class TenantTablePolicy {
         "flow_his_task",
         "flow_user",
         "flow_event_wait",
-        "flow_instance_biz_ext"
+        "flow_instance_biz_ext",
+        "test_leave"
     );
 
-    private static final Set<String> GLOBAL_WORKFLOW_CONFIG_TABLES = Set.of("flow_category", "flow_spel");\n\n    private TenantTablePolicy() {
+    private static final Set<String> GLOBAL_WORKFLOW_CONFIG_TABLES = Set.of(
+        "flow_category",
+        "flow_spel"
+    );
+
+    private TenantTablePolicy() {
     }
 
     static boolean isTenantScoped(String tableName) {
@@ -36,7 +42,11 @@ final class TenantTablePolicy {
         return WARM_FLOW_TENANT_TABLES.contains(normalized);
     }
 
-    static boolean isGlobalWorkflowConfigTable(String tableName) {\n        return GLOBAL_WORKFLOW_CONFIG_TABLES.contains(normalize(tableName));\n    }\n\n    static boolean looksLikeTenantScopedTable(String sql) {
+    static boolean isGlobalWorkflowConfigTable(String tableName) {
+        return GLOBAL_WORKFLOW_CONFIG_TABLES.contains(normalize(tableName));
+    }
+
+    static boolean looksLikeTenantScopedTable(String sql) {
         if (sql == null || sql.isBlank()) {
             return false;
         }
