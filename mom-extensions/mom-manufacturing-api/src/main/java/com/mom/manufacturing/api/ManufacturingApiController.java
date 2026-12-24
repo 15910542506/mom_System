@@ -10,6 +10,8 @@ import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.material.MasterPage;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
@@ -17,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
+@Tag(name = "MOM制造模块", description = "离散制造运营管理：采购、库存、生产执行、质量、完工入库与销售发货")
 @RequestMapping("/mom/api/v1")
 public final class ManufacturingApiController {
     private final ManufacturingApiService service;
@@ -164,9 +167,11 @@ public final class ManufacturingApiController {
     @PostMapping("/wip-transfers")
     public com.mom.manufacturing.persistence.production.JdbcWipTransferService.WipTransferReceipt postWipTransfer(
             @RequestBody ManufacturingApiService.WipTransferRequest request) { return service.postWipTransfer(request); }
+    @Operation(summary = "完工入库", description = "仅允许已完工且最终检验合格的工单按合格数量分批入库；库存、批次和入库台账在同一事务提交。")
     @PostMapping("/finished-goods/receipts")
     public com.mom.manufacturing.persistence.production.JdbcFinishedGoodsReceiptService.FinishedGoodsReceiptReceipt postFinishedGoodsReceipt(
             @RequestBody ManufacturingApiService.FinishedGoodsReceiptRequest request) { return service.postFinishedGoodsReceipt(request); }
+    @Operation(summary = "销售发货", description = "按已释放销售订单行和成品批次发货；校验未发数量与可用库存，原子更新出库流水和订单发货数量。")
     @PostMapping("/sales-shipments")
     public com.mom.manufacturing.persistence.sales.JdbcSalesShipmentService.SalesShipmentReceipt postSalesShipment(
             @RequestBody ManufacturingApiService.SalesShipmentRequest request) { return service.postSalesShipment(request); }
