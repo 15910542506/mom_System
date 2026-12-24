@@ -46,8 +46,9 @@ public final class JdbcProductionExecutionService {
             if(already.add(c.plannedQuantity()).compareTo(sales.remaining)>0)
                 throw new IllegalArgumentException("Production planned quantity exceeds unallocated sales demand");
             assertMaterialEnabled(c.tenantId(),c.productMaterialCode());
-            assertEffectiveRevision("mom_bom","bom_status",c.tenantId(),c.bomId(),c.productMaterialCode(),c.dueDate());
-            assertEffectiveRevision("mom_routing","routing_status",c.tenantId(),c.routingId(),c.productMaterialCode(),c.dueDate());
+            LocalDate productionDate=c.plannedStartDate()==null?c.dueDate():c.plannedStartDate();
+            assertEffectiveRevision("mom_bom","bom_status",c.tenantId(),c.bomId(),c.productMaterialCode(),productionDate);
+            assertEffectiveRevision("mom_routing","routing_status",c.tenantId(),c.routingId(),c.productMaterialCode(),productionDate);
             long id=nextId();
             jdbc.update("""
                 INSERT INTO mom_production_order(id,tenant_id,production_order_no,source_sales_order_id,
@@ -68,6 +69,16 @@ public final class JdbcProductionExecutionService {
         return tx.execute(status -> {
             ProductionHeader h=lockProduction(tenantId,no);
             if(!"DRAFT".equals(h.status))throw new IllegalStateException("Only DRAFT production orders can be released");
+            ReleaseSource source=jdbc.queryForObject("""
+                SELECT source_sales_order_id,source_sales_order_line_id,COALESCE(planned_start_date,due_date),bom_id,routing_id
+                  FROM mom_production_order WHERE tenant_id=? AND id=? FOR UPDATE
+                """,(rs,n)->new ReleaseSource(rs.getLong(1),rs.getLong(2),rs.getDate(3).toLocalDate(),rs.getLong(4),rs.getLong(5)),
+                tenantId,h.id);
+            SalesLine sales=lockSalesLine(tenantId,source.salesOrderId,source.salesLineId);
+            if(!Set.of("CONFIRMED","RELEASED").contains(sales.orderStatus)||!h.productCode.equals(sales.materialCode))
+                throw new IllegalStateException("Source sales order is no longer eligible for production release");
+            assertEffectiveRevision("mom_bom","bom_status",tenantId,source.bomId,h.productCode,source.productionDate);
+            assertEffectiveRevision("mom_routing","routing_status",tenantId,source.routingId,h.productCode,source.dueDate);
             Integer operations=jdbc.queryForObject("SELECT COUNT(*) FROM mom_routing_operation WHERE tenant_id=? AND routing_id=?",
                     Integer.class,tenantId,h.routingId);
             if(operations==null||operations==0)throw new IllegalStateException("Released routing must contain operations");
@@ -125,7 +136,7 @@ public final class JdbcProductionExecutionService {
                 SELECT COALESCE(SUM(planned_quantity),0) FROM mom_work_order
                  WHERE tenant_id=? AND production_order_id=? AND work_order_status<>'CANCELLED' AND deleted=0
                 """,BigDecimal.class,tenantId,p.id);
-            if(allocated.add(quantity).compareTo(p.plannedQuantity)>0)throw new IllegalArgumentException("Work order quantity exceeds remaining production quantity");
+            if(allocated.add(quantity).compareTo(p.planned)>0)throw new IllegalArgumentException("Work order quantity exceeds remaining production quantity");
             long id=nextId();
             jdbc.update("""
                 INSERT INTO mom_work_order(id,tenant_id,work_order_no,production_order_id,product_material_code,
@@ -189,8 +200,8 @@ public final class JdbcProductionExecutionService {
                 """,Integer.class,tenantId,w.id,operationNo);
             if(pending!=null&&pending>0)throw new IllegalStateException("Previous operations must be completed before dispatch");
             if(!"PENDING".equals(op.status))throw new IllegalStateException("Only PENDING operations can be dispatched");
-            jdbc.update("UPDATE mom_work_order_operation SET operation_status='DISPATCHED' WHERE tenant_id=? AND id=? AND operation_status='PENDING'",
-                    tenantId,op.id);
+            jdbc.update("UPDATE mom_work_order_operation SET operation_status='DISPATCHED',started_at=COALESCE(started_at,?) WHERE tenant_id=? AND id=? AND operation_status='PENDING'",
+                    Timestamp.from(clock.instant()),tenantId,op.id);
             jdbc.update("UPDATE mom_work_order SET work_order_status='IN_PROGRESS',started_at=COALESCE(started_at,?) WHERE tenant_id=? AND id=?",
                     Timestamp.from(clock.instant()),tenantId,w.id);
             jdbc.update("UPDATE mom_production_order SET production_status='IN_PROGRESS',started_at=COALESCE(started_at,?) WHERE tenant_id=? AND id=? AND production_status='RELEASED'",
@@ -337,6 +348,7 @@ public final class JdbcProductionExecutionService {
     private long nextId(){long id=ids.getAsLong();if(id<=0)throw new IllegalStateException("ID supplier must return positive ID");return id;}
     private static void requireTenant(long id){if(id<=0)throw new IllegalArgumentException("tenantId must be positive");}
     private static void requireText(String v,int max,String f){if(v==null||v.isBlank()||v.length()>max)throw new IllegalArgumentException(f+" is required and must not exceed "+max+" characters");}
+    private record ReleaseSource(long salesOrderId,long salesLineId,LocalDate productionDate,long bomId,long routingId){}
     private record SalesLine(String orderStatus,String materialCode,BigDecimal remaining){}
     private record ProductionHeader(long id,String productCode,BigDecimal planned,BigDecimal completed,BigDecimal scrapped,String status,long routingId){}
     private record WorkHeader(long id,long productionId,String status,BigDecimal planned,BigDecimal completed,BigDecimal scrapped){}
