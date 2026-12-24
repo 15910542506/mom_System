@@ -6,7 +6,7 @@
 
 - OpenAPI JSON：`/v3/api-docs`
 - 分组 OpenAPI：`/v3/api-docs/{group}`（group 使用下表分组标识）
-- Swagger UI：需要确认宿主是否引入 `springdoc-openapi-starter-webmvc-ui`。当前已核验到的是 API starter，不能仅凭该依赖宣称 `/swagger-ui/index.html` 一定可用。
+- Swagger UI：MOM RuoYi integration 已显式引入与宿主 BOM 对齐的 `springdoc-openapi-starter-webmvc-ui:3.1.1`，预期入口为 `/swagger-ui/index.html`；仍须在完整宿主启动后做 HTTP 实测。
 - 不要在生产环境匿名开放文档；通过网关/安全配置限制访问，避免暴露内部接口结构。
 
 ## 2. 分组说明
@@ -19,7 +19,7 @@
 | 4.代码生成模块 | `org.dromara.gen` | 代码生成 |
 | 5.工作流模块 | `org.dromara.workflow` | Warm-Flow 接口 |
 
-MOM Controller 的当前接口边界见 `docs/manufacturing-api-integration.md`，包括供应商、采购订单、采购收货、物料、仓库、库存、BOM 和工艺路线。后续扩展 Controller 时，必须使用明确的 `@Tag`、`@Operation`、参数/响应 schema 注解；将 `com.mom.manufacturing.api` 加入专属分组（建议 `6.MOM制造模块`），不要把所有模块都塞进一个默认分组。
+MOM Controller 的接口边界见 `docs/manufacturing-api-integration.md`。`MomRuoYiIntegrationConfiguration` 注册 `6.MOM制造模块` 分组，扫描 `com.mom.manufacturing.api` 并限定 `/mom/api/v1/**`；Controller 使用 `@Tag(name="MOM制造模块")`，完工入库与销售发货使用 `@Operation` 描述事务约束。API 模块使用与宿主固定版本一致的 Springdoc 3.1.1。
 
 ## 3. 菜单接入
 
@@ -37,4 +37,4 @@ MOM Controller 的当前接口边界见 `docs/manufacturing-api-integration.md`�
 
 ## 5. 当前边界
 
-当前 MOM 根仓库把 RuoYi 后端和 Vue 前端作为固定 Git 子模块；本轮只在根仓库维护 MOM 扩展模块与文档，不直接改动上游子模块。制造扩展 API 通过宿主显式导入 `ManufacturingApiConfiguration` 启用；必须完成宿主 OpenAPI 分组扫描、真实 `/v3/api-docs` JSON 校验、Swagger UI 页面校验和授权访问测试后，才能把接口文档菜单视为完整验收。现有 Swagger 菜单脚本不会自动把新 MOM 扩展接口注入宿主分组。
+当前 MOM 根仓库把 RuoYi 后端和 Vue 前端作为固定 Git 子模块；本轮在根仓库 MOM 扩展集成模块内完成 OpenAPI 分组、UI 依赖和文档权限拦截，不直接修改上游子模块。宿主仍须显式导入 `MomRuoYiIntegrationConfiguration` 与 `ManufacturingApiConfiguration`。CI 编译通过不等于宿主已启动验收；完整验收仍须对 `/v3/api-docs/6.MOM制造模块` 返回 200 且 JSON 可解析、Swagger UI 静态资源可加载、无权限用户返回 401/403、有权限用户可访问进行真实宿主 HTTP 测试。
