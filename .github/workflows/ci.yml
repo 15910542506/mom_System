@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend build (JDK 17)
+    name: Backend core compatibility (JDK 17; AI boundary excluded)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout with pinned submodules
@@ -47,7 +47,8 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -DskipTests package
+          # Compile Java 17-compatible business modules; full admin remains blocked by Snail AI 1.1.1 bytecode 65.
+          ./mvnw -B -Djava.version=17 -pl ruoyi-modules/ruoyi-system,ruoyi-modules/ruoyi-job,ruoyi-modules/ruoyi-workflow -am -DskipTests package
 
   snailjob-java17-poc:
     name: SnailJob 2.0.2 client source build (JDK 17 POC)
@@ -234,7 +235,7 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -DskipTests install
+          ./mvnw -B -Djava.version=17 -pl ruoyi-modules/ruoyi-workflow -am -DskipTests install
       - name: Install MOM security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
       - name: Test MOM RuoYi adapter

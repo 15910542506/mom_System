@@ -35,9 +35,17 @@ the property off is therefore not a Java 17 compatibility solution.
 The pinned `ruoyi-workflow` POM depends on common push, doc, mail, SMS,
 MyBatis, web, log, Excel, translation, security, API, Warm-Flow, and
 LiteFlow modules. It does not depend on `ruoyi-common-ai` or SnailJob.
-The workflow-governance CI job should therefore build only the workflow
-dependency reactor and explicitly exclude the unrelated AI aggregator
-child. This is a targeted workflow verification, not a full backend build.
+The workflow-governance CI job builds only the workflow dependency
+reactor with `-pl ruoyi-modules/ruoyi-workflow -am`; Maven's dependency
+closure does not include the unrelated AI module, so no explicit exclusion
+is needed. This is a targeted workflow verification, not a full backend build.
+
+The Java 17 backend compatibility job compiles the independently selectable
+system, job, and workflow module dependency closures. It is deliberately
+scoped as a core-module compatibility check; it does not claim that the full
+admin application builds. The RuoYi integration job installs the workflow
+dependency reactor before compiling the MOM adapter, rather than installing
+the entire upstream reactor and failing in the unrelated AI module.
 
 The SnailJob source build remains in backend/integration jobs where its
 client is actually needed. Maven Wagon retry is enabled there to tolerate
