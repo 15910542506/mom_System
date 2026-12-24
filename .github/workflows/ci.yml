@@ -334,11 +334,10 @@ jobs:
         ports:
           - 6379:6379
         options: >-
-          --health-cmd="redis-cli -a redis-host-test ping"
+          --health-cmd="redis-cli ping"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=15
-        command: ["redis-server", "--requirepass", "redis-host-test"]
     steps:
       - name: Checkout source with pinned submodules
         uses: actions/checkout@v4
@@ -407,7 +406,7 @@ jobs:
           MYSQL_PASSWORD: root-host-test
           REDIS_HOST: 127.0.0.1
           REDIS_PORT: 6379
-          REDIS_PASSWORD: redis-host-test
+          REDIS_PASSWORD: ""
         run: bash ./scripts/ci/verify-admin-java17-runtime.sh
 
   manufacturing-core:
