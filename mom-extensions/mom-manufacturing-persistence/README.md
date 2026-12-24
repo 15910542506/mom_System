@@ -17,7 +17,7 @@ After V008 creates the demo tenant, V012 seeds seven stroller materials, three w
 
 ## Inventory reservation
 
-The current adapter supports single-warehouse reserve/release/consume with row locks, optimistic versioning and idempotent consumption. Batch reservation, authenticated host API integration, production workflow transitions and multi-warehouse allocation remain open. Supplier/purchase APIs and atomic receipt posting are not yet exposed.
+The current adapter supports single-warehouse reserve/release/consume with row locks, optimistic versioning and idempotent consumption. Batch reservation, authenticated host API integration, production workflow transitions and multi-warehouse allocation remain open. Supplier master APIs, purchase-order draft/release/detail APIs and atomic purchase receipt posting are exposed by the host manufacturing API module.
 
 ## Verify
 
