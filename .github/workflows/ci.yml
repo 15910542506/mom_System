@@ -141,6 +141,10 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build frontend
         working-directory: frontend/plus-ui
+        env:
+          # The pinned upstream gzip plugin scans dist after bundle close and is incompatible
+          # with the clean Vite 8/Rolldown output lifecycle; deployment can compress at Nginx.
+          VITE_BUILD_COMPRESS: ''
         run: pnpm build
 
   migration-smoke:
