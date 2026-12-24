@@ -9,7 +9,7 @@ import javax.sql.DataSource;
 import java.util.function.LongSupplier;
 
 /**
- * Activates MOM REST endpoints only when the host supplies its durable ID generator and DataSource.
+ * Activates MOM REST endpoints after the integration adapter has exposed the host's durable ID generator and DataSource.
  */
 @AutoConfiguration(after = MomRuoYiIntegrationConfiguration.class)
 @ConditionalOnBean({DataSource.class, LongSupplier.class})
