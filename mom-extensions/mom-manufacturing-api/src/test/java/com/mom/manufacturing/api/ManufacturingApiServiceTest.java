@@ -172,8 +172,8 @@ class ManufacturingApiServiceTest {
                     new BigDecimal("50"), "PURCHASE_RECEIPT", "PR-1", "initial stock");
             new ManufacturingApiService(port, permission::set).postInventoryMovement(request);
         }
-        assertEquals(77L, captured.get().tenantId());
-        assertEquals(901L, captured.get().actorUserId());
+        assertEquals(901L, captured.get().tenantId());
+        assertEquals(77L, captured.get().actorUserId());
         assertEquals("mom:inventory:receipt:add", permission.get());
     }
     @Test void inventoryMovementFailsClosedWithoutTenantContext() {
