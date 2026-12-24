@@ -170,6 +170,11 @@ public final class ManufacturingApiService {
         TenantIdentity actor=authorized("mom:purchase-order:query");
         return persistence.findPurchaseOrder(actor.tenantId(),no);
     }
+    public MasterPage<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt> searchPurchaseReceipts(
+            String purchaseOrderNo,String status,java.time.Instant from,java.time.Instant to,int pageNum,int pageSize) {
+        TenantIdentity actor=authorized("mom:purchase-receipt:query");
+        return persistence.searchPurchaseReceipts(actor.tenantId(),purchaseOrderNo,status,from,to,pageNum,pageSize);
+    }
     public com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(PurchaseReceiptRequest request) {
         TenantIdentity actor=authorized("mom:purchase-receipt:add");
         List<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand.Line> lines=request.lines().stream()

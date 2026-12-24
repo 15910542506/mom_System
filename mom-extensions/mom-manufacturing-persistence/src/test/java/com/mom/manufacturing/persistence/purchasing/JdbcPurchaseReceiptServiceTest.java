@@ -140,4 +140,18 @@ class JdbcPurchaseReceiptServiceTest {
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM mom_purchase_receipt WHERE tenant_id=77",Integer.class));
         assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction WHERE tenant_id=77",Integer.class));
     }
+
+    @Test void searchesPostedReceiptsByOrderStatusAndTimeWithinTenant() {
+        long lineId=jdbc.queryForObject("SELECT id FROM mom_purchase_order_line WHERE tenant_id=77",Long.class);
+        receipts.post(new PurchaseReceiptPostCommand(77,"PR-SEARCH","key-search","PO-01",clock.instant(),300L,null,
+                List.of(new PurchaseReceiptPostCommand.Line(lineId,new BigDecimal("2"),new BigDecimal("2"),BigDecimal.ZERO,null))));
+        var page=receipts.search(77,"PO-01","POSTED",clock.instant().minusSeconds(1),
+                clock.instant().plusSeconds(1),1,20);
+        assertEquals(1,page.total());
+        assertEquals("PR-SEARCH",page.records().get(0).receiptNo());
+        assertEquals(0,receipts.search(78,null,null,null,null,1,20).total());
+        assertThrows(IllegalArgumentException.class,()->receipts.search(77,null,"UNKNOWN",null,null,1,20));
+        assertThrows(IllegalArgumentException.class,()->receipts.search(77,null,null,
+                clock.instant().plusSeconds(1),clock.instant(),1,20));
+    }
 }

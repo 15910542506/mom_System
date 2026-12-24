@@ -3,6 +3,7 @@ package com.mom.manufacturing.persistence.purchasing;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementCommand;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.inventory.JdbcInventoryMovementService;
+import com.mom.manufacturing.persistence.material.MasterPage;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,6 +14,7 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -115,6 +117,33 @@ public final class JdbcPurchaseReceiptService {
             if(prior==null) throw collision;
             return replay(command,prior);
         }
+    }
+
+    public MasterPage<PurchaseReceiptReceipt> search(long tenantId,String purchaseOrderNo,String status,
+            Instant from,Instant to,int pageNum,int pageSize) {
+        if(tenantId<=0) throw new IllegalArgumentException("tenantId must be positive");
+        if(purchaseOrderNo!=null&&purchaseOrderNo.length()>64) throw new IllegalArgumentException("purchaseOrderNo is too long");
+        if(status!=null&&!status.isBlank()&&!java.util.Set.of("DRAFT","POSTED","CANCELLED").contains(status))
+            throw new IllegalArgumentException("Unsupported purchase receipt status");
+        if(from!=null&&to!=null&&to.isBefore(from)) throw new IllegalArgumentException("to must not be before from");
+        if(pageNum<1) throw new IllegalArgumentException("pageNum must be positive");
+        if(pageSize<1||pageSize>200) throw new IllegalArgumentException("pageSize must be between 1 and 200");
+        StringBuilder where=new StringBuilder(" WHERE r.tenant_id=?");
+        List<Object> args=new ArrayList<>(); args.add(tenantId);
+        if(purchaseOrderNo!=null&&!purchaseOrderNo.isBlank()) { where.append(" AND p.purchase_order_no=?"); args.add(purchaseOrderNo); }
+        if(status!=null&&!status.isBlank()) { where.append(" AND r.receipt_status=?"); args.add(status); }
+        if(from!=null) { where.append(" AND r.received_at>=?"); args.add(Timestamp.from(from)); }
+        if(to!=null) { where.append(" AND r.received_at<=?"); args.add(Timestamp.from(to)); }
+        String fromSql=" FROM mom_purchase_receipt r JOIN mom_purchase_order p ON p.tenant_id=r.tenant_id AND p.id=r.purchase_order_id";
+        Long total=jdbc.queryForObject("SELECT COUNT(*)"+fromSql+where,Long.class,args.toArray());
+        List<Object> pageArgs=new ArrayList<>(args);
+        pageArgs.add(pageSize); pageArgs.add(Math.multiplyExact((long)pageNum-1,pageSize));
+        List<String> keys=jdbc.query("SELECT r.idempotency_key"+fromSql+where+
+                " ORDER BY r.received_at DESC,r.receipt_no DESC,r.id DESC LIMIT ? OFFSET ?",
+                (rs,n)->rs.getString(1),pageArgs.toArray());
+        List<PurchaseReceiptReceipt> records=keys.stream().map(key->findByIdempotency(tenantId,key))
+                .filter(Objects::nonNull).toList();
+        return new MasterPage<>(records,total==null?0:total,pageNum,pageSize);
     }
 
     public PurchaseReceiptReceipt findByIdempotency(long tenantId,String key) {

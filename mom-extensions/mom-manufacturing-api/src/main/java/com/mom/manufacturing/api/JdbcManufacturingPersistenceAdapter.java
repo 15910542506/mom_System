@@ -50,6 +50,10 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
             LocalDate from,LocalDate to,int pageNum,int pageSize) {
         return purchaseOrders.search(tenantId,keyword,status,from,to,pageNum,pageSize);
     }
+    @Override public MasterPage<PurchaseReceiptReceipt> searchPurchaseReceipts(
+            long tenantId,String purchaseOrderNo,String status,java.time.Instant from,java.time.Instant to,int pageNum,int pageSize) {
+        return purchaseReceipts.search(tenantId,purchaseOrderNo,status,from,to,pageNum,pageSize);
+    }
     @Override public PurchaseReceiptReceipt postPurchaseReceipt(PurchaseReceiptPostCommand command) { return purchaseReceipts.post(command); }
     @Override public com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(long tenantId,String code) {
         return suppliers.findByCode(tenantId,code);

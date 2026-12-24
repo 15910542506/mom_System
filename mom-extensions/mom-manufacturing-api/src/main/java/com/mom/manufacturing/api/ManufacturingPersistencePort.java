@@ -55,6 +55,10 @@ public interface ManufacturingPersistencePort {
             long tenantId,String purchaseOrderNo) {
         throw new UnsupportedOperationException("Purchase orders are not configured");
     }
+    default MasterPage<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt> searchPurchaseReceipts(
+            long tenantId,String purchaseOrderNo,String status,java.time.Instant from,java.time.Instant to,int pageNum,int pageSize) {
+        throw new UnsupportedOperationException("Purchase receipt search is not configured");
+    }
     default com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(
             com.mom.manufacturing.persistence.purchasing.PurchaseReceiptPostCommand command) {
         throw new UnsupportedOperationException("Purchase receiving is not configured");
