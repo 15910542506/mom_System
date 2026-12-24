@@ -1,21 +1,14 @@
 package com.mom.manufacturing.api;
 
-import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
-import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
-import com.mom.manufacturing.persistence.routing.RoutingOperationCommand;
-import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
-import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
+import com.mom.manufacturing.persistence.bom.*;
+import com.mom.manufacturing.persistence.inventory.*;
+import com.mom.manufacturing.persistence.routing.*;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
-
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Authenticated application boundary. Tenant and actor identities are always
- * taken from the server-established TenantContext, never from request DTOs.
- */
 public final class ManufacturingApiService {
     private final ManufacturingPersistencePort persistence;
     private final ManufacturingPermissionChecker permissions;
@@ -27,40 +20,58 @@ public final class ManufacturingApiService {
 
     public InventoryReservationReceipt reserve(ReserveRequest request) {
         TenantIdentity actor = authorized("mom:inventory:reservation:add");
-        return persistence.reserve(new InventoryReservationCommand(actor.tenantId(), request.reservationNo(),
-                request.lineNo(), request.sourceDocumentType(), request.sourceDocumentNo(),
-                request.materialCode(), request.warehouseCode(), request.quantity()));
+        return persistence.reserve(new InventoryReservationCommand(actor.tenantId(), request.reservationNo(), request.lineNo(),
+                request.sourceDocumentType(), request.sourceDocumentNo(), request.materialCode(), request.warehouseCode(), request.quantity()));
     }
-
-    public InventoryReservationReceipt releaseReservation(String reservationNo, int lineNo) {
+    public InventoryReservationReceipt releaseReservation(String no, int line) {
         TenantIdentity actor = authorized("mom:inventory:reservation:release");
-        return persistence.releaseReservation(actor.tenantId(), reservationNo, lineNo);
+        return persistence.releaseReservation(actor.tenantId(), no, line);
     }
-
-    public InventoryReservationReceipt consumeReservation(String reservationNo, int lineNo) {
+    public InventoryReservationReceipt consumeReservation(String no, int line) {
         TenantIdentity actor = authorized("mom:inventory:reservation:consume");
-        return persistence.consumeReservation(actor.tenantId(), reservationNo, lineNo, actor.userId());
+        return persistence.consumeReservation(actor.tenantId(), no, line, actor.userId());
     }
-
     public RoutingRevisionReceipt createRoutingDraft(RoutingDraftRequest request) {
         TenantIdentity actor = authorized("mom:routing:add");
         List<RoutingOperationCommand> operations = request.operations().stream()
                 .map(op -> new RoutingOperationCommand(op.operationNo(), op.operationCode(), op.operationName(),
-                        op.workCenterCode(), op.standardSetupMinutes(), op.standardRunMinutes(), op.outsource()))
-                .toList();
-        return persistence.createRoutingDraft(new RoutingRevisionDraftCommand(actor.tenantId(),
-                request.routingCode(), request.parentMaterialCode(), request.revisionNo(),
-                request.effectiveFrom(), request.effectiveTo(), operations));
+                        op.workCenterCode(), op.standardSetupMinutes(), op.standardRunMinutes(), op.outsource())).toList();
+        return persistence.createRoutingDraft(new RoutingRevisionDraftCommand(actor.tenantId(), request.routingCode(),
+                request.parentMaterialCode(), request.revisionNo(), request.effectiveFrom(), request.effectiveTo(), operations));
     }
-
-    public RoutingRevisionReceipt releaseRouting(long routingId) {
+    public RoutingRevisionReceipt releaseRouting(long id) {
         TenantIdentity actor = authorized("mom:routing:release");
-        return persistence.releaseRouting(actor.tenantId(), routingId);
+        return persistence.releaseRouting(actor.tenantId(), id);
     }
-
-    public List<RoutingRevisionReceipt> findEffectiveRoutings(String parentMaterialCode, LocalDate productionDate) {
+    public List<RoutingRevisionReceipt> findEffectiveRoutings(String code, LocalDate date) {
         TenantIdentity actor = authorized("mom:routing:query");
-        return persistence.findEffectiveRoutings(actor.tenantId(), parentMaterialCode, productionDate);
+        return persistence.findEffectiveRoutings(actor.tenantId(), code, date);
+    }
+    public BomRevisionReceipt createBomDraft(BomDraftRequest request) {
+        TenantIdentity actor = authorized("mom:bom:add");
+        List<BomLineCommand> lines = request.lines().stream().map(line -> new BomLineCommand(line.lineNo(),
+                line.componentMaterialCode(), line.requiredQuantity(), line.unitCode(), line.scrapRate(), line.issuePolicy())).toList();
+        return persistence.createBomDraft(new BomRevisionDraftCommand(actor.tenantId(), request.bomCode(),
+                request.parentMaterialCode(), request.revisionNo(), request.effectiveFrom(), request.effectiveTo(),
+                request.changeReason(), lines));
+    }
+    public BomRevisionReceipt releaseBom(long id) {
+        TenantIdentity actor = authorized("mom:bom:release");
+        return persistence.releaseBom(actor.tenantId(), id, actor.userId());
+    }
+    public BomSubstituteReceipt createBomSubstituteDraft(BomSubstituteDraftRequest request) {
+        TenantIdentity actor = authorized("mom:bom:substitute:add");
+        return persistence.createBomSubstituteDraft(new BomSubstituteCommand(actor.tenantId(), request.bomLineId(),
+                request.substituteMaterialCode(), request.priorityNo(), request.conversionRatio(),
+                request.effectiveFrom(), request.effectiveTo()));
+    }
+    public BomSubstituteReceipt releaseBomSubstitute(long id) {
+        TenantIdentity actor = authorized("mom:bom:substitute:release");
+        return persistence.releaseBomSubstitute(actor.tenantId(), id);
+    }
+    public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long lineId, LocalDate date) {
+        TenantIdentity actor = authorized("mom:bom:substitute:query");
+        return persistence.findEffectiveBomSubstitutes(actor.tenantId(), lineId, date);
     }
 
     private TenantIdentity authorized(String permission) {
@@ -70,19 +81,20 @@ public final class ManufacturingApiService {
         return actor;
     }
 
-    public record ReserveRequest(String reservationNo, int lineNo, String sourceDocumentType,
-                                 String sourceDocumentNo, String materialCode, String warehouseCode,
-                                 java.math.BigDecimal quantity) { }
-
-    public record RoutingDraftRequest(String routingCode, String parentMaterialCode, int revisionNo,
-                                       LocalDate effectiveFrom, LocalDate effectiveTo,
-                                       List<RoutingOperationRequest> operations) {
-        public RoutingDraftRequest {
-            operations = List.copyOf(Objects.requireNonNull(operations, "operations"));
-        }
+    public record ReserveRequest(String reservationNo, int lineNo, String sourceDocumentType, String sourceDocumentNo,
+                                 String materialCode, String warehouseCode, java.math.BigDecimal quantity) { }
+    public record RoutingDraftRequest(String routingCode, String parentMaterialCode, int revisionNo, LocalDate effectiveFrom,
+                                      LocalDate effectiveTo, List<RoutingOperationRequest> operations) {
+        public RoutingDraftRequest { operations = List.copyOf(Objects.requireNonNull(operations, "operations")); }
     }
-
-    public record RoutingOperationRequest(int operationNo, String operationCode, String operationName,
-                                          String workCenterCode, java.math.BigDecimal standardSetupMinutes,
-                                          java.math.BigDecimal standardRunMinutes, boolean outsource) { }
+    public record RoutingOperationRequest(int operationNo, String operationCode, String operationName, String workCenterCode,
+                                          java.math.BigDecimal standardSetupMinutes, java.math.BigDecimal standardRunMinutes, boolean outsource) { }
+    public record BomDraftRequest(String bomCode, String parentMaterialCode, int revisionNo, LocalDate effectiveFrom,
+                                  LocalDate effectiveTo, String changeReason, List<BomLineRequest> lines) {
+        public BomDraftRequest { lines = List.copyOf(Objects.requireNonNull(lines, "lines")); }
+    }
+    public record BomLineRequest(int lineNo, String componentMaterialCode, java.math.BigDecimal requiredQuantity,
+                                 String unitCode, java.math.BigDecimal scrapRate, String issuePolicy) { }
+    public record BomSubstituteDraftRequest(long bomLineId, String substituteMaterialCode, int priorityNo,
+                                            java.math.BigDecimal conversionRatio, LocalDate effectiveFrom, LocalDate effectiveTo) { }
 }
