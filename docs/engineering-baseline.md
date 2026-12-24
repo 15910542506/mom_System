@@ -23,7 +23,8 @@
 
 | 项目 | 版本 |
 |---|---|
-| Java | 21 |
+| Java（MOM 目标运行/编译版本） | 17 |
+| 上游根 POM 默认 Java 属性 | 21（MOM CI 通过 `-Djava.version=17` 覆盖） |
 | Spring Boot | 4.1.2 |
 | MyBatis-Plus | 3.5.18 |
 | Sa-Token | 1.46.0 |
@@ -43,7 +44,7 @@
 
 ## 构建与验收门禁（尚未执行）
 
-- [ ] JDK 21 编译通过
+- [ ] JDK 17 编译通过（含固定 RuoYi 上游 reactor）
 - [ ] Maven Wrapper 在干净环境运行
 - [ ] 前端锁文件依赖安装成功
 - [ ] 前后端生产构建通过

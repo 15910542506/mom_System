@@ -34,7 +34,7 @@ git submodule update --init --recursive
 
 ## 技术基线
 
-后端上游固定在 RuoYi-Vue-Plus 6.1.0。其根 POM 声明 JDK 21、Spring Boot 4.1.2、MyBatis-Plus 3.5.18、Sa-Token 1.46.0。前端采用官方 6.X-Vue 分支。上游源码接入后仍须执行干净环境构建、依赖兼容性与安全验证，不能把源码已固定等同于构建已通过。
+后端上游固定在 RuoYi-Vue-Plus 6.1.0。MOM 构建目标为 Java 17（通过 Maven 属性覆盖上游默认值），Spring Boot 4.1.2、MyBatis-Plus 3.5.18、Sa-Token 1.46.0。前端采用官方 6.X-Vue 分支。上游源码接入后仍须执行干净环境构建、依赖兼容性与安全验证，不能把源码已固定等同于构建已通过。
 
 ## 建设范围
 
