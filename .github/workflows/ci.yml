@@ -113,6 +113,23 @@ jobs:
         run: mvn -B test
 
 
+  workflow-governance:
+    name: Workflow ownership governance tests (JDK 21)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install MOM security core
+        run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+      - name: Test workflow governance module
+        run: mvn -B -f mom-extensions/mom-workflow-governance/pom.xml test
+
   ruoyi-integration:
     name: RuoYi MOM integration compile (JDK 21)
     runs-on: ubuntu-latest
