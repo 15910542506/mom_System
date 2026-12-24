@@ -1,0 +1,45 @@
+import type { AxiosPromise } from '@/utils/api-types';
+import request from '@/utils/request';
+
+export interface MomPage<T = Record<string, any>> {
+  rows: T[];
+  total: number;
+}
+
+export interface MomMasterQuery {
+  keyword?: string;
+  type?: string;
+  status?: string;
+  pageNum: number;
+  pageSize: number;
+}
+
+const base = '/mom/api/v1';
+
+export const listMomMaterials = (params: MomMasterQuery): AxiosPromise<MomPage> =>
+  request({ url: `${base}/materials`, method: 'get', params });
+export const createMomMaterial = (data: Record<string, any>) =>
+  request({ url: `${base}/materials`, method: 'post', data });
+export const updateMomMaterial = (code: string, data: Record<string, any>) =>
+  request({ url: `${base}/materials/${encodeURIComponent(code)}`, method: 'put', data });
+
+export const listMomWarehouses = (params: MomMasterQuery): AxiosPromise<MomPage> =>
+  request({ url: `${base}/warehouses`, method: 'get', params });
+export const createMomWarehouse = (data: Record<string, any>) =>
+  request({ url: `${base}/warehouses`, method: 'post', data });
+export const updateMomWarehouse = (code: string, data: Record<string, any>) =>
+  request({ url: `${base}/warehouses/${encodeURIComponent(code)}`, method: 'put', data });
+
+export const listMomSuppliers = (params: MomMasterQuery): AxiosPromise<MomPage> =>
+  request({ url: `${base}/suppliers`, method: 'get', params });
+export const createMomSupplier = (data: Record<string, any>) =>
+  request({ url: `${base}/suppliers`, method: 'post', data });
+export const updateMomSupplier = (code: string, data: Record<string, any>) =>
+  request({ url: `${base}/suppliers/${encodeURIComponent(code)}`, method: 'put', data });
+
+export const listMomCustomers = (params: MomMasterQuery): AxiosPromise<MomPage> =>
+  request({ url: `${base}/customers`, method: 'get', params });
+export const createMomCustomer = (data: Record<string, any>) =>
+  request({ url: `${base}/customers`, method: 'post', data });
+export const updateMomCustomer = (code: string, data: Record<string, any>) =>
+  request({ url: `${base}/customers/${encodeURIComponent(code)}`, method: 'put', data });
