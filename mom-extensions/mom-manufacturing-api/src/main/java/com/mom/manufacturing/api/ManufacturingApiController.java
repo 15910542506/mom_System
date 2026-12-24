@@ -164,6 +164,12 @@ public final class ManufacturingApiController {
     @PostMapping("/wip-transfers")
     public com.mom.manufacturing.persistence.production.JdbcWipTransferService.WipTransferReceipt postWipTransfer(
             @RequestBody ManufacturingApiService.WipTransferRequest request) { return service.postWipTransfer(request); }
+    @PostMapping("/finished-goods/receipts")
+    public com.mom.manufacturing.persistence.production.JdbcFinishedGoodsReceiptService.FinishedGoodsReceiptReceipt postFinishedGoodsReceipt(
+            @RequestBody ManufacturingApiService.FinishedGoodsReceiptRequest request) { return service.postFinishedGoodsReceipt(request); }
+    @PostMapping("/sales-shipments")
+    public com.mom.manufacturing.persistence.sales.JdbcSalesShipmentService.SalesShipmentReceipt postSalesShipment(
+            @RequestBody ManufacturingApiService.SalesShipmentRequest request) { return service.postSalesShipment(request); }
 
     @GetMapping("/sales-orders")
     public MasterPage<com.mom.manufacturing.persistence.sales.SalesOrderReceipt> searchSalesOrders(@RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,@RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,@RequestParam(value="pageNum",defaultValue="1") int pageNum,@RequestParam(value="pageSize",defaultValue="20") int pageSize) {
