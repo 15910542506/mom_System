@@ -58,10 +58,10 @@ type Field = { key: string; label: string; required?: boolean; kind?: 'text' | '
 type Config = {
   title: string; codeKey: string; addPermission: string; editPermission: string;
   fields: Field[]; columns: { key: string; label: string }[];
-  list: (params: any) => Promise<any>; create: (data: any) => Promise<any>; update: (code: string, data: any) => Promise<any>;
+  list?: (params: any) => Promise<any>; create?: (data: any) => Promise<any>; update?: (code: string, data: any) => Promise<any>;
 };
+type ResolvedConfig = Config & { list: NonNullable<Config['list']>; create: NonNullable<Config['create']>; update: NonNullable<Config['update']> };
 const props = defineProps<{ config: Config }>();
-const config = props.config;
 const loading = ref(false);
 const saving = ref(false);
 const rows = ref<Record<string, any>[]>([]);
@@ -82,10 +82,14 @@ const createByKey: Record<string, Config['create']> = {
 const updateByKey: Record<string, Config['update']> = {
   materials: updateMomMaterial, warehouses: updateMomWarehouse, suppliers: updateMomSupplier, customers: updateMomCustomer
 };
-const key = config.codeKey.replace('Code', '').toLowerCase() + 's';
-config.list = apiByKey[key];
-config.create = createByKey[key];
-config.update = updateByKey[key];
+const key = props.config.codeKey.replace('Code', '').toLowerCase() + 's';
+const config: ResolvedConfig = {
+  ...props.config,
+  list: apiByKey[key],
+  create: createByKey[key],
+  update: updateByKey[key]
+};
+if (!config.list || !config.create || !config.update) throw new Error(`Unsupported MOM master resource: ${key}`);
 config.fields.forEach(field => {
   if (field.required) rules[field.key] = [{ required: true, message: `请输入${field.label}`, trigger: 'blur' }];
 });
