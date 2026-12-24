@@ -1,6 +1,7 @@
 package com.mom.manufacturing.persistence.inventory;
 
 import org.springframework.dao.EmptyResultDataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -29,14 +30,10 @@ public final class JdbcInventoryMovementService {
 
     public InventoryMovementReceipt post(InventoryMovementCommand command) {
         Objects.requireNonNull(command, "command");
-        return transaction.execute(status -> {
+        try {
+            return transaction.execute(status -> {
             InventoryMovementReceipt prior = findByIdempotency(command);
-            if (prior != null) {
-                verifySameRequest(command, prior);
-                return new InventoryMovementReceipt(prior.transactionNo(), prior.idempotencyKey(),
-                        prior.materialCode(), prior.warehouseCode(), prior.type(), prior.quantityDelta(),
-                        prior.onHandQuantity(), prior.reservedQuantity(), prior.rowVersion(), true);
-            }
+            if (prior != null) return replay(command, prior);
 
             // The unique location key serializes first-time balance creation on MySQL/InnoDB.
             jdbc.update("""
@@ -48,6 +45,9 @@ public final class JdbcInventoryMovementService {
                     """, nextId(), command.tenantId(), command.materialCode(), command.warehouseCode());
 
             Balance balance = lockBalance(command);
+            prior = findByIdempotency(command);
+            if (prior != null) return replay(command, prior);
+
             BigDecimal newOnHand = balance.onHand.add(command.quantityDelta());
             if (newOnHand.signum() < 0 || newOnHand.compareTo(balance.reserved) < 0)
                 throw new InventoryReservationException("Movement would make on-hand stock lower than reserved stock");
@@ -79,7 +79,19 @@ public final class JdbcInventoryMovementService {
             return new InventoryMovementReceipt(command.transactionNo(), command.idempotencyKey(),
                     command.materialCode(), command.warehouseCode(), command.type(), command.quantityDelta(),
                     newOnHand, balance.reserved, balance.rowVersion + 1, false);
-        });
+            });
+        } catch (DuplicateKeyException collision) {
+            InventoryMovementReceipt prior = findByIdempotency(command);
+            if (prior == null) throw collision;
+            return replay(command, prior);
+        }
+    }
+
+    private InventoryMovementReceipt replay(InventoryMovementCommand command, InventoryMovementReceipt prior) {
+        verifySameRequest(command, prior);
+        return new InventoryMovementReceipt(prior.transactionNo(), prior.idempotencyKey(),
+                prior.materialCode(), prior.warehouseCode(), prior.type(), prior.quantityDelta(),
+                prior.onHandQuantity(), prior.reservedQuantity(), prior.rowVersion(), true);
     }
 
     private InventoryMovementReceipt findByIdempotency(InventoryMovementCommand command) {
