@@ -217,6 +217,9 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('mom_tenant','mom_org','mom_user_tenant','flow_definition','flow_task','flow_instance','flow_instance_biz_ext','flow_category','flow_spel','mom_wf_action_log','mom_wf_start_action_log')")" = "11"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mom_wf_action_log' AND column_name IN ('task_id','instance_id','tenant_id','trace_id')")" = "4"
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/integration/V001__ruoyi_mom_api_docs_menu.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/integration/V002__ruoyi_mom_master_data_menu.sql
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM sys_menu WHERE menu_id BETWEEN 990000000000000300 AND 990000000000000305")" = "6"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM sys_menu WHERE menu_id BETWEEN 990000000000000301 AND 990000000000000305 AND component IN ('mom/material/index','mom/warehouse/index','mom/supplier/index','mom/customer/index','mom/inventory/index')")" = "5"
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V008__demo_stroller_manufacturer.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V012__demo_stroller_purchasing.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V013__demo_stroller_purchase_receipt.sql
