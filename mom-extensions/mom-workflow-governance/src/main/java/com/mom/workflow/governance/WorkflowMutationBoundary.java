@@ -51,6 +51,38 @@ public final class WorkflowMutationBoundary {
         });
     }
 
+    /**
+     * Validates the complete task set and every task's operation policy before
+     * running one batch mutation. All task changes and per-task audit rows share
+     * one transaction; any failure rolls the whole batch back.
+     */
+    public <T> T executeBatch(WorkflowBatchOperationRequest request, String actionCode,
+                              String traceId, Supplier<T> mutation) {
+        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(mutation, "mutation");
+        if (traceId == null || traceId.isBlank() || traceId.length() > 59) {
+            throw new IllegalArgumentException("Batch traceId must contain 1-59 characters");
+        }
+        return transactions.execute(status -> {
+            TenantIdentity actor = request.operation().requiresCurrentAssignee()
+                ? ownership.requireTasksAssignedToCurrentUser(request.taskIds())
+                : ownership.requireTasksInCurrentTenant(request.taskIds());
+
+            for (Long taskId : request.taskIds()) {
+                WorkflowOperationRequest item = new WorkflowOperationRequest(
+                    taskId, request.operation(), request.targetUserIds());
+                policy.authorizeRequest(actor, item);
+            }
+
+            T result = mutation.get();
+            int index = 0;
+            for (Long taskId : request.taskIds()) {
+                audit.record(taskId, actionCode, "SUCCESS", traceId + ":" + index++);
+            }
+            return result;
+        });
+    }
+
     public void execute(long taskId, WorkflowOperation operation, String actionCode,
                         String traceId, Runnable mutation) {
         Objects.requireNonNull(mutation, "mutation");
@@ -62,5 +94,11 @@ public final class WorkflowMutationBoundary {
         Objects.requireNonNull(mutation, "mutation");
         execute(taskId, operation, targetUserIds, actionCode, traceId,
             () -> { mutation.run(); return null; });
+    }
+
+    public void executeBatch(WorkflowBatchOperationRequest request, String actionCode,
+                             String traceId, Runnable mutation) {
+        Objects.requireNonNull(mutation, "mutation");
+        executeBatch(request, actionCode, traceId, () -> { mutation.run(); return null; });
     }
 }
