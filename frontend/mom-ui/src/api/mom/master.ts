@@ -48,3 +48,10 @@ export const getMomInventoryBalance = (materialCode: string, warehouseCode: stri
   request({ url: `${base}/inventory/balances/${encodeURIComponent(materialCode)}/${encodeURIComponent(warehouseCode)}`, method: 'get' });
 export const listMomInventoryTransactions = (params: { materialCode?: string; warehouseCode?: string; limit?: number }) =>
   request({ url: `${base}/inventory/transactions`, method: 'get', params });
+
+export const listMomPurchaseOrders = (params: MomMasterQuery & { from?: string; to?: string }) =>
+  request({ url: `${base}/purchase-orders`, method: 'get', params });
+export const createMomPurchaseOrderDraft = (data: Record<string, any>) =>
+  request({ url: `${base}/purchase-orders/drafts`, method: 'post', data });
+export const releaseMomPurchaseOrder = (purchaseOrderNo: string) =>
+  request({ url: `${base}/purchase-orders/${encodeURIComponent(purchaseOrderNo)}/release`, method: 'post' });
