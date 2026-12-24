@@ -13,6 +13,7 @@ The pinned upstream 2.1.1 MySQL DDL defines tenant_id VARCHAR(40) on flow_task, 
 `mom-workflow-governance` provides:
 
 - `WorkflowOwnershipGuard`: tenant-safe checks for task, instance, definition, history and copy recipient; task action additionally checks user assignment.
+- Batch authorization: `requireTasksInCurrentTenant` and `requireTasksAssignedToCurrentUser` validate the complete distinct ID set in one query and reject empty, missing, foreign-tenant or unauthorized batches before the caller mutates anything. The caller must invoke authorization before entering its mutation loop and must not catch-and-continue per ID.
 - `WorkflowActionAuditWriter`: writes tenant/actor/task/action/outcome/trace metadata to `mom_wf_action_log`.
 - `MomWorkflowGovernanceConfiguration`: exposes both as Spring beans when imported by the host.
 

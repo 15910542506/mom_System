@@ -65,6 +65,36 @@ class WorkflowOwnershipGuardTest {
     }
 
     @Test
+    void authorizesWholeTaskBatchOrRejectsItWithoutPartialCoverage() {
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            assertEquals(101, guard.requireTasksInCurrentTenant(java.util.List.of(1111L, 1111L)).tenantId());
+            assertThrows(SecurityException.class,
+                () -> guard.requireTasksInCurrentTenant(java.util.List.of(1111L, 2222L)));
+            assertThrows(SecurityException.class,
+                () -> guard.requireTasksInCurrentTenant(java.util.List.of(1111L, 9999L)));
+            assertThrows(IllegalArgumentException.class,
+                () -> guard.requireTasksInCurrentTenant(java.util.List.of()));
+            assertThrows(IllegalArgumentException.class,
+                () -> guard.requireTasksInCurrentTenant(java.util.Arrays.asList(1111L, null)));
+        }
+    }
+
+    @Test
+    void authorizesEveryTaskInBatchForCurrentAssignee() {
+        jdbc.update("INSERT INTO flow_task VALUES (1112, 111, 11, '101', '0')");
+        jdbc.update("INSERT INTO flow_user VALUES (4, 1112, '2', '7', '101', '0')");
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            assertEquals(101, guard.requireTasksAssignedToCurrentUser(java.util.List.of(1111L, 1112L)).tenantId());
+            assertThrows(SecurityException.class,
+                () -> guard.requireTasksAssignedToCurrentUser(java.util.List.of(1111L, 2222L)));
+            assertThrows(SecurityException.class,
+                () -> guard.requireTasksAssignedToCurrentUser(java.util.List.of(1111L, 1112L, 9999L)));
+            assertThrows(SecurityException.class,
+                () -> guard.requireTasksAssignedToCurrentUser(java.util.List.of(1111L, 1112L, 2222L)));
+        }
+    }
+
+    @Test
     void verifiesCopyRecipientAndHistoryOwnership() {
         try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
             assertEquals(101, guard.requireHistoryTaskInCurrentTenant(11111).tenantId());
