@@ -417,7 +417,7 @@ public final class JdbcQualityInspectionService {
               JOIN mom_work_order_operation o ON o.tenant_id=l.tenant_id AND o.work_order_id=w.id
                    AND o.id=l.source_document_line_id
              WHERE l.tenant_id=? AND l.id=? AND l.source_document_type='WORK_ORDER_OPERATION'
-            """,eventId,tenantId,"TRC-"+eventId,eventType,actor,at,summary,tenantId,lotId);
+            """,eventId,"TRC-"+eventId,eventType,actor,at,summary,tenantId,lotId);
         if(inserted!=1)throw new IllegalStateException("Unable to append quality event to production genealogy");
     }
 
