@@ -17,6 +17,25 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default com.mom.manufacturing.persistence.customer.CustomerReceipt findCustomer(long tenantId,String customerCode) {
+        throw new UnsupportedOperationException("Customer master is not configured");
+    }
+    default MasterPage<com.mom.manufacturing.persistence.customer.CustomerReceipt> searchCustomers(
+            long tenantId,String keyword,String status,int pageNum,int pageSize) {
+        throw new UnsupportedOperationException("Customer master is not configured");
+    }
+    default com.mom.manufacturing.persistence.customer.CustomerReceipt createCustomer(long tenantId,String code,String name,
+            String region,int creditDays,String contactName,String phone,String email,String address,String remark) {
+        throw new UnsupportedOperationException("Customer master is not configured");
+    }
+    default com.mom.manufacturing.persistence.customer.CustomerReceipt updateCustomer(long tenantId,String code,String name,
+            String region,int creditDays,String contactName,String phone,String email,String address,String remark) {
+        throw new UnsupportedOperationException("Customer master is not configured");
+    }
+    default com.mom.manufacturing.persistence.customer.CustomerReceipt setCustomerStatus(long tenantId,String code,String status) {
+        throw new UnsupportedOperationException("Customer master is not configured");
+    }
+
     default com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(long tenantId,String supplierCode) {
         throw new UnsupportedOperationException("Supplier master is not configured");
     }

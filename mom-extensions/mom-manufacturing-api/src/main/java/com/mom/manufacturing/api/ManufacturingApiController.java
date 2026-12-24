@@ -71,6 +71,32 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @GetMapping("/customers")
+    public MasterPage<com.mom.manufacturing.persistence.customer.CustomerReceipt> searchCustomers(
+            @RequestParam(value="keyword",required=false) String keyword,
+            @RequestParam(value="status",required=false) String status,
+            @RequestParam(value="pageNum",defaultValue="1") int pageNum,
+            @RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchCustomers(keyword,status,pageNum,pageSize);
+    }
+    @PostMapping("/customers")
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt createCustomer(
+            @RequestBody ManufacturingApiService.CustomerCreateRequest request) { return service.createCustomer(request); }
+    @GetMapping("/customers/{customerCode}")
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt findCustomer(@PathVariable("customerCode") String code) {
+        return service.findCustomer(code);
+    }
+    @PutMapping("/customers/{customerCode}")
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt updateCustomer(
+            @PathVariable("customerCode") String code,@RequestBody ManufacturingApiService.CustomerUpdateRequest request) {
+        return service.updateCustomer(code,request);
+    }
+    @PatchMapping("/customers/{customerCode}/status")
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt setCustomerStatus(
+            @PathVariable("customerCode") String code,@RequestBody ManufacturingApiService.StatusRequest request) {
+        return service.setCustomerStatus(code,request);
+    }
+
     @GetMapping("/suppliers")
     public MasterPage<com.mom.manufacturing.persistence.supplier.SupplierReceipt> searchSuppliers(
             @RequestParam(value="keyword",required=false) String keyword,

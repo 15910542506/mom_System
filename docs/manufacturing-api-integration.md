@@ -23,6 +23,7 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 - GET `/mom/api/v1/warehouses?keyword=...&status=...&pageNum=1&pageSize=20` and GET `/mom/api/v1/warehouses/{warehouseCode}`, POST `/mom/api/v1/warehouses`, PUT `/mom/api/v1/warehouses/{warehouseCode}`, PATCH `/mom/api/v1/warehouses/{warehouseCode}/status` — tenant-scoped warehouse search/detail/create/update/enable-disable.
 - GET `/mom/api/v1/inventory/balances/{materialCode}/{warehouseCode}` — tenant-scoped on-hand, reserved, safety-stock and available quantities.
 - GET `/mom/api/v1/inventory/transactions?materialCode=...&warehouseCode=...&from=...&to=...&limit=50` — tenant-scoped movement ledger, newest first; limit is 1–200 and time bounds are inclusive.
+- GET `/mom/api/v1/customers?keyword=...&status=...&pageNum=1&pageSize=20`, GET `/customers/{customerCode}`, POST `/customers`, PUT `/customers/{customerCode}`, PATCH `/customers/{customerCode}/status` — tenant-scoped customer master search/detail/create/update/enable-disable.
 - GET `/mom/api/v1/suppliers?keyword=...&status=...&pageNum=1&pageSize=20`, GET `/suppliers/{supplierCode}`, POST `/suppliers`, PUT `/suppliers/{supplierCode}`, PATCH `/suppliers/{supplierCode}/status` — tenant-scoped supplier master search/detail/create/update/enable-disable.
 - GET `/mom/api/v1/purchase-orders?keyword=...&status=...&from=YYYY-MM-DD&to=YYYY-MM-DD&pageNum=1&pageSize=20` — tenant-scoped purchase-order search with status/date filters and stable pagination.
 - POST `/mom/api/v1/purchase-orders/drafts` — create a purchase-order draft with validated supplier, enabled material/warehouse, base-unit matching and calculated totals; POST `/purchase-orders/{purchaseOrderNo}/release` — lock and release a non-empty draft with approver/time audit; GET `/purchase-orders/{purchaseOrderNo}` — tenant-scoped order and lines.
@@ -35,7 +36,7 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Security contract
 
-Every endpoint checks a dedicated permission before persistence. Keys: `mom:supplier:query|add|edit|status`, `mom:purchase-order:query|add|release`, `mom:purchase-receipt:query|add`, `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:balance:query|transaction:query|receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
+Every endpoint checks a dedicated permission before persistence. Keys: `mom:customer:query|add|edit|status`, `mom:supplier:query|add|edit|status`, `mom:purchase-order:query|add|release`, `mom:purchase-receipt:query|add`, `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:balance:query|transaction:query|receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
 
 ## Limitations
 

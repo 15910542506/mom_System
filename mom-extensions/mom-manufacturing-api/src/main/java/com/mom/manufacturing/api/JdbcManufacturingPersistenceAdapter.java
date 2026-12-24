@@ -24,6 +24,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcPurchaseOrderService purchaseOrders;
     private final JdbcPurchaseReceiptService purchaseReceipts;
     private final com.mom.manufacturing.persistence.supplier.JdbcSupplierMasterService suppliers;
+    private final com.mom.manufacturing.persistence.customer.JdbcCustomerMasterService customers;
 
     public JdbcManufacturingPersistenceAdapter(DataSource dataSource, LongSupplier idSupplier, Clock clock) {
         Objects.requireNonNull(dataSource, "dataSource");
@@ -40,6 +41,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         purchaseOrders = new JdbcPurchaseOrderService(dataSource, idSupplier, clock);
         purchaseReceipts = new JdbcPurchaseReceiptService(dataSource, idSupplier, clock, movements);
         suppliers = new com.mom.manufacturing.persistence.supplier.JdbcSupplierMasterService(dataSource, idSupplier);
+        customers = new com.mom.manufacturing.persistence.customer.JdbcCustomerMasterService(dataSource,idSupplier);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
@@ -55,6 +57,25 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         return purchaseReceipts.search(tenantId,purchaseOrderNo,status,from,to,pageNum,pageSize);
     }
     @Override public PurchaseReceiptReceipt postPurchaseReceipt(PurchaseReceiptPostCommand command) { return purchaseReceipts.post(command); }
+    @Override public com.mom.manufacturing.persistence.customer.CustomerReceipt findCustomer(long tenantId,String code) {
+        return customers.findByCode(tenantId,code);
+    }
+    @Override public MasterPage<com.mom.manufacturing.persistence.customer.CustomerReceipt> searchCustomers(
+            long tenantId,String keyword,String status,int pageNum,int pageSize) {
+        return customers.search(tenantId,keyword,status,pageNum,pageSize);
+    }
+    @Override public com.mom.manufacturing.persistence.customer.CustomerReceipt createCustomer(long tenantId,String code,
+            String name,String region,int creditDays,String contactName,String phone,String email,String address,String remark) {
+        return customers.create(tenantId,code,name,region,creditDays,contactName,phone,email,address,remark);
+    }
+    @Override public com.mom.manufacturing.persistence.customer.CustomerReceipt updateCustomer(long tenantId,String code,
+            String name,String region,int creditDays,String contactName,String phone,String email,String address,String remark) {
+        return customers.update(tenantId,code,name,region,creditDays,contactName,phone,email,address,remark);
+    }
+    @Override public com.mom.manufacturing.persistence.customer.CustomerReceipt setCustomerStatus(long tenantId,String code,String status) {
+        return customers.setStatus(tenantId,code,status);
+    }
+
     @Override public com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(long tenantId,String code) {
         return suppliers.findByCode(tenantId,code);
     }

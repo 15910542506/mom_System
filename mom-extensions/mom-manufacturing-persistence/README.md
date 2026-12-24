@@ -1,6 +1,6 @@
 # MOM Manufacturing Persistence (Java 17)
 
-JDBC persistence adapter for V009 manufacturing/inventory, V011 purchasing and V015 sales/production execution schemas.
+JDBC persistence adapter for V009 manufacturing/inventory, V011 purchasing and V015 sales/production execution schemas. Tenant-scoped customer master CRUD and pagination are now implemented.
 
 ## Supplier and purchasing (V011)
 

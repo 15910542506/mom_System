@@ -185,6 +185,30 @@ public final class ManufacturingApiService {
                 request.receivedAt(),actor.userId(),request.remark(),lines));
     }
 
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt findCustomer(String code) {
+        TenantIdentity actor=authorized("mom:customer:query");
+        return persistence.findCustomer(actor.tenantId(),code);
+    }
+    public MasterPage<com.mom.manufacturing.persistence.customer.CustomerReceipt> searchCustomers(
+            String keyword,String status,int pageNum,int pageSize) {
+        TenantIdentity actor=authorized("mom:customer:query");
+        return persistence.searchCustomers(actor.tenantId(),keyword,status,pageNum,pageSize);
+    }
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt createCustomer(CustomerCreateRequest request) {
+        TenantIdentity actor=authorized("mom:customer:add");
+        return persistence.createCustomer(actor.tenantId(),request.customerCode(),request.customerName(),request.region(),
+                request.creditDays(),request.contactName(),request.contactPhone(),request.email(),request.address(),request.remark());
+    }
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt updateCustomer(String code,CustomerUpdateRequest request) {
+        TenantIdentity actor=authorized("mom:customer:edit");
+        return persistence.updateCustomer(actor.tenantId(),code,request.customerName(),request.region(),request.creditDays(),
+                request.contactName(),request.contactPhone(),request.email(),request.address(),request.remark());
+    }
+    public com.mom.manufacturing.persistence.customer.CustomerReceipt setCustomerStatus(String code,StatusRequest request) {
+        TenantIdentity actor=authorized("mom:customer:status");
+        return persistence.setCustomerStatus(actor.tenantId(),code,request.status());
+    }
+
     public com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(String code) {
         TenantIdentity actor=authorized("mom:supplier:query");
         return persistence.findSupplier(actor.tenantId(),code);
@@ -218,6 +242,10 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record CustomerCreateRequest(String customerCode,String customerName,String region,int creditDays,
+            String contactName,String contactPhone,String email,String address,String remark) { }
+    public record CustomerUpdateRequest(String customerName,String region,int creditDays,
+            String contactName,String contactPhone,String email,String address,String remark) { }
     public record SupplierCreateRequest(String supplierCode,String supplierName,String contactName,String contactPhone,
             String email,String address,int paymentTermsDays,String currencyCode,String remark) { }
     public record SupplierUpdateRequest(String supplierName,String contactName,String contactPhone,

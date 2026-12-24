@@ -396,6 +396,44 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:purchase-receipt:query",permission.get());
     }
 
+    @Test void customerSearchUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public MasterPage<com.mom.manufacturing.persistence.customer.CustomerReceipt> searchCustomers(
+                    long tenantId,String keyword,String status,int pageNum,int pageSize) {
+                tenant.set(tenantId);
+                assertEquals("童车",keyword);
+                return new MasterPage<>(List.of(),0,pageNum,pageSize);
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(701,702,0))) {
+            new ManufacturingApiService(port,permission::set).searchCustomers("童车","ENABLED",1,20);
+        }
+        assertEquals(701L,tenant.get());
+        assertEquals("mom:customer:query",permission.get());
+    }
+
+    @Test void customerMutationUsesAuthenticatedTenantAndPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.customer.CustomerReceipt createCustomer(long tenantId,
+                    String code,String name,String region,int creditDays,String contactName,String phone,String email,String address,String remark) {
+                tenant.set(tenantId);
+                return new com.mom.manufacturing.persistence.customer.CustomerReceipt(1,tenantId,code,name,"ENABLED",
+                        region,creditDays,contactName,phone,email,address,remark);
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(703,704,0))) {
+            var result=new ManufacturingApiService(port,permission::set).createCustomer(
+                    new ManufacturingApiService.CustomerCreateRequest("CUS-NEW","新客户","华东",30,null,null,null,null,null));
+            assertEquals("CUS-NEW",result.customerCode());
+        }
+        assertEquals(703L,tenant.get());
+        assertEquals("mom:customer:add",permission.get());
+    }
+
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
