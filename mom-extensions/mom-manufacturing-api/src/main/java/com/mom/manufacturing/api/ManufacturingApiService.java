@@ -234,6 +234,28 @@ public final class ManufacturingApiService {
         return persistence.findProductionTrace(a.tenantId(),workOrderNo,limit);
     }
 
+    public JdbcWorkOrderMaterialService.RequestReceipt createWorkOrderMaterialRequest(WorkOrderMaterialRequest request) {
+        TenantIdentity a=authorized("mom:work-order-material:add");
+        List<WorkOrderMaterialRequestCommand.Line> lines=request.lines().stream()
+            .map(line->new WorkOrderMaterialRequestCommand.Line(line.lineNo(),line.materialCode(),line.warehouseCode(),
+                line.lotNo(),line.quantity(),line.remark())).toList();
+        return persistence.createWorkOrderMaterialRequest(new WorkOrderMaterialRequestCommand(a.tenantId(),
+            request.requestNo(),request.requestType(),request.workOrderNo(),request.operationNo(),a.userId(),lines,request.remark()));
+    }
+    public JdbcWorkOrderMaterialService.RequestReceipt approveWorkOrderSupplement(String requestNo,SupplementApprovalRequest request) {
+        TenantIdentity a=authorized("mom:work-order-material:supplement:approve");
+        return persistence.approveWorkOrderSupplement(a.tenantId(),requestNo,a.userId(),request.reason());
+    }
+    public JdbcWorkOrderMaterialService.RequestReceipt postWorkOrderMaterialRequest(String requestNo) {
+        TenantIdentity a=authorized("mom:work-order-material:post");
+        return persistence.postWorkOrderMaterialRequest(a.tenantId(),requestNo,a.userId());
+    }
+    public JdbcWipTransferService.WipTransferReceipt postWipTransfer(WipTransferRequest request) {
+        TenantIdentity a=authorized("mom:wip:transfer");
+        return persistence.postWipTransfer(new WipTransferCommand(a.tenantId(),request.transferNo(),request.idempotencyKey(),
+            request.workOrderNo(),request.fromOperationNo(),request.toOperationNo(),request.quantity(),a.userId(),request.remark()));
+    }
+
     public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftRequest request) {
         TenantIdentity actor=authorized("mom:sales-order:add");
         List<com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand.Line> lines=request.lines().stream()
@@ -416,4 +438,11 @@ public final class ManufacturingApiService {
                                  String unitCode, java.math.BigDecimal scrapRate, String issuePolicy) { }
     public record BomSubstituteDraftRequest(long bomLineId, String substituteMaterialCode, int priorityNo,
                                             java.math.BigDecimal conversionRatio, LocalDate effectiveFrom, LocalDate effectiveTo) { }
+    public record WorkOrderMaterialRequest(String requestNo, WorkOrderMaterialRequestCommand.RequestType requestType,
+            String workOrderNo, int operationNo, List<MaterialRequestLine> lines, String remark) { }
+    public record MaterialRequestLine(int lineNo,String materialCode,String warehouseCode,String lotNo,
+            java.math.BigDecimal quantity,String remark) { }
+    public record SupplementApprovalRequest(String reason) { }
+    public record WipTransferRequest(String transferNo,String idempotencyKey,String workOrderNo,
+            int fromOperationNo,int toOperationNo,java.math.BigDecimal quantity,String remark) { }
 }
