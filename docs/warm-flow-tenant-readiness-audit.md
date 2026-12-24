@@ -110,3 +110,20 @@ MOM RuoYi adapter 已自动注册 /mom/** 和 /workflow/** 的 TenantContextInte
 The pinned RuoYi-Vue-Plus 6.1.0 submodule commit `835246ebeb7b70ee9b5c9b8dd20c935f736be4d2` declares Warm-Flow 2.1.1. Its checked-in `script/sql/ry_workflow.sql` creates the eight Warm-Flow core tables but does not create `flow_instance_biz_ext`, `flow_category`, or `flow_spel`, although the workflow entities map to these names. Migrations V002/V003 now create the missing extension/catalog tables and tenant-scope the business extension. Confirm column lengths and seed data against the exact pinned module before production rollout.
 
 Global `flow_category` and `flow_spel` writes are intentionally denied while TenantContext is active. A dedicated platform-administrator maintenance endpoint and audit path are still required; tenant workflow controllers must not bypass the write guard.
+
+
+## 11. 数据库迁移与上线前数据检查
+
+执行顺序（MySQL 8）：
+
+1. 按固定上游版本执行 RuoYi 系统基础 SQL。
+2. 执行上游 `framework/ruoyi-vue-plus/script/sql/ry_workflow.sql`，创建 Warm-Flow 八张核心表。
+3. 执行 `db/migration/V001__mom_platform_base.sql`。
+4. 执行 `db/migration/V002__warm_flow_tenant_extension.sql`，创建/补齐业务扩展表及 tenant_id。
+5. 执行 `db/migration/V003__warm_flow_global_catalogs.sql`，创建流程分类和 SpEL 全局目录。
+
+上线上下文启用前，必须检查所有租户业务表的 tenant_id 是否为空。上游 Warm-Flow 核心表把 tenant_id 定义为可空字段，历史数据不能自动归属到某个 MOM 租户；必须由业务数据负责人提供映射，禁止将全部 NULL 行粗暴更新为同一个租户。审计 SQL 和执行说明见 `db/migration/README.md`。
+
+`flow_category`、`flow_spel` 是共享平台目录，租户请求只读；当前 guard 会拒绝 TenantContext 下的写操作。平台管理员独立维护 API、权限与审计尚未实现，因此不能开放这两张表的写入口。请假演示表 `test_leave` 不属于八张核心表；演示接口必须保持关闭，直至正式迁移并通过租户验证。
+
+Warm-Flow 定时器目前不得仅因引擎支持就直接开启。必须先接入定时任务的租户恢复、失败重试、重复触发幂等和审计，再允许 `warm-flow.timer-enabled=true`。

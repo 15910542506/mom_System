@@ -1,0 +1,41 @@
+# MOM MySQL migrations
+
+These migrations extend the pinned RuoYi-Vue-Plus 6.1.0 / Warm-Flow 2.1.1 baseline. Back up the target database and rehearse on a disposable MySQL 8 database before production.
+
+## Apply order
+
+1. Apply the pinned RuoYi system/base SQL.
+2. Apply `framework/ruoyi-vue-plus/script/sql/ry_workflow.sql` to create the eight Warm-Flow core tables.
+3. Apply `V001__mom_platform_base.sql`.
+4. Apply `V002__warm_flow_tenant_extension.sql`.
+5. Apply `V003__warm_flow_global_catalogs.sql`.
+
+Do not run V002 before `flow_instance` exists. V002 creates `flow_instance_biz_ext` if absent, conditionally adds `tenant_id` for an older existing table, backfills it from the owning `flow_instance`, and creates a tenant/instance index. Orphan rows remain NULL for explicit review.
+
+## Tenant data audit before enabling MOM workflow APIs
+
+The upstream Warm-Flow core schema declares tenant_id nullable. Before enabling `/workflow/**`, verify and resolve all NULL tenant keys using an approved business ownership mapping. Do not assign all historical rows to one tenant by default.
+
+```sql
+SELECT 'flow_definition' AS table_name, COUNT(*) AS null_rows FROM flow_definition WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_node', COUNT(*) FROM flow_node WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_skip', COUNT(*) FROM flow_skip WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_instance', COUNT(*) FROM flow_instance WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_task', COUNT(*) FROM flow_task WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_his_task', COUNT(*) FROM flow_his_task WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_user', COUNT(*) FROM flow_user WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_event_wait', COUNT(*) FROM flow_event_wait WHERE tenant_id IS NULL
+UNION ALL SELECT 'flow_instance_biz_ext', COUNT(*) FROM flow_instance_biz_ext WHERE tenant_id IS NULL;
+```
+
+The release gate is zero unresolved NULL tenant keys in all tenant-owned workflow tables, validated against source business records. Then add/verify indexes appropriate to the actual workload and execution plan.
+
+## Global catalogs and demo endpoints
+
+`flow_category` and `flow_spel` are shared global catalogs. Tenant-context requests may read them but the MOM write guard rejects INSERT/UPDATE/DELETE. A dedicated platform-administrator maintenance API and audit path are not yet implemented.
+
+`test_leave` is a demo table/controller, not one of the eight core tables in the pinned upstream SQL. Keep its demo endpoint disabled until a tenant-aware production replacement is designed and tested.
+
+## Timer and asynchronous processing
+
+Do not enable `warm-flow.timer-enabled` until scheduled callbacks restore a verified tenant context, enforce idempotency, record audit events, and have retry/dead-letter behavior. The Spring `TenantContextTaskDecorator` applies only to executors explicitly configured with it; it does not automatically cover third-party schedulers or message consumers.
