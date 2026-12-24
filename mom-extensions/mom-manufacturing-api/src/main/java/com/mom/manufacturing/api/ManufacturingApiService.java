@@ -220,6 +220,15 @@ public final class ManufacturingApiService {
             r.operationNo(),r.goodQuantity(),r.scrapQuantity(),a.userId(),r.shiftCode(),r.reportedAt(),r.remark()));
     }
 
+    public List<WorkReportReceipt> findWorkReports(String workOrderNo,Integer operationNo,int limit) {
+        TenantIdentity a=authorized("mom:work-report:query");
+        return persistence.findWorkReports(a.tenantId(),workOrderNo,operationNo,limit);
+    }
+    public WorkOrderProgressReceipt findWorkOrderProgress(String workOrderNo) {
+        TenantIdentity a=authorized("mom:work-order:query");
+        return persistence.findWorkOrderProgress(a.tenantId(),workOrderNo);
+    }
+
     public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftRequest request) {
         TenantIdentity actor=authorized("mom:sales-order:add");
         List<com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand.Line> lines=request.lines().stream()
