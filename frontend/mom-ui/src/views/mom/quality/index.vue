@@ -10,9 +10,9 @@
               <el-col :span="8"><el-form-item label="检验批号" required><el-input v-model="lotForm.lotNo" maxlength="64" /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="质量计划ID" required><el-input-number v-model="lotForm.qualityPlanId" :min="1" class="w-full" /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="检验类型" required><el-select v-model="lotForm.inspectionType" class="w-full"><el-option label="过程检验" value="IN_PROCESS" /><el-option label="最终检验" value="FINAL" /><el-option label="来料检验" value="INCOMING" /></el-select></el-form-item></el-col>
-              <el-col :span="8"><el-form-item label="工单号" required><el-input v-model="lotForm.sourceDocumentNo" maxlength="64" /></el-form-item></el-col>
-              <el-col :span="8"><el-form-item label="工单行ID" required><el-input-number v-model="lotForm.sourceDocumentLineId" :min="1" class="w-full" /></el-form-item></el-col>
-              <el-col :span="8"><el-form-item label="产品/物料编码" required><el-input v-model="lotForm.materialCode" maxlength="64" /></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="工单号" required><el-input v-model="lotForm.sourceDocumentNo" maxlength="64"><template #append><el-button @click="loadWorkOrderOperations">读取工单</el-button></template></el-input></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="对应工序" required><el-select v-model="lotForm.sourceDocumentLineId" class="w-full" placeholder="先读取工单"><el-option v-for="x in sourceOperations" :key="x.operationId" :label="`${x.operationNo} / ${x.operationName}`" :value="x.operationId" /></el-select></el-form-item></el-col>
+              <el-col :span="8"><el-form-item label="产品/物料编码" required><el-input v-model="lotForm.materialCode" maxlength="64" disabled /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="批次号"><el-input v-model="lotForm.batchNo" maxlength="64" /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="检验数量" required><el-input-number v-model="lotForm.inspectionQuantity" :min="0.000001" :precision="6" class="w-full" /></el-form-item></el-col>
               <el-col :span="8"><el-form-item label="检验仓库"><el-input v-model="lotForm.warehouseCode" maxlength="64" /></el-form-item></el-col>
@@ -76,12 +76,14 @@
 </template>
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { closeMomNonconformance, createMomInspectionLot, findMomInspectionLot, findMomNonconformance, recordMomInspectionResult, setMomNonconformanceDisposition } from '@/api/mom/master';
+import { closeMomNonconformance, createMomInspectionLot, findMomInspectionLot, findMomNonconformance, findMomWorkOrder, getMomWorkOrderProgress, recordMomInspectionResult, setMomNonconformanceDisposition } from '@/api/mom/master';
 const saving=ref(false),lotLookup=ref(''),ncrLookup=ref('');
+const sourceOperations=ref<Record<string,any>[]>([]);
 const activeLot=ref<Record<string,any>|null>(null),activeNcr=ref<Record<string,any>|null>(null);
-const lotForm=reactive({lotNo:'',qualityPlanId:1,inspectionType:'IN_PROCESS',sourceDocumentType:'WORK_ORDER_OPERATION',sourceDocumentNo:'',sourceDocumentLineId:1,materialCode:'',warehouseCode:'',batchNo:'',inspectionQuantity:1,remark:''});
+const lotForm=reactive({lotNo:'',qualityPlanId:1,inspectionType:'IN_PROCESS',sourceDocumentType:'WORK_ORDER_OPERATION',sourceDocumentNo:'',sourceDocumentLineId:0,materialCode:'',warehouseCode:'',batchNo:'',inspectionQuantity:1,remark:''});
 const resultForm=reactive({characteristicCode:'',sampleNo:1,measuredValue:undefined as number|undefined,attributeResult:'',remark:''});
 const dispositionForm=reactive({disposition:'REWORK',reason:''});
+async function loadWorkOrderOperations(){if(!lotForm.sourceDocumentNo.trim()){ElMessage.warning('请先填写工单号');return;}saving.value=true;try{const [w,p]=await Promise.all([findMomWorkOrder(lotForm.sourceDocumentNo.trim()),getMomWorkOrderProgress(lotForm.sourceDocumentNo.trim())]);lotForm.materialCode=w.data.productMaterialCode;sourceOperations.value=p.data?.operations??[];lotForm.sourceDocumentLineId=sourceOperations.value[0]?.operationId??0;if(!lotForm.sourceDocumentLineId)ElMessage.warning('工单未返回可用工序标识，请确认后端版本已更新');}finally{saving.value=false;}}
 async function createLot(){if(!lotForm.lotNo.trim()||!lotForm.qualityPlanId||!lotForm.sourceDocumentNo.trim()||!lotForm.sourceDocumentLineId||!lotForm.materialCode.trim()||lotForm.inspectionQuantity<=0){ElMessage.warning('请填写检验批、质量计划、工单来源、物料和检验数量');return;}saving.value=true;try{const r=await createMomInspectionLot({...lotForm});activeLot.value=r.data;lotLookup.value=lotForm.lotNo;ElMessage.success('检验批创建成功');}finally{saving.value=false;}}
 async function loadLot(){if(!lotLookup.value.trim())return;saving.value=true;try{const r=await findMomInspectionLot(lotLookup.value.trim());activeLot.value=r.data;}finally{saving.value=false;}}
 async function submitResult(){if(!activeLot.value||!resultForm.characteristicCode.trim()||(!resultForm.attributeResult&&resultForm.measuredValue===undefined)||(resultForm.attributeResult&&resultForm.measuredValue!==undefined)){ElMessage.warning('变量型特性填写实测值；属性型特性只填写PASS/FAIL判定');return;}saving.value=true;try{const r=await recordMomInspectionResult(activeLot.value.lotNo,{...resultForm,measuredValue:resultForm.attributeResult?null:resultForm.measuredValue,attributeResult:resultForm.attributeResult||null,inspectedAt:localDateTime()});activeLot.value=r.data;ElMessage.success('检验结果已记录');if(r.data.nonconformanceNo){ncrLookup.value=r.data.nonconformanceNo;await loadNcr();}}finally{saving.value=false;}}
