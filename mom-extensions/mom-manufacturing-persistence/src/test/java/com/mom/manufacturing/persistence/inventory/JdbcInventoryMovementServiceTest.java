@@ -29,6 +29,13 @@ class JdbcInventoryMovementServiceTest {
                   row_version BIGINT NOT NULL, UNIQUE(tenant_id,material_code,warehouse_code))
                 """);
         jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS mom_inventory_lot_balance (
+                  id BIGINT PRIMARY KEY, tenant_id BIGINT NOT NULL, material_code VARCHAR(64) NOT NULL,
+                  warehouse_code VARCHAR(64) NOT NULL, lot_no VARCHAR(64) NOT NULL,
+                  on_hand_quantity DECIMAL(20,6) NOT NULL, row_version BIGINT NOT NULL,
+                  UNIQUE(tenant_id,material_code,warehouse_code,lot_no))
+                """);
+        jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS mom_inventory_idempotency_lock (
                   id BIGINT PRIMARY KEY, tenant_id BIGINT NOT NULL, idempotency_key VARCHAR(128) NOT NULL,
                   UNIQUE(tenant_id,idempotency_key))
@@ -43,6 +50,7 @@ class JdbcInventoryMovementServiceTest {
                   remark VARCHAR(500), UNIQUE(tenant_id,transaction_no), UNIQUE(tenant_id,idempotency_key))
                 """);
         jdbc.update("DELETE FROM mom_inventory_transaction");
+        jdbc.update("DELETE FROM mom_inventory_lot_balance");
         jdbc.update("DELETE FROM mom_inventory_idempotency_lock");
         jdbc.update("DELETE FROM mom_inventory_balance");
         jdbc.update("""
@@ -93,6 +101,21 @@ class JdbcInventoryMovementServiceTest {
         assertThrows(InventoryReservationException.class,
                 () -> service.post(command("RCV-OTHER", "KEY-6", InventoryMovementCommand.Type.RECEIPT, "10")));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction", Integer.class));
+    }
+
+    @Test void lotAwareReceiptAndIssueUpdateTheSameBatchBalance() {
+        var receipt=new InventoryMovementCommand(77,"LOT-RCV","LOT-KEY-1","FRAME","WH1",
+            InventoryMovementCommand.Type.RECEIPT,new BigDecimal("5"),"PURCHASE_RECEIPT","PR-LOT",
+            9001L,"lot receipt","LOT-A");
+        service.post(receipt);
+        var issue=new InventoryMovementCommand(77,"LOT-ISS","LOT-KEY-2","FRAME","WH1",
+            InventoryMovementCommand.Type.ISSUE,new BigDecimal("-2"),"WORK_ORDER_MATERIAL","MR-LOT",
+            9001L,"lot issue","LOT-A");
+        service.post(issue);
+        assertEquals(0,new BigDecimal("3").compareTo(jdbc.queryForObject(
+            "SELECT on_hand_quantity FROM mom_inventory_lot_balance WHERE tenant_id=77 AND lot_no='LOT-A'",BigDecimal.class)));
+        assertEquals(0,new BigDecimal("103").compareTo(jdbc.queryForObject(
+            "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
     }
 
     @Test void validatesMovementDirectionAndTenant() {
