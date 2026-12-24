@@ -12,11 +12,13 @@ thread_file = root / "ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/c
 tree_file = root / "ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/utils/TreeBuildUtils.java"
 json_file = root / "ruoyi-common/ruoyi-common-json/src/main/java/org/dromara/common/json/enhance/JsonValueEnhancer.java"
 json_test_file = root / "ruoyi-common/ruoyi-common-json/src/test/java/org/dromara/common/json/utils/JsonUtilsTest.java"
+mybatis_permission_file = root / "ruoyi-common/ruoyi-common-mybatis/src/main/java/org/dromara/common/mybatis/handler/PlusDataPermissionHandler.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
 json_source = json_file.read_text(encoding="utf-8")
 json_test = json_test_file.read_text(encoding="utf-8")
+mybatis_permission = mybatis_permission_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -119,9 +121,17 @@ if old_test in json_test:
 elif new_test not in json_test:
     raise SystemExit("Unexpected JsonUtilsTest source; refusing a partial patch")
 
+old_accessor = "context.getPropertyAccessors().getFirst()"
+new_accessor = "context.getPropertyAccessors().get(0)"
+if old_accessor in mybatis_permission:
+    mybatis_permission = mybatis_permission.replace(old_accessor, new_accessor, 1)
+elif new_accessor not in mybatis_permission:
+    raise SystemExit("Unexpected PlusDataPermissionHandler source; refusing a partial patch")
+
 thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
 json_test_file.write_text(json_test, encoding="utf-8")
+mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
 print("Applied Java 17 compatibility changes to pinned RuoYi sources.")
 PY
