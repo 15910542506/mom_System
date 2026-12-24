@@ -336,6 +336,28 @@ class ManufacturingApiServiceTest {
                 ()->new ManufacturingApiService(new StubPort(),permission->{ }).findPurchaseOrder("PO-1"));
     }
 
+    @Test void supplierMutationUsesAuthenticatedTenantAndPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.supplier.SupplierReceipt createSupplier(long tenantId,
+                    String code,String name,String contactName,String phone,String email,String address,
+                    int paymentDays,String currency,String remark) {
+                tenant.set(tenantId);
+                return new com.mom.manufacturing.persistence.supplier.SupplierReceipt(1,tenantId,code,name,"ENABLED",
+                        contactName,phone,email,address,paymentDays,currency,remark);
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(777,888,0))) {
+            var result=new ManufacturingApiService(port,permission::set).createSupplier(
+                    new ManufacturingApiService.SupplierCreateRequest("SUP-API","供应商",null,null,
+                            "supplier@example.test",null,30,"CNY",null));
+            assertEquals("SUP-API",result.supplierCode());
+        }
+        assertEquals(777L,tenant.get());
+        assertEquals("mom:supplier:add",permission.get());
+    }
+
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }

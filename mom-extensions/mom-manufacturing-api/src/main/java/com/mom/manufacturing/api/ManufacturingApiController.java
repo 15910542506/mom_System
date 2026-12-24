@@ -71,6 +71,29 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @GetMapping("/suppliers")
+    public MasterPage<com.mom.manufacturing.persistence.supplier.SupplierReceipt> searchSuppliers(
+            @RequestParam(value="keyword",required=false) String keyword,
+            @RequestParam(value="status",required=false) String status,
+            @RequestParam(value="pageNum",defaultValue="1") int pageNum,
+            @RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchSuppliers(keyword,status,pageNum,pageSize);
+    }
+    @GetMapping("/suppliers/{supplierCode}")
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(
+            @PathVariable("supplierCode") String code) { return service.findSupplier(code); }
+    @PostMapping("/suppliers")
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt createSupplier(
+            @RequestBody ManufacturingApiService.SupplierCreateRequest request) { return service.createSupplier(request); }
+    @PutMapping("/suppliers/{supplierCode}")
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt updateSupplier(
+            @PathVariable("supplierCode") String code,
+            @RequestBody ManufacturingApiService.SupplierUpdateRequest request) { return service.updateSupplier(code,request); }
+    @PatchMapping("/suppliers/{supplierCode}/status")
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt setSupplierStatus(
+            @PathVariable("supplierCode") String code,
+            @RequestBody ManufacturingApiService.StatusRequest request) { return service.setSupplierStatus(code,request); }
+
     @PostMapping("/purchase-orders/drafts")
     public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(
             @RequestBody ManufacturingApiService.PurchaseOrderDraftRequest request) {

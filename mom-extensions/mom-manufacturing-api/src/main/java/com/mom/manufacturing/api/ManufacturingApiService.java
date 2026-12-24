@@ -175,6 +175,32 @@ public final class ManufacturingApiService {
                 request.receivedAt(),actor.userId(),request.remark(),lines));
     }
 
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(String code) {
+        TenantIdentity actor=authorized("mom:supplier:query");
+        return persistence.findSupplier(actor.tenantId(),code);
+    }
+    public MasterPage<com.mom.manufacturing.persistence.supplier.SupplierReceipt> searchSuppliers(
+            String keyword,String status,int pageNum,int pageSize) {
+        TenantIdentity actor=authorized("mom:supplier:query");
+        return persistence.searchSuppliers(actor.tenantId(),keyword,status,pageNum,pageSize);
+    }
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt createSupplier(SupplierCreateRequest request) {
+        TenantIdentity actor=authorized("mom:supplier:add");
+        return persistence.createSupplier(actor.tenantId(),request.supplierCode(),request.supplierName(),
+                request.contactName(),request.contactPhone(),request.email(),request.address(),
+                request.paymentTermsDays(),request.currencyCode(),request.remark());
+    }
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt updateSupplier(String code,SupplierUpdateRequest request) {
+        TenantIdentity actor=authorized("mom:supplier:edit");
+        return persistence.updateSupplier(actor.tenantId(),code,request.supplierName(),request.contactName(),
+                request.contactPhone(),request.email(),request.address(),request.paymentTermsDays(),
+                request.currencyCode(),request.remark());
+    }
+    public com.mom.manufacturing.persistence.supplier.SupplierReceipt setSupplierStatus(String code,StatusRequest request) {
+        TenantIdentity actor=authorized("mom:supplier:status");
+        return persistence.setSupplierStatus(actor.tenantId(),code,request.status());
+    }
+
     private TenantIdentity authorized(String permission) {
         TenantIdentity actor = TenantContext.current().orElseThrow(
                 () -> new ManufacturingAccessDeniedException("Authenticated tenant context is required"));
@@ -182,6 +208,10 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record SupplierCreateRequest(String supplierCode,String supplierName,String contactName,String contactPhone,
+            String email,String address,int paymentTermsDays,String currencyCode,String remark) { }
+    public record SupplierUpdateRequest(String supplierName,String contactName,String contactPhone,
+            String email,String address,int paymentTermsDays,String currencyCode,String remark) { }
     public record PurchaseOrderDraftRequest(String purchaseOrderNo,String supplierCode,LocalDate orderDate,
             LocalDate expectedDate,String currencyCode,java.math.BigDecimal exchangeRate,String remark,
             List<PurchaseOrderLineRequest> lines) {

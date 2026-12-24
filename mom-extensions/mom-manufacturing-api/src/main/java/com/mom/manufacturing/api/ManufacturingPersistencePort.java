@@ -17,6 +17,28 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(long tenantId,String supplierCode) {
+        throw new UnsupportedOperationException("Supplier master is not configured");
+    }
+    default MasterPage<com.mom.manufacturing.persistence.supplier.SupplierReceipt> searchSuppliers(
+            long tenantId,String keyword,String status,int pageNum,int pageSize) {
+        throw new UnsupportedOperationException("Supplier master is not configured");
+    }
+    default com.mom.manufacturing.persistence.supplier.SupplierReceipt createSupplier(
+            long tenantId,String code,String name,String contactName,String phone,String email,String address,
+            int paymentTermsDays,String currencyCode,String remark) {
+        throw new UnsupportedOperationException("Supplier master is not configured");
+    }
+    default com.mom.manufacturing.persistence.supplier.SupplierReceipt updateSupplier(
+            long tenantId,String code,String name,String contactName,String phone,String email,String address,
+            int paymentTermsDays,String currencyCode,String remark) {
+        throw new UnsupportedOperationException("Supplier master is not configured");
+    }
+    default com.mom.manufacturing.persistence.supplier.SupplierReceipt setSupplierStatus(
+            long tenantId,String code,String status) {
+        throw new UnsupportedOperationException("Supplier master is not configured");
+    }
+
     default com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(
             com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand command) {
         throw new UnsupportedOperationException("Purchase orders are not configured");
