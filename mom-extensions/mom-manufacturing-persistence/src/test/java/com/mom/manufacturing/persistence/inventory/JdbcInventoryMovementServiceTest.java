@@ -43,6 +43,7 @@ class JdbcInventoryMovementServiceTest {
                   remark VARCHAR(500), UNIQUE(tenant_id,transaction_no), UNIQUE(tenant_id,idempotency_key))
                 """);
         jdbc.update("DELETE FROM mom_inventory_transaction");
+        jdbc.update("DELETE FROM mom_inventory_idempotency_lock");
         jdbc.update("DELETE FROM mom_inventory_balance");
         jdbc.update("""
                 INSERT INTO mom_inventory_balance(id,tenant_id,material_code,warehouse_code,on_hand_quantity,
