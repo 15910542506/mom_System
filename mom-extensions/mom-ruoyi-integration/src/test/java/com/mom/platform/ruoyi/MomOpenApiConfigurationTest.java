@@ -1,5 +1,6 @@
 package com.mom.platform.ruoyi;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.mom.manufacturing.api.ManufacturingPermissionChecker;
 import com.mom.platform.security.TenantContextInterceptor;
 import org.junit.jupiter.api.Test;
@@ -21,6 +22,12 @@ class MomOpenApiConfigurationTest {
         assertEquals("6.MOM制造模块",group.getGroup());
         assertTrue(group.getPackagesToScan().contains("com.mom.manufacturing.api"));
         assertTrue(group.getPathsToMatch().contains("/mom/api/v1/**"));
+    }
+
+    @Test void adaptsRuoYiMyBatisSnowflakeGenerator() {
+        IdentifierGenerator generator=entity->424242L;
+        assertEquals(424242L,new MomRuoYiIntegrationConfiguration()
+            .momManufacturingIdSupplier(generator).getAsLong());
     }
 
     @Test void requiresDedicatedPermissionForOpenApiAndSwaggerUi() throws Exception {
