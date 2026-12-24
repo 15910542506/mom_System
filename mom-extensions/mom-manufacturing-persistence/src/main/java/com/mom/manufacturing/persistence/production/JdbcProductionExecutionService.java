@@ -344,7 +344,7 @@ public final class JdbcProductionExecutionService {
             """,(rs,n)->new ProductionTraceEventReceipt(rs.getString("event_no"),rs.getString("event_type"),
                 rs.getString("work_order_no"),rs.getInt("operation_no"),rs.getString("report_no"),
                 rs.getLong("actor_user_id"),rs.getTimestamp("event_at").toLocalDateTime(),
-                rs.getString("event_summary")),tenantId,work.id);
+                rs.getString("event_summary")),tenantId,work.id,limit);
     }
 
     private void insertTraceEvent(long tenantId,String type,long workOrderId,long operationId,Long reportId,
