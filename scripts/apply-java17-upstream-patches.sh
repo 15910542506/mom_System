@@ -13,12 +13,16 @@ tree_file = root / "ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/com
 json_file = root / "ruoyi-common/ruoyi-common-json/src/main/java/org/dromara/common/json/enhance/JsonValueEnhancer.java"
 json_test_file = root / "ruoyi-common/ruoyi-common-json/src/test/java/org/dromara/common/json/utils/JsonUtilsTest.java"
 mybatis_permission_file = root / "ruoyi-common/ruoyi-common-mybatis/src/main/java/org/dromara/common/mybatis/handler/PlusDataPermissionHandler.java"
+oss_client_file = root / "ruoyi-common/ruoyi-common-oss/src/main/java/org/dromara/common/oss/client/DefaultOssClientImpl.java"
+abstract_oss_file = root / "ruoyi-common/ruoyi-common-oss/src/main/java/org/dromara/common/oss/client/AbstractOssClientImpl.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
 json_source = json_file.read_text(encoding="utf-8")
 json_test = json_test_file.read_text(encoding="utf-8")
 mybatis_permission = mybatis_permission_file.read_text(encoding="utf-8")
+oss_client = oss_client_file.read_text(encoding="utf-8")
+abstract_oss = abstract_oss_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -128,10 +132,26 @@ if old_accessor in mybatis_permission:
 elif new_accessor not in mybatis_permission:
     raise SystemExit("Unexpected PlusDataPermissionHandler source; refusing a partial patch")
 
+old_virtual_executor = "this.asyncExecutor = Executors.newVirtualThreadPerTaskExecutor();"
+new_virtual_executor = "this.asyncExecutor = Executors.newFixedThreadPool(Math.max(1, asyncExecutorConfig.corePoolSize()));"
+if old_virtual_executor in oss_client:
+    oss_client = oss_client.replace(old_virtual_executor, new_virtual_executor, 1)
+elif new_virtual_executor not in oss_client:
+    raise SystemExit("Unexpected DefaultOssClientImpl source; refusing a partial patch")
+
+old_executor_close = "asyncExecutor.close();"
+new_executor_close = "asyncExecutor.shutdownNow();"
+if old_executor_close in abstract_oss:
+    abstract_oss = abstract_oss.replace(old_executor_close, new_executor_close, 1)
+elif new_executor_close not in abstract_oss:
+    raise SystemExit("Unexpected AbstractOssClientImpl source; refusing a partial patch")
+
 thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
 json_test_file.write_text(json_test, encoding="utf-8")
 mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
+oss_client_file.write_text(oss_client, encoding="utf-8")
+abstract_oss_file.write_text(abstract_oss, encoding="utf-8")
 print("Applied Java 17 compatibility changes to pinned RuoYi sources.")
 PY
