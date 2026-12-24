@@ -5,6 +5,7 @@ import com.mom.manufacturing.persistence.inventory.*;
 import com.mom.manufacturing.persistence.material.*;
 import com.mom.manufacturing.persistence.routing.*;
 import com.mom.manufacturing.persistence.purchasing.*;
+import com.mom.manufacturing.persistence.sales.*;
 import javax.sql.DataSource;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -23,6 +24,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcWarehouseMasterService warehouses;
     private final JdbcPurchaseOrderService purchaseOrders;
     private final JdbcPurchaseReceiptService purchaseReceipts;
+    private final JdbcSalesOrderService salesOrders;
     private final com.mom.manufacturing.persistence.supplier.JdbcSupplierMasterService suppliers;
     private final com.mom.manufacturing.persistence.customer.JdbcCustomerMasterService customers;
 
@@ -40,11 +42,19 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         warehouses = new JdbcWarehouseMasterService(dataSource, idSupplier);
         purchaseOrders = new JdbcPurchaseOrderService(dataSource, idSupplier, clock);
         purchaseReceipts = new JdbcPurchaseReceiptService(dataSource, idSupplier, clock, movements);
+        salesOrders = new JdbcSalesOrderService(dataSource,idSupplier,clock);
         suppliers = new com.mom.manufacturing.persistence.supplier.JdbcSupplierMasterService(dataSource, idSupplier);
         customers = new com.mom.manufacturing.persistence.customer.JdbcCustomerMasterService(dataSource,idSupplier);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
+    @Override public SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { return salesOrders.createDraft(command); }
+    @Override public SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { return salesOrders.confirm(tenantId,no); }
+    @Override public SalesOrderReceipt releaseSalesOrder(long tenantId,String no) { return salesOrders.release(tenantId,no); }
+    @Override public SalesOrderReceipt cancelSalesOrder(long tenantId,String no) { return salesOrders.cancel(tenantId,no); }
+    @Override public SalesOrderReceipt findSalesOrder(long tenantId,String no) { return salesOrders.find(tenantId,no); }
+    @Override public MasterPage<SalesOrderReceipt> searchSalesOrders(long tenantId,String keyword,String status,LocalDate from,LocalDate to,int pageNum,int pageSize) { return salesOrders.search(tenantId,keyword,status,from,to,pageNum,pageSize); }
+
     @Override public PurchaseOrderReceipt createPurchaseOrderDraft(PurchaseOrderDraftCommand command) { return purchaseOrders.createDraft(command); }
     @Override public PurchaseOrderReceipt releasePurchaseOrder(long tenantId,String no,long approver) { return purchaseOrders.release(tenantId,no,approver); }
     @Override public PurchaseOrderReceipt findPurchaseOrder(long tenantId,String no) { return purchaseOrders.find(tenantId,no); }

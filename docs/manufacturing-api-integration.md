@@ -41,3 +41,15 @@ Every endpoint checks a dedicated permission before persistence. Keys: `mom:cust
 ## Limitations
 
 Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-line atomic reservations, transfers/counting, and plant/work-center scoped authorization are not exposed. V015/V016 now provide tenant-safe customer, sales-order, production-order, work-order, operation and shop-floor report schema/demo fixtures; corresponding authenticated lifecycle APIs and transaction services are still under development. The new purchase persistence services have H2 coverage, and a MySQL 8 concurrent receiving test is included in CI. Authenticated host MockMvc end-to-end tests, IAM permission provisioning and full host startup verification remain release gates. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.
+
+
+## Sales order lifecycle
+
+- `GET /mom/api/v1/sales-orders?keyword=...&status=...&from=YYYY-MM-DD&to=YYYY-MM-DD&pageNum=1&pageSize=20`: tenant-scoped pagination and filters.
+- `GET /mom/api/v1/sales-orders/{salesOrderNo}`: detail.
+- `POST /mom/api/v1/sales-orders/drafts`: create draft with lines; server derives tenant and buyer identity from the authenticated context.
+- `POST /mom/api/v1/sales-orders/{salesOrderNo}/confirm`: DRAFT -> CONFIRMED.
+- `POST /mom/api/v1/sales-orders/{salesOrderNo}/release`: CONFIRMED -> RELEASED.
+- `POST /mom/api/v1/sales-orders/{salesOrderNo}/cancel`: cancel DRAFT or CONFIRMED only.
+- Permissions: `mom:sales-order:add`, `mom:sales-order:query`, `mom:sales-order:confirm`, `mom:sales-order:release`, `mom:sales-order:cancel`.
+- Draft creation validates enabled tenant customer/material, material base unit, date range, quantity/price precision and totals in a database transaction. Confirm/release lock the order and revalidate customer/material state. Shipped quantities and fulfillment are intentionally not writable through these endpoints; shipping/inventory posting requires a separate transactional workflow.

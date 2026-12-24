@@ -71,6 +71,21 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @GetMapping("/sales-orders")
+    public MasterPage<com.mom.manufacturing.persistence.sales.SalesOrderReceipt> searchSalesOrders(@RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,@RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,@RequestParam(value="pageNum",defaultValue="1") int pageNum,@RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchSalesOrders(keyword,status,from,to,pageNum,pageSize);
+    }
+    @PostMapping("/sales-orders/drafts")
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(@RequestBody ManufacturingApiService.SalesOrderDraftRequest request) { return service.createSalesOrderDraft(request); }
+    @GetMapping("/sales-orders/{salesOrderNo}")
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt findSalesOrder(@PathVariable("salesOrderNo") String no) { return service.findSalesOrder(no); }
+    @PostMapping("/sales-orders/{salesOrderNo}/confirm")
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt confirmSalesOrder(@PathVariable("salesOrderNo") String no) { return service.confirmSalesOrder(no); }
+    @PostMapping("/sales-orders/{salesOrderNo}/release")
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt releaseSalesOrder(@PathVariable("salesOrderNo") String no) { return service.releaseSalesOrder(no); }
+    @PostMapping("/sales-orders/{salesOrderNo}/cancel")
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt cancelSalesOrder(@PathVariable("salesOrderNo") String no) { return service.cancelSalesOrder(no); }
+
     @GetMapping("/customers")
     public MasterPage<com.mom.manufacturing.persistence.customer.CustomerReceipt> searchCustomers(
             @RequestParam(value="keyword",required=false) String keyword,

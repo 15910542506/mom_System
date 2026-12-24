@@ -11,12 +11,21 @@ import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.material.MasterPage;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
+import com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand;
+import com.mom.manufacturing.persistence.sales.SalesOrderReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { throw new UnsupportedOperationException("Sales orders are not configured"); }
+    default SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
+    default SalesOrderReceipt releaseSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
+    default SalesOrderReceipt cancelSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
+    default SalesOrderReceipt findSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
+    default MasterPage<SalesOrderReceipt> searchSalesOrders(long tenantId,String keyword,String status,LocalDate from,LocalDate to,int pageNum,int pageSize) { throw new UnsupportedOperationException("Sales order search is not configured"); }
+
     default com.mom.manufacturing.persistence.customer.CustomerReceipt findCustomer(long tenantId,String customerCode) {
         throw new UnsupportedOperationException("Customer master is not configured");
     }

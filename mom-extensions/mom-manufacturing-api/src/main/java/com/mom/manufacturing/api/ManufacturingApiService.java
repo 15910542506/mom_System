@@ -147,6 +147,28 @@ public final class ManufacturingApiService {
         return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
     }
 
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftRequest request) {
+        TenantIdentity actor=authorized("mom:sales-order:add");
+        List<com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand.Line> lines=request.lines().stream()
+            .map(line->new com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand.Line(line.materialCode(),line.quantity(),line.unitCode(),line.unitPrice(),line.requestedDeliveryDate(),line.remark())).toList();
+        return persistence.createSalesOrderDraft(new com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand(actor.tenantId(),request.salesOrderNo(),request.customerCode(),request.orderDate(),request.requestedDeliveryDate(),request.currencyCode(),request.remark(),lines));
+    }
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt confirmSalesOrder(String no) {
+        TenantIdentity actor=authorized("mom:sales-order:confirm"); return persistence.confirmSalesOrder(actor.tenantId(),no);
+    }
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt releaseSalesOrder(String no) {
+        TenantIdentity actor=authorized("mom:sales-order:release"); return persistence.releaseSalesOrder(actor.tenantId(),no);
+    }
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt cancelSalesOrder(String no) {
+        TenantIdentity actor=authorized("mom:sales-order:cancel"); return persistence.cancelSalesOrder(actor.tenantId(),no);
+    }
+    public com.mom.manufacturing.persistence.sales.SalesOrderReceipt findSalesOrder(String no) {
+        TenantIdentity actor=authorized("mom:sales-order:query"); return persistence.findSalesOrder(actor.tenantId(),no);
+    }
+    public MasterPage<com.mom.manufacturing.persistence.sales.SalesOrderReceipt> searchSalesOrders(String keyword,String status,LocalDate from,LocalDate to,int pageNum,int pageSize) {
+        TenantIdentity actor=authorized("mom:sales-order:query"); return persistence.searchSalesOrders(actor.tenantId(),keyword,status,from,to,pageNum,pageSize);
+    }
+
     public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(PurchaseOrderDraftRequest request) {
         TenantIdentity actor=authorized("mom:purchase-order:add");
         List<com.mom.manufacturing.persistence.purchasing.PurchaseOrderDraftCommand.Line> lines=request.lines().stream()
@@ -242,6 +264,10 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record SalesOrderDraftRequest(String salesOrderNo,String customerCode,LocalDate orderDate,LocalDate requestedDeliveryDate,String currencyCode,String remark,List<SalesOrderLineRequest> lines) {
+        public SalesOrderDraftRequest { lines=List.copyOf(Objects.requireNonNull(lines,"lines")); }
+    }
+    public record SalesOrderLineRequest(String materialCode,java.math.BigDecimal quantity,String unitCode,java.math.BigDecimal unitPrice,LocalDate requestedDeliveryDate,String remark) { }
     public record CustomerCreateRequest(String customerCode,String customerName,String region,int creditDays,
             String contactName,String contactPhone,String email,String address,String remark) { }
     public record CustomerUpdateRequest(String customerName,String region,int creditDays,

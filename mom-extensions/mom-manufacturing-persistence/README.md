@@ -26,3 +26,8 @@ Run \`mvn -B test\` with Java 17.
 ## Sales and production execution schema (V015)
 
 V015 introduces customer and sales-order demand, production-order snapshots tied to effective BOM/routing revisions, work orders, routing-operation snapshots, and idempotent shop-floor reports. V016 seeds two stroller customers, two sales orders, two production orders, two work orders, twelve operations and three reports for the demo tenant. This is currently schema/demo-data coverage only: no production-order, dispatch or reporting REST lifecycle is claimed complete yet.
+
+
+## Sales order persistence
+
+Tenant-scoped sales order draft creation, amount calculation, detail/search pagination, and guarded DRAFT -> CONFIRMED -> RELEASED / cancellable DRAFT-or-CONFIRMED transitions are implemented in `sales/JdbcSalesOrderService`. Customer/material status and base-unit checks are enforced before persistence and again at confirmation/release. Shipping/fulfillment and production order lifecycle remain separate work.
