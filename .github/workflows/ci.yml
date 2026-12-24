@@ -187,6 +187,23 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_user_tenant WHERE tenant_id=990000000000000001 AND user_id=1761100000000000001")" = "1"
           echo "RuoYi base schema, Warm-Flow, MOM V001-V006, API docs menu and stroller demo tenant applied successfully on MySQL 8"
           
+  manufacturing-core:
+    name: Manufacturing BOM and routing domain tests (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: mom-extensions/mom-manufacturing-core/pom.xml
+      - name: Verify manufacturing domain rules
+        working-directory: mom-extensions/mom-manufacturing-core
+        run: mvn -B -U test
+
   license:
     name: Offline License verification tests (JDK 17)
     runs-on: ubuntu-latest
@@ -259,7 +276,7 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
+          ./mvnw -B -U -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
 
   ruoyi-integration:
     name: RuoYi MOM integration compile (JDK 17)
@@ -293,7 +310,7 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
+          ./mvnw -B -U -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
       - name: Install MOM security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
       - name: Test MOM RuoYi adapter
