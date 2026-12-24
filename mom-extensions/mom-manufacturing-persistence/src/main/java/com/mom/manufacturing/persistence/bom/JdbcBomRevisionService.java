@@ -85,27 +85,40 @@ public final class JdbcBomRevisionService {
         if (tenantId <= 0 || bomId <= 0 || actorUserId <= 0)
             throw new IllegalArgumentException("tenantId, bomId and actorUserId must be positive");
         return transaction.execute(status -> {
-            BomRow bom = lockBom(tenantId, bomId);
-            if (!"DRAFT".equals(bom.status))
-                throw new IllegalStateException("Only DRAFT BOM revisions can be released");
+            // Always acquire the shared parent-material mutex before locking an individual BOM row.
+            // Locking each BOM first can deadlock when two drafts are released concurrently: each
+            // transaction owns its draft row while the range scan encounters the other draft.
+            String parentMaterialCode;
+            try {
+                parentMaterialCode = jdbc.queryForObject("""
+                        SELECT parent_material_code FROM mom_bom
+                         WHERE tenant_id = ? AND id = ? AND deleted = 0
+                        """, String.class, tenantId, bomId);
+            } catch (EmptyResultDataAccessException ex) {
+                throw new IllegalArgumentException("BOM revision not found in tenant", ex);
+            }
 
-            // Serialize release checks for the same tenant/material even when no RELEASED row exists yet.
             try {
                 jdbc.queryForObject("""
                         SELECT id FROM mom_material
                          WHERE tenant_id = ? AND material_code = ? AND deleted = 0
                          FOR UPDATE
-                        """, Long.class, tenantId, bom.parentMaterialCode);
+                        """, Long.class, tenantId, parentMaterialCode);
             } catch (EmptyResultDataAccessException ex) {
                 throw new IllegalStateException("BOM parent material no longer exists in tenant", ex);
             }
 
+            BomRow bom = lockBom(tenantId, bomId);
+            if (!"DRAFT".equals(bom.status))
+                throw new IllegalStateException("Only DRAFT BOM revisions can be released");
+
+            // The parent-material mutex serializes all releases for this tenant/material.
+            // A locking range scan is unnecessary and would introduce avoidable gap/row locks.
             List<DateRange> releasedRanges = jdbc.query("""
                     SELECT effective_from, effective_to
                       FROM mom_bom
                      WHERE tenant_id = ? AND parent_material_code = ? AND bom_status = 'RELEASED'
                        AND deleted = 0 AND id <> ?
-                     FOR UPDATE
                     """, RANGE_MAPPER, tenantId, bom.parentMaterialCode, bom.id);
             for (DateRange range : releasedRanges) {
                 if (overlaps(bom.effectiveFrom, bom.effectiveTo, range.from, range.to))
