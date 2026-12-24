@@ -87,3 +87,12 @@ ERP/PLM/WMS/SCADA 接口、设备数据采集、离线安装包、升级回滚�
 - [ ] 前端页面/菜单、实际 OpenAPI 生成与 Swagger UI 宿主接入尚未完成。
 - [ ] 童车示范企业数据仍是验收设计，不代表已创建或已落库。
 - [ ] 必须在固定 RuoYi 宿主应用中完成真实接口与跨租户测试后，才可验收该闭环。
+
+## 2026-12-24 follow-up execution
+
+- [x] Detected and removed the accidental duplicate schema migration V002__mom_manufacturing_execution.sql; retained the original V002__warm_flow_tenant_extension.sql.
+- [x] Corrected the migration guide to include V009, V010, V011, V015 and V017, and distinguished the V018 stroller quality demo fixture from schema migrations.
+- [x] Audited existing execution schema: V015 already defines production orders, work orders, operation snapshots and immutable work reports; V009 defines stock balances/ledger/reservations; V017 defines inspection lots, samples and NCR disposition.
+- [x] Added tenant-scoped work-report history and work-order operation progress queries to persistence, API port/adapter/service/controller, plus a persistence test and API integration documentation.
+- [ ] New Java changes have not yet been compiled or tested in GitHub Actions; CI status must be checked before claiming pass.
+- [ ] Material issue/return/supplement, inter-operation WIP, rework automation, finished-goods receipt, sales shipment and production genealogy remain to be implemented against the existing V009/V015/V017 models.
