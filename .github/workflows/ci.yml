@@ -212,7 +212,7 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_bom WHERE tenant_id=990000000000000001 AND bom_status='RELEASED'")" = "2"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_bom_line WHERE tenant_id=990000000000000001")" = "10"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_routing WHERE tenant_id=990000000000000001 AND routing_status='RELEASED'")" = "2"
-          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_routing_operation WHERE tenant_id=990000000000000001")" = "10"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_routing_operation WHERE tenant_id=990000000000000001")" = "12"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('mom_supplier','mom_purchase_order','mom_purchase_order_line','mom_purchase_receipt','mom_purchase_receipt_line')")" = "5"
           echo "RuoYi base schema, Warm-Flow, MOM V001-V006, V009 manufacturing/inventory and V011 purchasing schemas, API docs menu and stroller demo tenant applied successfully on MySQL 8"
           

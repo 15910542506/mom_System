@@ -13,7 +13,7 @@ JDBC persistence adapter for V009 manufacturing/inventory and V011 purchasing sc
 
 ## Demo data (V012)
 
-After V008 creates the demo tenant, V012 seeds seven stroller materials, three warehouses, three suppliers, two released purchase orders and two order lines. V013 adds a coherent posted partial receipt for the aluminum frame material, including 990kg accepted stock, 10kg rejected quantity, linked inventory transaction and updated partial-receipt order state. V014 seeds released BOM revisions and five-step routing revisions for both stroller models. These deterministic seeds are intended only for disposable/test databases.
+After V008 creates the demo tenant, V012 seeds seven stroller materials, three warehouses, three suppliers, two released purchase orders and two order lines. V013 adds a coherent posted partial receipt for the aluminum frame material, including 990kg accepted stock, 10kg rejected quantity, linked inventory transaction and updated partial-receipt order state, plus opening stock and safety-stock levels for the remaining four components. V014 seeds released BOM revisions and six-step routing revisions for both stroller models. These deterministic seeds are intended only for disposable/test databases.
 
 ## Inventory reservation
 
