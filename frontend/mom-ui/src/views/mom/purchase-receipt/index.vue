@@ -119,7 +119,7 @@ const orderOptions = ref<Record<string, any>[]>([]);
 const lines = ref<ReceiptLine[]>([]);
 const query = reactive({ purchaseOrderNo: '', status: '', pageNum: 1, pageSize: 10 });
 const dialogVisible = ref(false);
-const form = reactive({ purchaseOrderNo: '', receiptNo: '', remark: '' });
+const form = reactive({ purchaseOrderNo: '', receiptNo: '', remark: '', idempotencyKey: '', receivedAt: '' });
 
 async function load() {
   loading.value = true;
@@ -135,6 +135,7 @@ function reset() {
 }
 async function openCreate() {
   form.purchaseOrderNo = ''; form.receiptNo = ''; form.remark = '';
+  form.idempotencyKey = makeIdempotencyKey(); form.receivedAt = new Date().toISOString();
   lines.value = [];
   dialogVisible.value = true;
   ordersLoading.value = true;
@@ -175,8 +176,8 @@ async function submitReceipt() {
   saving.value = true;
   try {
     await postMomPurchaseReceipt({
-      receiptNo: form.receiptNo.trim(), idempotencyKey: makeIdempotencyKey(),
-      purchaseOrderNo: form.purchaseOrderNo, receivedAt: new Date().toISOString(), remark: form.remark,
+      receiptNo: form.receiptNo.trim(), idempotencyKey: form.idempotencyKey,
+      purchaseOrderNo: form.purchaseOrderNo, receivedAt: form.receivedAt, remark: form.remark,
       lines: selected.map(line => ({
         purchaseOrderLineId: line.id, receivedQuantity: line.receiveNow,
         acceptedQuantity: line.acceptedNow, rejectedQuantity: line.rejectedNow, remark: line.remark
