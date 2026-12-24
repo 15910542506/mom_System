@@ -83,13 +83,11 @@ const updateByKey: Record<string, Config['update']> = {
   materials: updateMomMaterial, warehouses: updateMomWarehouse, suppliers: updateMomSupplier, customers: updateMomCustomer
 };
 const key = props.config.codeKey.replace('Code', '').toLowerCase() + 's';
-const config: ResolvedConfig = {
-  ...props.config,
-  list: apiByKey[key],
-  create: createByKey[key],
-  update: updateByKey[key]
-};
-if (!config.list || !config.create || !config.update) throw new Error(`Unsupported MOM master resource: ${key}`);
+const list = apiByKey[key];
+const create = createByKey[key];
+const update = updateByKey[key];
+if (!list || !create || !update) throw new Error(`Unsupported MOM master resource: ${key}`);
+const config: ResolvedConfig = { ...props.config, list, create, update };
 config.fields.forEach(field => {
   if (field.required) rules[field.key] = [{ required: true, message: `请输入${field.label}`, trigger: 'blur' }];
 });
