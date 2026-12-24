@@ -67,8 +67,8 @@ class WorkflowPreviewBoundaryTest {
                 Map<?, ?> payload = (Map<?, ?>) variables.get("payload");
                 List<?> frozenEntries = (List<?>) payload.get("entries");
                 assertEquals("before", frozenEntries.get(0));
-                assertThrows(UnsupportedOperationException.class, () -> frozenEntries.add("x"));
-                assertThrows(UnsupportedOperationException.class, () -> payload.put("x", "y"));
+                assertThrows(UnsupportedOperationException.class, () -> ((List) frozenEntries).add("x"));
+                assertThrows(UnsupportedOperationException.class, () -> ((Map) payload).put("x", "y"));
                 return List.of();
             });
         try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
