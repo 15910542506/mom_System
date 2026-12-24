@@ -222,9 +222,10 @@ public final class JdbcProductionExecutionService {
         catch(EmptyResultDataAccessException ex){return null;}
     }
 
-    public void dispatchOperation(long tenantId,String workOrderNo,int operationNo) {
+    public void dispatchOperation(long tenantId,String workOrderNo,int operationNo,long actorUserId) {
         requireTenant(tenantId);requireText(workOrderNo,64,"workOrderNo");
         if(operationNo<=0)throw new IllegalArgumentException("operationNo must be positive");
+        if(actorUserId<=0)throw new IllegalArgumentException("actorUserId must be positive");
         tx.executeWithoutResult(status -> {
             WorkHeader pre=readWork(tenantId,workOrderNo);
             lockProductionById(tenantId,pre.productionId);
@@ -243,6 +244,8 @@ public final class JdbcProductionExecutionService {
                     Timestamp.from(clock.instant()),tenantId,w.id);
             jdbc.update("UPDATE mom_production_order SET production_status='IN_PROGRESS',started_at=COALESCE(started_at,?) WHERE tenant_id=? AND id=? AND production_status='RELEASED'",
                     Timestamp.from(clock.instant()),tenantId,w.productionId);
+            insertTraceEvent(tenantId,"OPERATION_DISPATCHED",w.id,op.id,null,actorUserId,
+                    Timestamp.from(clock.instant()),"Operation "+operationNo+" dispatched");
         });
     }
 
@@ -281,6 +284,8 @@ public final class JdbcProductionExecutionService {
                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
                 """,id,c.tenantId(),c.reportNo(),w.id,op.id,c.goodQuantity(),c.scrapQuantity(),
                 c.operatorUserId(),c.shiftCode(),Timestamp.valueOf(c.reportedAt()),c.idempotencyKey(),c.remark());
+            insertTraceEvent(c.tenantId(),"WORK_REPORTED",w.id,op.id,id,c.operatorUserId(),
+                    Timestamp.valueOf(c.reportedAt()),"Report "+c.reportNo()+" posted: good="+c.goodQuantity()+", scrap="+c.scrapQuantity());
             BigDecimal opGood=op.completed.add(c.goodQuantity()),opScrap=op.scrapped.add(c.scrapQuantity());
             boolean opDone=opGood.add(opScrap).compareTo(op.planned)==0;
             jdbc.update("""
@@ -307,6 +312,36 @@ public final class JdbcProductionExecutionService {
             return new WorkReportReceipt(id,c.tenantId(),c.reportNo(),c.workOrderNo(),c.operationNo(),
                     c.goodQuantity(),c.scrapQuantity(),c.idempotencyKey(),c.reportedAt(),false);
         });
+    }
+
+    public List<ProductionTraceEventReceipt> findProductionTrace(long tenantId,String workOrderNo,int limit) {
+        requireTenant(tenantId);
+        requireText(workOrderNo,64,"workOrderNo");
+        if(limit<1||limit>200)throw new IllegalArgumentException("limit must be between 1 and 200");
+        WorkHeader work=readWork(tenantId,workOrderNo);
+        return jdbc.query("""
+            SELECT e.event_no,e.event_type,w.work_order_no,o.operation_no,r.report_no,
+                   e.actor_user_id,e.event_at,e.event_summary
+              FROM mom_production_trace_event e
+              JOIN mom_work_order w ON w.tenant_id=e.tenant_id AND w.id=e.work_order_id
+              JOIN mom_work_order_operation o ON o.tenant_id=e.tenant_id AND o.id=e.work_order_operation_id
+              LEFT JOIN mom_work_report r ON r.tenant_id=e.tenant_id AND r.id=e.work_report_id
+             WHERE e.tenant_id=? AND e.work_order_id=?
+             ORDER BY e.event_at DESC,e.id DESC LIMIT ?
+            """,(rs,n)->new ProductionTraceEventReceipt(rs.getString("event_no"),rs.getString("event_type"),
+                rs.getString("work_order_no"),rs.getInt("operation_no"),rs.getString("report_no"),
+                rs.getLong("actor_user_id"),rs.getTimestamp("event_at").toLocalDateTime(),
+                rs.getString("event_summary")),tenantId,work.id);
+    }
+
+    private void insertTraceEvent(long tenantId,String type,long workOrderId,long operationId,Long reportId,
+            long actorUserId,Timestamp eventAt,String summary) {
+        long id=nextId();
+        jdbc.update("""
+            INSERT INTO mom_production_trace_event(id,tenant_id,event_no,event_type,work_order_id,
+              work_order_operation_id,work_report_id,actor_user_id,event_at,event_summary)
+            VALUES (?,?,?,?,?,?,?,?,?,?)
+            """,id,tenantId,"TRC-"+id,type,workOrderId,operationId,reportId,actorUserId,eventAt,summary);
     }
 
     /** Returns the immutable shop-floor report history for one tenant-owned work order. */
