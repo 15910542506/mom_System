@@ -38,6 +38,60 @@ jobs:
           chmod +x mvnw
           ./mvnw -B -Djava.version=17 -DskipTests package
 
+  snailjob-java17-poc:
+    name: SnailJob 2.0.2 client source build (JDK 17 POC)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned SnailJob 2.0.2 source
+        uses: actions/checkout@v4
+        with:
+          repository: aizuda/snail-job
+          ref: cacc2b698c1880552d4b0c3582b44713dc350566
+          path: .ci/snail-job
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Build and install SnailJob client reactor with Java 17
+        working-directory: .ci/snail-job
+        run: |
+          mvn -B -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
+            -pl snail-job-client-starter -am -DskipTests install
+      - name: Verify installed SnailJob 2.0.2 bytecode is Java 17 compatible
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          repository = Path.home() / ".m2/repository/com/aizuda"
+          jars = sorted(repository.rglob("2.0.2/*.jar"))
+          if not jars:
+              raise SystemExit("No SnailJob 2.0.2 client artifacts were installed")
+
+          checked = 0
+          violations = []
+          for jar in jars:
+              with zipfile.ZipFile(jar) as archive:
+                  for name in archive.namelist():
+                      if not name.endswith(".class"):
+                          continue
+                      data = archive.read(name)
+                      if len(data) < 8 or data[:4] != b"\\xca\\xfe\\xba\\xbe":
+                          continue
+                      major = int.from_bytes(data[6:8], "big")
+                      checked += 1
+                      if major > 61:
+                          violations.append(f"{jar}:{name}: class major {major}")
+
+          if violations:
+              raise SystemExit("\\n".join(violations[:50]))
+          if checked == 0:
+              raise SystemExit("No compiled SnailJob class files were inspected")
+          print(f"Verified {checked} SnailJob class files; all are Java 17 (major <= 61)")
+          PY
+
   frontend:
     name: Frontend build (Node 22 / pnpm)
     runs-on: ubuntu-latest
