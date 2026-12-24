@@ -28,8 +28,8 @@ class JdbcQualityInspectionServiceTest {
           characteristic_code VARCHAR(64),characteristic_name VARCHAR(160),characteristic_type VARCHAR(20),
           lower_spec DECIMAL(20,6),upper_spec DECIMAL(20,6),sample_size INT,acceptance_number INT,sequence_no INT,required_flag TINYINT)
           """);
-        jdbc.execute("CREATE TABLE mom_work_order(id BIGINT,tenant_id BIGINT,work_order_no VARCHAR(64),product_material_code VARCHAR(64))");
-        jdbc.execute("CREATE TABLE mom_work_order_operation(id BIGINT,tenant_id BIGINT,work_order_id BIGINT,planned_quantity DECIMAL(20,6))");
+        jdbc.execute("CREATE TABLE mom_work_order(id BIGINT,tenant_id BIGINT,work_order_no VARCHAR(64),work_order_type VARCHAR(16),production_order_id BIGINT,parent_work_order_id BIGINT,rework_source_ncr_id BIGINT,product_material_code VARCHAR(64),planned_quantity DECIMAL(20,6),completed_quantity DECIMAL(20,6),scrapped_quantity DECIMAL(20,6),work_order_status VARCHAR(24),lot_no VARCHAR(64),planned_start_at TIMESTAMP,assigned_team_code VARCHAR(64),remark VARCHAR(500),deleted TINYINT)");
+        jdbc.execute("CREATE TABLE mom_work_order_operation(id BIGINT,tenant_id BIGINT,work_order_id BIGINT,routing_operation_id BIGINT,operation_no INT,operation_code VARCHAR(64),operation_name VARCHAR(160),work_center_code VARCHAR(64),standard_setup_minutes DECIMAL(12,3),standard_run_minutes DECIMAL(12,3),planned_quantity DECIMAL(20,6),completed_quantity DECIMAL(20,6),scrapped_quantity DECIMAL(20,6),operation_status VARCHAR(24))");
         jdbc.execute("""
           CREATE TABLE mom_inspection_lot(id BIGINT,tenant_id BIGINT,lot_no VARCHAR(64),quality_plan_id BIGINT,
           inspection_type VARCHAR(24),source_document_type VARCHAR(32),source_document_no VARCHAR(64),source_document_line_id BIGINT,
@@ -62,8 +62,21 @@ class JdbcQualityInspectionServiceTest {
           (12,77,10,'LOCK','锁止','ATTRIBUTE',NULL,NULL,2,0,20,1),
           (21,78,20,'WIDTH','宽度','VARIABLE',10,20,2,0,10,1)
           """);
-        jdbc.update("INSERT INTO mom_work_order VALUES(30,77,'WO-001','FG-001'),(40,78,'WO-001','FG-001')");
-        jdbc.update("INSERT INTO mom_work_order_operation VALUES(31,77,30,10),(41,78,40,10)");
+        jdbc.update("""
+          INSERT INTO mom_work_order(id,tenant_id,work_order_no,work_order_type,production_order_id,
+            product_material_code,planned_quantity,completed_quantity,scrapped_quantity,work_order_status,
+            lot_no,assigned_team_code,remark,deleted)
+          VALUES(30,77,'WO-001','NORMAL',50,'FG-001',10,5,0,'IN_PROGRESS','LOT-001','TEAM-A','parent',0),
+                (40,78,'WO-001','NORMAL',60,'FG-001',10,0,0,'IN_PROGRESS','LOT-X','TEAM-X','other tenant',0)
+          """);
+        jdbc.update("""
+          INSERT INTO mom_work_order_operation(id,tenant_id,work_order_id,routing_operation_id,operation_no,
+            operation_code,operation_name,work_center_code,standard_setup_minutes,standard_run_minutes,
+            planned_quantity,completed_quantity,scrapped_quantity,operation_status)
+          VALUES(31,77,30,301,10,'CUT','下料','WC-1',1,2,10,5,0,'IN_PROGRESS'),
+                (32,77,30,302,20,'ASSEMBLY','装配','WC-2',1,3,10,0,0,'PENDING'),
+                (41,78,40,401,10,'CUT','下料','WC-1',1,2,10,0,0,'PENDING')
+          """);
         ids=new AtomicLong(100);service=new JdbcQualityInspectionService(ds,ids::incrementAndGet,
             Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"),ZoneOffset.UTC));
     }
@@ -92,6 +105,9 @@ class JdbcQualityInspectionServiceTest {
         var ncr=service.changeDisposition(77,ncrNo,"REWORK",902,"返工后复检");
         assertEquals("DISPOSITIONED",ncr.status());
         assertEquals("REWORK",ncr.disposition());
+        assertNotNull(ncr.reworkWorkOrderNo());
+        assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_work_order WHERE tenant_id=77 AND rework_source_ncr_id=(SELECT id FROM mom_nonconformance WHERE tenant_id=77 AND ncr_no=?)",Integer.class,ncrNo));
+        assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM mom_work_order_operation WHERE tenant_id=77 AND work_order_id=(SELECT id FROM mom_work_order WHERE tenant_id=77 AND work_order_no=?)",Integer.class,ncr.reworkWorkOrderNo()));
         assertEquals("CLOSED",service.closeNcr(77,ncrNo,902).status());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_quality_disposition_history WHERE tenant_id=77",Integer.class));
     }
