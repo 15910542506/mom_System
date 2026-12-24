@@ -33,7 +33,7 @@ public final class JdbcQualityInspectionService {
     public InspectionLotReceipt createLot(InspectionLotCommand c) {
         Objects.requireNonNull(c,"command");
         if(!INSPECTION_TYPES.contains(c.inspectionType()))throw new IllegalArgumentException("Unsupported inspectionType");
-        if(!Set.of("WORK_ORDER_OPERATION","PURCHASE_RECEIPT").contains(c.sourceDocumentType()))
+        if(!Set.of("WORK_ORDER_OPERATION").contains(c.sourceDocumentType()))
             throw new IllegalArgumentException("Unsupported sourceDocumentType");
         return tx.execute(status -> {
             Plan plan=jdbc.queryForObject("""
@@ -50,10 +50,7 @@ public final class JdbcQualityInspectionService {
             Integer material=jdbc.queryForObject("SELECT COUNT(*) FROM mom_material WHERE tenant_id=? AND material_code=? AND material_status='ENABLED' AND deleted=0",
                 Integer.class,c.tenantId(),c.materialCode());
             if(material==null||material!=1)throw new IllegalArgumentException("Inspection material is missing or disabled in authenticated tenant");
-            if(c.sourceDocumentType().equals("WORK_ORDER_OPERATION"))
-                validateWorkOrderSource(c);
-            else
-                validatePurchaseReceiptSource(c);
+            validateWorkOrderSource(c);
             if(c.warehouseCode()!=null) {
                 Integer warehouse=jdbc.queryForObject("SELECT COUNT(*) FROM mom_warehouse WHERE tenant_id=? AND warehouse_code=? AND warehouse_status='ENABLED' AND deleted=0",
                     Integer.class,c.tenantId(),c.warehouseCode());
@@ -218,16 +215,6 @@ public final class JdbcQualityInspectionService {
              WHERE o.tenant_id=? AND o.id=? AND w.work_order_no=? AND w.product_material_code=?
             """,Integer.class,c.tenantId(),c.sourceDocumentLineId(),c.sourceDocumentNo(),c.materialCode());
         if(count==null||count!=1)throw new IllegalArgumentException("Work order operation source does not match material and tenant");
-    }
-    private void validatePurchaseReceiptSource(InspectionLotCommand c) {
-        Integer count=jdbc.queryForObject("""
-            SELECT COUNT(*) FROM mom_purchase_receipt_line rl
-              JOIN mom_purchase_receipt r ON r.tenant_id=rl.tenant_id AND r.id=rl.receipt_id
-              JOIN mom_purchase_order_line pol ON pol.tenant_id=rl.tenant_id AND pol.id=rl.purchase_order_line_id
-             WHERE rl.tenant_id=? AND rl.id=? AND r.receipt_no=? AND r.receipt_status='POSTED'
-               AND pol.material_code=? AND rl.received_quantity>=?
-            """,Integer.class,c.tenantId(),c.sourceDocumentLineId(),c.sourceDocumentNo(),c.materialCode(),c.inspectionQuantity());
-        if(count==null||count!=1)throw new IllegalArgumentException("Posted purchase receipt line does not match inspection material/quantity");
     }
     private void createNonconformance(long tenant,long lotId,BigDecimal qty,long actor) {
         long id=nextId();

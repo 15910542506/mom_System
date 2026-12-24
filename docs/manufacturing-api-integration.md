@@ -79,7 +79,7 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 
 ## Quality inspection and nonconformance
 
-- `POST /mom/api/v1/quality/inspection-lots`: create an inspection lot tied to a released/effective quality plan and tenant-owned work-order operation or posted purchase-receipt line.
+- `POST /mom/api/v1/quality/inspection-lots`: create an inspection lot tied to a released/effective quality plan and tenant-owned work-order operation.
 - `GET /mom/api/v1/quality/inspection-lots/{lotNo}`: inspect lot and sample-result detail.
 - `POST /mom/api/v1/quality/inspection-lots/{lotNo}/results`: record variable or attribute samples. The server evaluates specification limits, sample sizes and acceptance numbers; the last required sample moves the lot to PASSED or FAILED.
 - Failed lots automatically create a nonconformance record.
