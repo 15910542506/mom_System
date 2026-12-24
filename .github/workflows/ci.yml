@@ -352,14 +352,37 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Install MOM platform security core
-        run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
-      - name: Install manufacturing domain core
-        run: mvn -B -f mom-extensions/mom-manufacturing-core/pom.xml -DskipTests install
-      - name: Install manufacturing persistence core
-        run: mvn -B -f mom-extensions/mom-manufacturing-persistence/pom.xml -DskipTests install
-      - name: Test manufacturing API boundary
-        run: mvn -B -f mom-extensions/mom-manufacturing-api/pom.xml test
+      - name: Build and test manufacturing API boundary with transient repository retries
+        shell: bash
+        run: |
+          set -u
+          run_maven() {
+            local attempt=1 status=0
+            while [ "$attempt" -le 5 ]; do
+              if mvn -B -U -Dmaven.wagon.http.retryHandler.count=5 "$@" > /tmp/mom-api-maven.log 2>&1; then
+                cat /tmp/mom-api-maven.log
+                return 0
+              else
+                status=$?
+              fi
+              cat /tmp/mom-api-maven.log
+              if ! grep -Eiq 'status code: 429|HTTP 5[0-9][0-9]|timed out|Connection reset|Temporary failure in name resolution' /tmp/mom-api-maven.log; then
+                return "$status"
+              fi
+              if [ "$attempt" -eq 5 ]; then
+                echo "Maven repository/network unavailable after $attempt attempts" >&2
+                return "$status"
+              fi
+              delay=$((attempt * 15))
+              echo "Transient Maven repository failure; retrying in ${delay}s (attempt $attempt/5)" >&2
+              sleep "$delay"
+              attempt=$((attempt + 1))
+            done
+          }
+          run_maven -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+          run_maven -f mom-extensions/mom-manufacturing-core/pom.xml -DskipTests install
+          run_maven -f mom-extensions/mom-manufacturing-persistence/pom.xml -DskipTests install
+          run_maven -f mom-extensions/mom-manufacturing-api/pom.xml test
 
   license:
     name: Offline License verification tests (JDK 17)
