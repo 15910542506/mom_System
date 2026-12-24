@@ -4,7 +4,8 @@
 
 ## 1. 环境要求
 
-- Git for Windows（ZIP 源码包不需要 Git 子模块元数据，但需要 Git 执行环境检查时仍需安装）
+- Git for Windows（提供 Git 和 Bash；完整宿主构建脚本需要 Bash 执行 Java 17 上游补丁）
+- Python 3.11+（确保 `python3` 命令可用，用于安全、可重复地修改固定上游子模块工作树）
 - JDK 17
 - Node.js 22.12.0（包含 Corepack）
 - pnpm 10.34.5（由 Corepack 固定）
@@ -46,7 +47,7 @@ git submodule update --init --recursive
 .\scripts\windows\build-ruoyi-admin-java17.ps1
 ```
 
-该脚本要求 Git for Windows（提供 Bash）、JDK 17、Maven、完整递归源码。脚本会检出固定 SHA 的 SnailJob 2.0.2 客户端源码并安装到本机 Maven 仓库；对 RuoYi 子模块应用可重复的 Java 17 兼容补丁；安装 MOM 运行时集成；最后构建并检查 `framework\ruoyi-vue-plus\ruoyi-admin\target\ruoyi-admin.jar`。
+该脚本要求 Git for Windows（提供 Bash）、JDK 17、Maven、Python 3.11+、Git for Windows Bash 和完整递归源码。脚本会检出固定 SHA 的 SnailJob 2.0.2 客户端源码并安装到本机 Maven 仓库；对 RuoYi 子模块应用可重复的 Java 17 兼容补丁；安装 MOM 运行时集成；最后构建并检查 `framework\ruoyi-vue-plus\ruoyi-admin\target\ruoyi-admin.jar`。
 
 **Java 17 功能边界：** 只从 Admin 运行依赖中排除上游 `ruoyi-ai` / Snail AI 应用模块，保留上游 AI 源码和 Git 子模块提交不变。MOM 制造运行不依赖 Snail AI；AI Agent/聊天室功能不可用。
 
