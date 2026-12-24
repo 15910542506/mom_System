@@ -37,7 +37,7 @@ public final class BomSubstituteSelector {
         if (samePriority > 1)
             throw new IllegalStateException("Ambiguous released substitutes at priority " + bestPriority
                 + " for " + tenant + "/" + parent + "/" + component);
-        return Optional.of(matches.getFirst());
+        return Optional.of(matches.get(0));
     }
 
     /** Converts required component quantity into substitute quantity using the rule's ratio. */
