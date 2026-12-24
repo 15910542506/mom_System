@@ -29,5 +29,9 @@ ON DUPLICATE KEY UPDATE supplier_code=VALUES(supplier_code),expected_date=VALUES
 
 INSERT INTO mom_purchase_order_line(id,tenant_id,purchase_order_id,line_no,material_code,warehouse_code,ordered_quantity,received_quantity,rejected_quantity,unit_code,unit_price,line_amount,expected_date,line_status,remark) VALUES
 (990000000000000411,990000000000000001,990000000000000401,10,'MAT-AL-001','WH-RAW',3000,0,0,'kg',21,63000,'2026-12-29','OPEN','6061铝合金管'),
-(990000000000000412,990000000000000001,990000000000000402,10,'MAT-TX-001','WH-RAW',1200,0,0,'m',12,14400,'2026-12-30','OPEN','环保面料');
+(990000000000000412,990000000000000001,990000000000000402,10,'MAT-TX-001','WH-RAW',1200,0,0,'m',12,14400,'2026-12-30','OPEN','环保面料' )
+ON DUPLICATE KEY UPDATE material_code=VALUES(material_code),warehouse_code=VALUES(warehouse_code),
+  ordered_quantity=VALUES(ordered_quantity),received_quantity=VALUES(received_quantity),
+  rejected_quantity=VALUES(rejected_quantity),unit_code=VALUES(unit_code),unit_price=VALUES(unit_price),
+  line_amount=VALUES(line_amount),expected_date=VALUES(expected_date),line_status=VALUES(line_status),remark=VALUES(remark);
 COMMIT;
