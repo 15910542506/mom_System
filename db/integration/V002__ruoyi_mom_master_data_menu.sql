@@ -22,7 +22,8 @@ VALUES
 (990000000000000302,'仓库档案',990000000000000300,2,'warehouse','mom/warehouse/index','','N','0','C','0','0','mom:warehouse:query','home','','',NULL,NULL,NOW(),NULL,NULL,'MOM仓库主数据'),
 (990000000000000303,'供应商档案',990000000000000300,3,'supplier','mom/supplier/index','','N','0','C','0','0','mom:supplier:query','peoples','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商主数据'),
 (990000000000000304,'客户档案',990000000000000300,4,'customer','mom/customer/index','','N','0','C','0','0','mom:customer:query','user','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户主数据'),
-(990000000000000305,'库存查询',990000000000000300,5,'inventory','mom/inventory/index','','N','0','C','0','0','mom:inventory:balance:query','coin','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存余额与事务流水查询')
+(990000000000000305,'库存查询',990000000000000300,5,'inventory','mom/inventory/index','','N','0','C','0','0','mom:inventory:balance:query','coin','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存余额与事务流水查询'),
+(990000000000000315,'采购订单',990000000000000300,6,'purchase-order','mom/purchase-order/index','','N','0','C','0','0','mom:purchase-order:query','shopping-cart','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单管理')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),path=VALUES(path),
  component=VALUES(component),menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),
@@ -42,7 +43,9 @@ VALUES
 (990000000000000311,'编辑供应商',990000000000000303,2,'','','','N','0','F','0','0','mom:supplier:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商编辑权限'),
 (990000000000000312,'新增客户',990000000000000304,1,'','','','N','0','F','0','0','mom:customer:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户新增权限'),
 (990000000000000313,'编辑客户',990000000000000304,2,'','','','N','0','F','0','0','mom:customer:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户编辑权限'),
-(990000000000000314,'库存流水查询',990000000000000305,1,'','','','N','0','F','0','0','mom:inventory:transaction:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存流水查询权限')
+(990000000000000314,'库存流水查询',990000000000000305,1,'','','','N','0','F','0','0','mom:inventory:transaction:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存流水查询权限'),
+(990000000000000316,'新增采购订单',990000000000000315,1,'','','','N','0','F','0','0','mom:purchase-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单新增权限'),
+(990000000000000317,'发布采购订单',990000000000000315,2,'','','','N','0','F','0','0','mom:purchase-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单发布权限')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
  menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
