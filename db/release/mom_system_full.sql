@@ -2394,3 +2394,890 @@ CREATE TABLE mom_inventory_idempotency_lock (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
   COMMENT='MOM inventory movement idempotency serialization';
 
+
+
+-- ===== db/migration/V011__supplier_purchase_order_receiving.sql =====
+-- Supplier, purchase order and receiving schema. MySQL 8.0.
+-- Tenant identity must be derived by the host from authenticated context.
+CREATE TABLE mom_supplier (
+ id BIGINT NOT NULL, tenant_id BIGINT NOT NULL, supplier_code VARCHAR(64) NOT NULL,
+ supplier_name VARCHAR(160) NOT NULL, supplier_status VARCHAR(20) NOT NULL DEFAULT 'ENABLED',
+ contact_name VARCHAR(80), contact_phone VARCHAR(40), email VARCHAR(160), address VARCHAR(500),
+ tax_registration_no VARCHAR(64), payment_terms_days INT NOT NULL DEFAULT 0,
+ currency_code CHAR(3) NOT NULL DEFAULT 'CNY', remark VARCHAR(500),
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ deleted TINYINT NOT NULL DEFAULT 0, PRIMARY KEY(id),
+ UNIQUE KEY uk_mom_supplier_tenant_id(tenant_id,id),
+ UNIQUE KEY uk_mom_supplier_code(tenant_id,supplier_code),
+ KEY idx_mom_supplier_status(tenant_id,supplier_status,supplier_name),
+ CONSTRAINT fk_mom_supplier_tenant FOREIGN KEY(tenant_id) REFERENCES mom_tenant(id),
+ CONSTRAINT ck_mom_supplier_status CHECK(supplier_status IN ('ENABLED','DISABLED')),
+ CONSTRAINT ck_mom_supplier_terms CHECK(payment_terms_days>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM supplier master';
+
+CREATE TABLE mom_purchase_order (
+ id BIGINT NOT NULL, tenant_id BIGINT NOT NULL, purchase_order_no VARCHAR(64) NOT NULL,
+ supplier_code VARCHAR(64) NOT NULL, order_date DATE NOT NULL, expected_date DATE,
+ order_status VARCHAR(24) NOT NULL DEFAULT 'DRAFT',
+ currency_code CHAR(3) NOT NULL DEFAULT 'CNY', exchange_rate DECIMAL(18,8) NOT NULL DEFAULT 1,
+ total_amount DECIMAL(20,4) NOT NULL DEFAULT 0, buyer_user_id BIGINT, approved_by BIGINT,
+ approved_at DATETIME, remark VARCHAR(500), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ deleted TINYINT NOT NULL DEFAULT 0, PRIMARY KEY(id),
+ UNIQUE KEY uk_mom_po_tenant_id(tenant_id,id),
+ UNIQUE KEY uk_mom_po_no(tenant_id,purchase_order_no),
+ KEY idx_mom_po_supplier_date(tenant_id,supplier_code,order_date),
+ KEY idx_mom_po_status_date(tenant_id,order_status,order_date),
+ CONSTRAINT fk_mom_po_tenant FOREIGN KEY(tenant_id) REFERENCES mom_tenant(id),
+ CONSTRAINT fk_mom_po_supplier FOREIGN KEY(tenant_id,supplier_code) REFERENCES mom_supplier(tenant_id,supplier_code),
+ CONSTRAINT ck_mom_po_status CHECK(order_status IN ('DRAFT','RELEASED','PARTIAL_RECEIVED','RECEIVED','CLOSED','CANCELLED')),
+ CONSTRAINT ck_mom_po_amount CHECK(total_amount>=0),
+ CONSTRAINT ck_mom_po_exchange CHECK(exchange_rate>0),
+ CONSTRAINT ck_mom_po_dates CHECK(expected_date IS NULL OR expected_date>=order_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM purchase order';
+
+CREATE TABLE mom_purchase_order_line (
+ id BIGINT NOT NULL, tenant_id BIGINT NOT NULL, purchase_order_id BIGINT NOT NULL,
+ line_no INT NOT NULL, material_code VARCHAR(64) NOT NULL, warehouse_code VARCHAR(64) NOT NULL,
+ ordered_quantity DECIMAL(20,6) NOT NULL, received_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+ rejected_quantity DECIMAL(20,6) NOT NULL DEFAULT 0, unit_code VARCHAR(16) NOT NULL,
+ unit_price DECIMAL(20,6) NOT NULL, line_amount DECIMAL(20,4) NOT NULL,
+ expected_date DATE, line_status VARCHAR(20) NOT NULL DEFAULT 'OPEN', remark VARCHAR(500),
+ created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+ PRIMARY KEY(id), UNIQUE KEY uk_mom_po_line_tenant_id(tenant_id,id),
+ UNIQUE KEY uk_mom_po_line_no(tenant_id,purchase_order_id,line_no),
+ KEY idx_mom_po_line_material(tenant_id,material_code),
+ CONSTRAINT fk_mom_po_line_header FOREIGN KEY(tenant_id,purchase_order_id) REFERENCES mom_purchase_order(tenant_id,id),
+ CONSTRAINT fk_mom_po_line_material FOREIGN KEY(tenant_id,material_code) REFERENCES mom_material(tenant_id,material_code),
+ CONSTRAINT fk_mom_po_line_warehouse FOREIGN KEY(tenant_id,warehouse_code) REFERENCES mom_warehouse(tenant_id,warehouse_code),
+ CONSTRAINT ck_mom_po_line_qty CHECK(ordered_quantity>0 AND received_quantity>=0 AND rejected_quantity>=0 AND received_quantity+rejected_quantity<=ordered_quantity),
+ CONSTRAINT ck_mom_po_line_price CHECK(unit_price>=0 AND line_amount>=0),
+ CONSTRAINT ck_mom_po_line_status CHECK(line_status IN ('OPEN','PARTIAL','RECEIVED','CLOSED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM purchase order lines';
+
+CREATE TABLE mom_purchase_receipt (
+ id BIGINT NOT NULL, tenant_id BIGINT NOT NULL, receipt_no VARCHAR(64) NOT NULL,
+ purchase_order_id BIGINT NOT NULL, receipt_status VARCHAR(20) NOT NULL DEFAULT 'DRAFT',
+ received_at DATETIME NOT NULL, received_by BIGINT, idempotency_key VARCHAR(128) NOT NULL,
+ remark VARCHAR(500), posted_at DATETIME, created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(id), UNIQUE KEY uk_mom_receipt_tenant_id(tenant_id,id),
+ UNIQUE KEY uk_mom_receipt_no(tenant_id,receipt_no),
+ UNIQUE KEY uk_mom_receipt_idempotency(tenant_id,idempotency_key),
+ KEY idx_mom_receipt_order(tenant_id,purchase_order_id,received_at),
+ CONSTRAINT fk_mom_receipt_order FOREIGN KEY(tenant_id,purchase_order_id) REFERENCES mom_purchase_order(tenant_id,id),
+ CONSTRAINT ck_mom_receipt_status CHECK(receipt_status IN ('DRAFT','POSTED','CANCELLED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM purchase receipt';
+
+CREATE TABLE mom_purchase_receipt_line (
+ id BIGINT NOT NULL, tenant_id BIGINT NOT NULL, receipt_id BIGINT NOT NULL,
+ line_no INT NOT NULL, purchase_order_line_id BIGINT NOT NULL,
+ received_quantity DECIMAL(20,6) NOT NULL, accepted_quantity DECIMAL(20,6) NOT NULL,
+ rejected_quantity DECIMAL(20,6) NOT NULL DEFAULT 0, inventory_transaction_id BIGINT,
+ remark VARCHAR(500), created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ PRIMARY KEY(id), UNIQUE KEY uk_mom_receipt_line_tenant_id(tenant_id,id),
+ UNIQUE KEY uk_mom_receipt_line_no(tenant_id,receipt_id,line_no),
+ UNIQUE KEY uk_mom_receipt_line_txn(tenant_id,inventory_transaction_id),
+ CONSTRAINT fk_mom_receipt_line_header FOREIGN KEY(tenant_id,receipt_id) REFERENCES mom_purchase_receipt(tenant_id,id),
+ CONSTRAINT fk_mom_receipt_line_po_line FOREIGN KEY(tenant_id,purchase_order_line_id) REFERENCES mom_purchase_order_line(tenant_id,id),
+ CONSTRAINT fk_mom_receipt_line_inventory FOREIGN KEY(tenant_id,inventory_transaction_id) REFERENCES mom_inventory_transaction(tenant_id,id),
+ CONSTRAINT ck_mom_receipt_line_qty CHECK(received_quantity>0 AND accepted_quantity>=0 AND rejected_quantity>=0 AND accepted_quantity+rejected_quantity=received_quantity)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM purchase receipt lines linked to inventory ledger';
+
+
+
+-- ===== db/migration/V015__sales_production_work_execution.sql =====
+-- Tenant-scoped sales demand and production execution foundation (MySQL 8.0).
+-- Apply after V011. The schema intentionally separates sales demand, production orders,
+-- work orders, operation snapshots and immutable shop-floor reports.
+
+CREATE TABLE mom_customer (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  customer_code VARCHAR(64) NOT NULL,
+  customer_name VARCHAR(160) NOT NULL,
+  customer_status VARCHAR(20) NOT NULL DEFAULT 'ENABLED',
+  region VARCHAR(64) NULL,
+  credit_days INT NOT NULL DEFAULT 0,
+  contact_name VARCHAR(80) NULL,
+  contact_phone VARCHAR(40) NULL,
+  email VARCHAR(160) NULL,
+  address VARCHAR(500) NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_customer_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_customer_code (tenant_id,customer_code),
+  KEY idx_mom_customer_status (tenant_id,customer_status,deleted),
+  CONSTRAINT fk_mom_customer_tenant FOREIGN KEY (tenant_id) REFERENCES mom_tenant(id),
+  CONSTRAINT ck_mom_customer_credit_days CHECK (credit_days >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM customer master';
+
+CREATE TABLE mom_sales_order (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  sales_order_no VARCHAR(64) NOT NULL,
+  customer_code VARCHAR(64) NOT NULL,
+  order_date DATE NOT NULL,
+  requested_delivery_date DATE NULL,
+  order_status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT, CONFIRMED, RELEASED, PARTIAL_SHIPPED, SHIPPED, CANCELLED',
+  currency_code CHAR(3) NOT NULL DEFAULT 'CNY',
+  total_amount DECIMAL(20,4) NOT NULL DEFAULT 0,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_sales_order_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_sales_order_no (tenant_id,sales_order_no),
+  KEY idx_mom_sales_order_customer_date (tenant_id,customer_code,order_date),
+  KEY idx_mom_sales_order_status_due (tenant_id,order_status,requested_delivery_date),
+  CONSTRAINT fk_mom_sales_order_tenant FOREIGN KEY (tenant_id) REFERENCES mom_tenant(id),
+  CONSTRAINT fk_mom_sales_order_customer FOREIGN KEY (tenant_id,customer_code)
+    REFERENCES mom_customer(tenant_id,customer_code),
+  CONSTRAINT ck_mom_sales_order_amount CHECK (total_amount >= 0),
+  CONSTRAINT ck_mom_sales_order_delivery CHECK (requested_delivery_date IS NULL OR requested_delivery_date >= order_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM sales order header';
+
+CREATE TABLE mom_sales_order_line (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  sales_order_id BIGINT NOT NULL,
+  line_no INT NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  ordered_quantity DECIMAL(20,6) NOT NULL,
+  shipped_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  unit_code VARCHAR(16) NOT NULL,
+  unit_price DECIMAL(20,6) NOT NULL DEFAULT 0,
+  line_amount DECIMAL(20,4) NOT NULL DEFAULT 0,
+  requested_delivery_date DATE NULL,
+  line_status VARCHAR(20) NOT NULL DEFAULT 'OPEN' COMMENT 'OPEN, PARTIAL_SHIPPED, SHIPPED, CLOSED',
+  remark VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_sales_line_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_sales_line_no (tenant_id,sales_order_id,line_no),
+  UNIQUE KEY uk_mom_sales_line_order_line (tenant_id,sales_order_id,id),
+  KEY idx_mom_sales_line_material (tenant_id,material_code),
+  CONSTRAINT fk_mom_sales_line_order FOREIGN KEY (tenant_id,sales_order_id)
+    REFERENCES mom_sales_order(tenant_id,id),
+  CONSTRAINT fk_mom_sales_line_material FOREIGN KEY (tenant_id,material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT ck_mom_sales_line_quantity CHECK (ordered_quantity > 0 AND shipped_quantity >= 0 AND shipped_quantity <= ordered_quantity),
+  CONSTRAINT ck_mom_sales_line_price CHECK (unit_price >= 0 AND line_amount >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM sales order line';
+
+CREATE TABLE mom_production_order (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  production_order_no VARCHAR(64) NOT NULL,
+  source_sales_order_id BIGINT NULL,
+  source_sales_order_line_id BIGINT NULL,
+  product_material_code VARCHAR(64) NOT NULL,
+  planned_quantity DECIMAL(20,6) NOT NULL,
+  completed_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  scrapped_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  production_status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT, RELEASED, IN_PROGRESS, COMPLETED, CANCELLED',
+  planned_start_date DATE NULL,
+  due_date DATE NOT NULL,
+  bom_id BIGINT NULL,
+  routing_id BIGINT NULL,
+  lot_no VARCHAR(64) NULL,
+  priority_no INT NOT NULL DEFAULT 5,
+  remark VARCHAR(500) NULL,
+  released_by BIGINT NULL,
+  released_at DATETIME NULL,
+  started_at DATETIME NULL,
+  completed_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_production_order_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_production_order_no (tenant_id,production_order_no),
+  KEY idx_mom_production_order_status_due (tenant_id,production_status,due_date,priority_no),
+  KEY idx_mom_production_order_sales (tenant_id,source_sales_order_id,source_sales_order_line_id),
+  CONSTRAINT fk_mom_production_order_tenant FOREIGN KEY (tenant_id) REFERENCES mom_tenant(id),
+  CONSTRAINT fk_mom_production_order_sales FOREIGN KEY (tenant_id,source_sales_order_id)
+    REFERENCES mom_sales_order(tenant_id,id),
+  CONSTRAINT fk_mom_production_order_sales_line FOREIGN KEY (tenant_id,source_sales_order_id,source_sales_order_line_id)
+    REFERENCES mom_sales_order_line(tenant_id,sales_order_id,id),
+  CONSTRAINT fk_mom_production_order_product FOREIGN KEY (tenant_id,product_material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT fk_mom_production_order_bom FOREIGN KEY (tenant_id,bom_id)
+    REFERENCES mom_bom(tenant_id,id),
+  CONSTRAINT fk_mom_production_order_routing FOREIGN KEY (tenant_id,routing_id)
+    REFERENCES mom_routing(tenant_id,id),
+  CONSTRAINT ck_mom_production_order_quantity CHECK (planned_quantity > 0 AND completed_quantity >= 0 AND scrapped_quantity >= 0 AND completed_quantity + scrapped_quantity <= planned_quantity),
+  CONSTRAINT ck_mom_production_order_priority CHECK (priority_no BETWEEN 1 AND 9),
+  CONSTRAINT ck_mom_production_order_sales_pair CHECK ((source_sales_order_id IS NULL AND source_sales_order_line_id IS NULL) OR (source_sales_order_id IS NOT NULL AND source_sales_order_line_id IS NOT NULL))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM production order';
+
+CREATE TABLE mom_work_order (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  work_order_no VARCHAR(64) NOT NULL,
+  production_order_id BIGINT NOT NULL,
+  product_material_code VARCHAR(64) NOT NULL,
+  planned_quantity DECIMAL(20,6) NOT NULL,
+  completed_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  scrapped_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  work_order_status VARCHAR(24) NOT NULL DEFAULT 'CREATED' COMMENT 'CREATED, RELEASED, IN_PROGRESS, ON_HOLD, COMPLETED, CANCELLED',
+  lot_no VARCHAR(64) NULL,
+  planned_start_at DATETIME NULL,
+  planned_end_at DATETIME NULL,
+  started_at DATETIME NULL,
+  completed_at DATETIME NULL,
+  assigned_team_code VARCHAR(64) NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_work_order_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_work_order_no (tenant_id,work_order_no),
+  KEY idx_mom_work_order_production (tenant_id,production_order_id),
+  KEY idx_mom_work_order_status (tenant_id,work_order_status,planned_start_at),
+  CONSTRAINT fk_mom_work_order_production FOREIGN KEY (tenant_id,production_order_id)
+    REFERENCES mom_production_order(tenant_id,id),
+  CONSTRAINT fk_mom_work_order_product FOREIGN KEY (tenant_id,product_material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT ck_mom_work_order_quantity CHECK (planned_quantity > 0 AND completed_quantity >= 0 AND scrapped_quantity >= 0 AND completed_quantity + scrapped_quantity <= planned_quantity)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM work order';
+
+CREATE TABLE mom_work_order_operation (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  work_order_id BIGINT NOT NULL,
+  routing_operation_id BIGINT NULL,
+  operation_no INT NOT NULL,
+  operation_code VARCHAR(64) NOT NULL,
+  operation_name VARCHAR(160) NOT NULL,
+  work_center_code VARCHAR(64) NULL,
+  standard_setup_minutes DECIMAL(12,3) NOT NULL DEFAULT 0,
+  standard_run_minutes DECIMAL(12,3) NOT NULL DEFAULT 0,
+  planned_quantity DECIMAL(20,6) NOT NULL,
+  completed_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  scrapped_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  operation_status VARCHAR(24) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING, DISPATCHED, IN_PROGRESS, COMPLETED, ON_HOLD, SKIPPED',
+  started_at DATETIME NULL,
+  completed_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_work_operation_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_work_operation_no (tenant_id,work_order_id,operation_no),
+  KEY idx_mom_work_operation_center (tenant_id,work_center_code,operation_status),
+  CONSTRAINT fk_mom_work_operation_work FOREIGN KEY (tenant_id,work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  CONSTRAINT fk_mom_work_operation_routing FOREIGN KEY (tenant_id,routing_operation_id)
+    REFERENCES mom_routing_operation(tenant_id,id),
+  CONSTRAINT ck_mom_work_operation_minutes CHECK (standard_setup_minutes >= 0 AND standard_run_minutes >= 0),
+  CONSTRAINT ck_mom_work_operation_quantity CHECK (planned_quantity > 0 AND completed_quantity >= 0 AND scrapped_quantity >= 0 AND completed_quantity + scrapped_quantity <= planned_quantity)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM work order operation snapshot';
+
+CREATE TABLE mom_work_report (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  report_no VARCHAR(64) NOT NULL,
+  work_order_id BIGINT NOT NULL,
+  work_order_operation_id BIGINT NOT NULL,
+  good_quantity DECIMAL(20,6) NOT NULL,
+  scrap_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  operator_user_id BIGINT NOT NULL,
+  shift_code VARCHAR(24) NOT NULL,
+  reported_at DATETIME NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_work_report_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_work_report_no (tenant_id,report_no),
+  UNIQUE KEY uk_mom_work_report_idempotency (tenant_id,idempotency_key),
+  KEY idx_mom_work_report_operation_time (tenant_id,work_order_operation_id,reported_at),
+  CONSTRAINT fk_mom_work_report_work FOREIGN KEY (tenant_id,work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  CONSTRAINT fk_mom_work_report_operation FOREIGN KEY (tenant_id,work_order_operation_id)
+    REFERENCES mom_work_order_operation(tenant_id,id),
+  CONSTRAINT ck_mom_work_report_quantity CHECK (good_quantity >= 0 AND scrap_quantity >= 0 AND good_quantity + scrap_quantity > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM immutable shop-floor report';
+
+
+
+
+-- ===== db/migration/V017__quality_inspection_and_nonconformance.sql =====
+-- Tenant-scoped inspection plans, inspection lots, measured results and nonconformance disposition.
+-- MySQL 8.0. Quality findings are append-only; stock/WIP disposition posting is performed by
+-- a separate integration workflow and is deliberately not implied by these quality records.
+
+CREATE TABLE mom_quality_plan (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  plan_code VARCHAR(64) NOT NULL,
+  plan_name VARCHAR(160) NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  inspection_type VARCHAR(24) NOT NULL COMMENT 'INCOMING, IN_PROCESS, FINAL',
+  revision_no INT NOT NULL,
+  plan_status VARCHAR(20) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT, RELEASED, OBSOLETE',
+  effective_from DATE NOT NULL,
+  effective_to DATE NULL,
+  sampling_method VARCHAR(32) NOT NULL DEFAULT 'FIXED_SAMPLE',
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  deleted TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_quality_plan_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_quality_plan_revision (tenant_id,plan_code,revision_no),
+  KEY idx_mom_quality_plan_effective (tenant_id,material_code,inspection_type,plan_status,effective_from,effective_to),
+  CONSTRAINT fk_mom_quality_plan_tenant FOREIGN KEY (tenant_id) REFERENCES mom_tenant(id),
+  CONSTRAINT fk_mom_quality_plan_material FOREIGN KEY (tenant_id,material_code) REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT ck_mom_quality_plan_revision CHECK (revision_no > 0),
+  CONSTRAINT ck_mom_quality_plan_range CHECK (effective_to IS NULL OR effective_to >= effective_from)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM quality inspection plan';
+
+CREATE TABLE mom_quality_plan_characteristic (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  quality_plan_id BIGINT NOT NULL,
+  characteristic_code VARCHAR(64) NOT NULL,
+  characteristic_name VARCHAR(160) NOT NULL,
+  characteristic_type VARCHAR(20) NOT NULL COMMENT 'VARIABLE, ATTRIBUTE',
+  unit_code VARCHAR(16) NULL,
+  lower_spec DECIMAL(20,6) NULL,
+  upper_spec DECIMAL(20,6) NULL,
+  sample_size INT NOT NULL,
+  acceptance_number INT NOT NULL DEFAULT 0,
+  sequence_no INT NOT NULL,
+  inspection_method VARCHAR(160) NULL,
+  required_flag TINYINT NOT NULL DEFAULT 1,
+  remark VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_quality_characteristic_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_quality_characteristic_code (tenant_id,quality_plan_id,characteristic_code),
+  KEY idx_mom_quality_characteristic_sequence (tenant_id,quality_plan_id,sequence_no),
+  CONSTRAINT fk_mom_quality_characteristic_plan FOREIGN KEY (tenant_id,quality_plan_id)
+    REFERENCES mom_quality_plan(tenant_id,id),
+  CONSTRAINT ck_mom_quality_characteristic_sample CHECK (sample_size > 0 AND acceptance_number >= 0 AND acceptance_number < sample_size),
+  CONSTRAINT ck_mom_quality_characteristic_spec CHECK (lower_spec IS NULL OR upper_spec IS NULL OR lower_spec <= upper_spec),
+  CONSTRAINT ck_mom_quality_characteristic_required CHECK (required_flag IN (0,1)),
+  CONSTRAINT ck_mom_quality_characteristic_type CHECK (
+    (characteristic_type='VARIABLE' AND unit_code IS NOT NULL AND (lower_spec IS NOT NULL OR upper_spec IS NOT NULL))
+    OR (characteristic_type='ATTRIBUTE' AND lower_spec IS NULL AND upper_spec IS NULL)
+  )
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM inspection characteristics and acceptance criteria';
+
+CREATE TABLE mom_inspection_lot (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  lot_no VARCHAR(64) NOT NULL,
+  quality_plan_id BIGINT NOT NULL,
+  inspection_type VARCHAR(24) NOT NULL,
+  source_document_type VARCHAR(32) NOT NULL,
+  source_document_no VARCHAR(64) NOT NULL,
+  source_document_line_id BIGINT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  warehouse_code VARCHAR(64) NULL,
+  batch_no VARCHAR(64) NULL,
+  inspection_quantity DECIMAL(20,6) NOT NULL,
+  inspected_quantity INT NOT NULL DEFAULT 0 COMMENT 'Number of recorded samples',
+  passed_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  failed_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  lot_status VARCHAR(24) NOT NULL DEFAULT 'OPEN' COMMENT 'OPEN, IN_PROGRESS, PASSED, FAILED, CLOSED',
+  opened_by BIGINT NOT NULL,
+  opened_at DATETIME NOT NULL,
+  closed_by BIGINT NULL,
+  closed_at DATETIME NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_inspection_lot_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_inspection_lot_no (tenant_id,lot_no),
+  KEY idx_mom_inspection_lot_source (tenant_id,source_document_type,source_document_no),
+  KEY idx_mom_inspection_lot_status (tenant_id,lot_status,opened_at),
+  CONSTRAINT fk_mom_inspection_lot_plan FOREIGN KEY (tenant_id,quality_plan_id)
+    REFERENCES mom_quality_plan(tenant_id,id),
+  CONSTRAINT fk_mom_inspection_lot_material FOREIGN KEY (tenant_id,material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT fk_mom_inspection_lot_warehouse FOREIGN KEY (tenant_id,warehouse_code)
+    REFERENCES mom_warehouse(tenant_id,warehouse_code),
+  CONSTRAINT ck_mom_inspection_lot_quantity CHECK (inspection_quantity > 0 AND inspected_quantity >= 0 AND passed_quantity >= 0 AND failed_quantity >= 0),
+  CONSTRAINT ck_mom_inspection_lot_type CHECK (inspection_type IN ('INCOMING','IN_PROCESS','FINAL'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM inspection lot';
+
+CREATE TABLE mom_inspection_result (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  inspection_lot_id BIGINT NOT NULL,
+  characteristic_id BIGINT NOT NULL,
+  sample_no INT NOT NULL,
+  measured_value DECIMAL(20,6) NULL,
+  attribute_result VARCHAR(8) NULL COMMENT 'PASS, FAIL',
+  result_status VARCHAR(8) NOT NULL COMMENT 'PASS, FAIL',
+  inspector_user_id BIGINT NOT NULL,
+  inspected_at DATETIME NOT NULL,
+  remark VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_inspection_result_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_inspection_result_sample (tenant_id,inspection_lot_id,characteristic_id,sample_no),
+  KEY idx_mom_inspection_result_characteristic (tenant_id,characteristic_id,result_status),
+  CONSTRAINT fk_mom_inspection_result_lot FOREIGN KEY (tenant_id,inspection_lot_id)
+    REFERENCES mom_inspection_lot(tenant_id,id),
+  CONSTRAINT fk_mom_inspection_result_characteristic FOREIGN KEY (tenant_id,characteristic_id)
+    REFERENCES mom_quality_plan_characteristic(tenant_id,id),
+  CONSTRAINT ck_mom_inspection_result_sample CHECK (sample_no > 0),
+  CONSTRAINT ck_mom_inspection_result_status CHECK (result_status IN ('PASS','FAIL')),
+  CONSTRAINT ck_mom_inspection_result_attribute CHECK (attribute_result IS NULL OR attribute_result IN ('PASS','FAIL'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Immutable inspection sample result';
+
+CREATE TABLE mom_nonconformance (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  ncr_no VARCHAR(64) NOT NULL,
+  inspection_lot_id BIGINT NOT NULL,
+  defect_code VARCHAR(64) NOT NULL,
+  severity VARCHAR(16) NOT NULL COMMENT 'MINOR, MAJOR, CRITICAL',
+  defect_quantity DECIMAL(20,6) NOT NULL,
+  disposition VARCHAR(24) NOT NULL DEFAULT 'PENDING' COMMENT 'PENDING, REWORK, USE_AS_IS, REJECT, RETURN_TO_SUPPLIER',
+  ncr_status VARCHAR(20) NOT NULL DEFAULT 'OPEN' COMMENT 'OPEN, DISPOSITIONED, CLOSED',
+  opened_by BIGINT NOT NULL,
+  opened_at DATETIME NOT NULL,
+  disposition_by BIGINT NULL,
+  disposition_at DATETIME NULL,
+  closed_by BIGINT NULL,
+  closed_at DATETIME NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_nonconformance_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_nonconformance_no (tenant_id,ncr_no),
+  KEY idx_mom_nonconformance_lot (tenant_id,inspection_lot_id,ncr_status),
+  CONSTRAINT fk_mom_nonconformance_lot FOREIGN KEY (tenant_id,inspection_lot_id)
+    REFERENCES mom_inspection_lot(tenant_id,id),
+  CONSTRAINT ck_mom_nonconformance_quantity CHECK (defect_quantity > 0),
+  CONSTRAINT ck_mom_nonconformance_severity CHECK (severity IN ('MINOR','MAJOR','CRITICAL')),
+  CONSTRAINT ck_mom_nonconformance_disposition CHECK (disposition IN ('PENDING','REWORK','USE_AS_IS','REJECT','RETURN_TO_SUPPLIER'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MOM nonconformance record';
+
+CREATE TABLE mom_quality_disposition_history (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  nonconformance_id BIGINT NOT NULL,
+  previous_disposition VARCHAR(24) NOT NULL,
+  new_disposition VARCHAR(24) NOT NULL,
+  actor_user_id BIGINT NOT NULL,
+  action_at DATETIME NOT NULL,
+  reason VARCHAR(500) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_quality_disposition_tenant_id (tenant_id,id),
+  KEY idx_mom_quality_disposition_ncr (tenant_id,nonconformance_id,action_at),
+  CONSTRAINT fk_mom_quality_disposition_ncr FOREIGN KEY (tenant_id,nonconformance_id)
+    REFERENCES mom_nonconformance(tenant_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Append-only quality disposition history';
+
+
+
+-- ===== db/migration/V019__manufacturing_execution_trace.sql =====
+-- Append-only production genealogy events. Apply after V017 on MySQL 8.0.
+-- Work-order/report/operation references are tenant-composite to prevent cross-tenant links.
+CREATE TABLE mom_production_trace_event (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  event_no VARCHAR(64) NOT NULL,
+  event_type VARCHAR(32) NOT NULL COMMENT 'OPERATION_DISPATCHED, WORK_REPORTED',
+  work_order_id BIGINT NOT NULL,
+  work_order_operation_id BIGINT NOT NULL,
+  work_report_id BIGINT NULL,
+  actor_user_id BIGINT NOT NULL,
+  event_at DATETIME NOT NULL,
+  event_summary VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_trace_event_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_trace_event_no (tenant_id,event_no),
+  KEY idx_mom_trace_event_work_order (tenant_id,work_order_id,event_at,id),
+  KEY idx_mom_trace_event_operation (tenant_id,work_order_operation_id,event_at,id),
+  KEY idx_mom_trace_event_report (tenant_id,work_report_id),
+  CONSTRAINT fk_mom_trace_event_work_order FOREIGN KEY (tenant_id,work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  CONSTRAINT fk_mom_trace_event_operation FOREIGN KEY (tenant_id,work_order_operation_id)
+    REFERENCES mom_work_order_operation(tenant_id,id),
+  CONSTRAINT fk_mom_trace_event_report FOREIGN KEY (tenant_id,work_report_id)
+    REFERENCES mom_work_report(tenant_id,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  COMMENT='Append-only work-order operation and reporting genealogy';
+
+
+
+-- ===== db/migration/V020__work_order_material_issue_return_lot.sql =====
+-- Production material issue/return/supplement requests and lot-level stock ledger.
+-- Apply after V019. Aggregate inventory balances remain the source for available stock;
+-- lot balances must reconcile to the aggregate by tenant/material/warehouse.
+CREATE TABLE mom_inventory_lot_balance (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  warehouse_code VARCHAR(64) NOT NULL,
+  lot_no VARCHAR(64) NOT NULL,
+  on_hand_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  row_version BIGINT NOT NULL DEFAULT 0,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_inventory_lot_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_inventory_lot_location (tenant_id,material_code,warehouse_code,lot_no),
+  KEY idx_mom_inventory_lot_lookup (tenant_id,material_code,lot_no,warehouse_code),
+  CONSTRAINT fk_mom_inventory_lot_material FOREIGN KEY (tenant_id,material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT fk_mom_inventory_lot_warehouse FOREIGN KEY (tenant_id,warehouse_code)
+    REFERENCES mom_warehouse(tenant_id,warehouse_code),
+  CONSTRAINT ck_mom_inventory_lot_quantity CHECK (on_hand_quantity >= 0 AND row_version >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Lot-level inventory balance';
+
+ALTER TABLE mom_inventory_transaction
+  ADD COLUMN lot_no VARCHAR(64) NULL AFTER warehouse_code,
+  ADD COLUMN work_order_no VARCHAR(64) NULL AFTER source_document_no,
+  ADD COLUMN operation_no INT NULL AFTER work_order_no,
+  ADD KEY idx_mom_inventory_txn_work_order (tenant_id,work_order_no,operation_no,occurred_at);
+
+ALTER TABLE mom_work_order_operation
+  ADD UNIQUE KEY uk_mom_work_operation_work_id (tenant_id,work_order_id,id);
+
+CREATE TABLE mom_work_order_material_request (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  request_no VARCHAR(64) NOT NULL,
+  request_type VARCHAR(16) NOT NULL COMMENT 'ISSUE, RETURN, SUPPLEMENT',
+  request_status VARCHAR(24) NOT NULL DEFAULT 'DRAFT' COMMENT 'DRAFT, PENDING_APPROVAL, APPROVED, REJECTED, POSTED',
+  work_order_id BIGINT NOT NULL,
+  work_order_operation_id BIGINT NULL,
+  requested_by BIGINT NOT NULL,
+  approved_by BIGINT NULL,
+  approved_at DATETIME NULL,
+  approval_reason VARCHAR(500) NULL,
+  posted_at DATETIME NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_wo_material_request_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_wo_material_request_no (tenant_id,request_no),
+  KEY idx_mom_wo_material_request_work (tenant_id,work_order_id,request_status),
+  CONSTRAINT fk_mom_wo_material_request_work FOREIGN KEY (tenant_id,work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  CONSTRAINT fk_mom_wo_material_request_operation FOREIGN KEY (tenant_id,work_order_id,work_order_operation_id)
+    REFERENCES mom_work_order_operation(tenant_id,work_order_id,id),
+  CONSTRAINT ck_mom_wo_material_request_type CHECK (request_type IN ('ISSUE','RETURN','SUPPLEMENT')),
+  CONSTRAINT ck_mom_wo_material_request_status CHECK (request_status IN ('DRAFT','PENDING_APPROVAL','APPROVED','REJECTED','POSTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Work-order material issue, return and supplement request';
+
+CREATE TABLE mom_work_order_material_request_line (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  request_id BIGINT NOT NULL,
+  line_no INT NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  warehouse_code VARCHAR(64) NOT NULL,
+  lot_no VARCHAR(64) NOT NULL,
+  requested_quantity DECIMAL(20,6) NOT NULL,
+  posted_quantity DECIMAL(20,6) NOT NULL DEFAULT 0,
+  inventory_transaction_id BIGINT NULL,
+  remark VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_wo_material_line_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_wo_material_line_no (tenant_id,request_id,line_no),
+  KEY idx_mom_wo_material_line_material (tenant_id,material_code,warehouse_code,lot_no),
+  KEY idx_mom_wo_material_line_txn (tenant_id,inventory_transaction_id),
+  CONSTRAINT fk_mom_wo_material_line_request FOREIGN KEY (tenant_id,request_id)
+    REFERENCES mom_work_order_material_request(tenant_id,id),
+  CONSTRAINT fk_mom_wo_material_line_material FOREIGN KEY (tenant_id,material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT fk_mom_wo_material_line_warehouse FOREIGN KEY (tenant_id,warehouse_code)
+    REFERENCES mom_warehouse(tenant_id,warehouse_code),
+  CONSTRAINT fk_mom_wo_material_line_lot FOREIGN KEY (tenant_id,material_code,warehouse_code,lot_no)
+    REFERENCES mom_inventory_lot_balance(tenant_id,material_code,warehouse_code,lot_no),
+  CONSTRAINT fk_mom_wo_material_line_txn FOREIGN KEY (tenant_id,inventory_transaction_id)
+    REFERENCES mom_inventory_transaction(tenant_id,id),
+  CONSTRAINT ck_mom_wo_material_line_quantity CHECK (requested_quantity > 0 AND posted_quantity >= 0 AND posted_quantity <= requested_quantity)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Work-order material request lines';
+
+
+
+-- ===== db/migration/V021__work_order_wip_transfer.sql =====
+-- Operation-to-operation WIP transfers. Posted transfers are immutable ledger events.
+-- A source operation can only transfer quantity already reported good and not transferred before.
+CREATE TABLE mom_work_order_wip_transfer (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  transfer_no VARCHAR(64) NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  work_order_id BIGINT NOT NULL,
+  from_operation_id BIGINT NOT NULL,
+  to_operation_id BIGINT NOT NULL,
+  transfer_quantity DECIMAL(20,6) NOT NULL,
+  transfer_status VARCHAR(16) NOT NULL DEFAULT 'POSTED' COMMENT 'POSTED, REVERSED',
+  actor_user_id BIGINT NOT NULL,
+  transferred_at DATETIME NOT NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_wip_transfer_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_wip_transfer_no (tenant_id,transfer_no),
+  UNIQUE KEY uk_mom_wip_transfer_idempotency (tenant_id,idempotency_key),
+  KEY idx_mom_wip_transfer_source (tenant_id,work_order_id,from_operation_id,transferred_at),
+  KEY idx_mom_wip_transfer_target (tenant_id,work_order_id,to_operation_id,transferred_at),
+  CONSTRAINT fk_mom_wip_transfer_work FOREIGN KEY (tenant_id,work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  CONSTRAINT fk_mom_wip_transfer_from_operation FOREIGN KEY (tenant_id,work_order_id,from_operation_id)
+    REFERENCES mom_work_order_operation(tenant_id,work_order_id,id),
+  CONSTRAINT fk_mom_wip_transfer_to_operation FOREIGN KEY (tenant_id,work_order_id,to_operation_id)
+    REFERENCES mom_work_order_operation(tenant_id,work_order_id,id),
+  CONSTRAINT ck_mom_wip_transfer_distinct CHECK (from_operation_id <> to_operation_id),
+  CONSTRAINT ck_mom_wip_transfer_quantity CHECK (transfer_quantity > 0),
+  CONSTRAINT ck_mom_wip_transfer_status CHECK (transfer_status IN ('POSTED','REVERSED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Work-in-process operation transfer ledger';
+
+
+
+-- ===== db/migration/V022__quality_rework_work_order_link.sql =====
+-- Rework work orders are tenant-linked to the source NCR and parent work order.
+-- Rework orders copy the parent routing snapshot from the failed operation onward.
+ALTER TABLE mom_work_order
+  ADD COLUMN work_order_type VARCHAR(16) NOT NULL DEFAULT 'NORMAL' AFTER work_order_no,
+  ADD COLUMN parent_work_order_id BIGINT NULL AFTER production_order_id,
+  ADD COLUMN rework_source_ncr_id BIGINT NULL AFTER parent_work_order_id,
+  ADD UNIQUE KEY uk_mom_work_order_rework_ncr (tenant_id,rework_source_ncr_id),
+  ADD KEY idx_mom_work_order_parent (tenant_id,parent_work_order_id),
+  ADD CONSTRAINT fk_mom_work_order_parent FOREIGN KEY (tenant_id,parent_work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  ADD CONSTRAINT fk_mom_work_order_rework_ncr FOREIGN KEY (tenant_id,rework_source_ncr_id)
+    REFERENCES mom_nonconformance(tenant_id,id),
+  ADD CONSTRAINT ck_mom_work_order_type CHECK (
+    (work_order_type='NORMAL' AND rework_source_ncr_id IS NULL)
+    OR (work_order_type='REWORK' AND rework_source_ncr_id IS NOT NULL)
+  );
+
+
+
+-- ===== db/migration/V023__finished_goods_receipt_and_sales_shipment.sql =====
+-- Finished-goods receipts and sales shipment posting, both linked to immutable inventory movements.
+CREATE TABLE mom_finished_goods_receipt (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  receipt_no VARCHAR(64) NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  work_order_id BIGINT NOT NULL,
+  work_order_operation_id BIGINT NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  warehouse_code VARCHAR(64) NOT NULL,
+  lot_no VARCHAR(64) NOT NULL,
+  receipt_quantity DECIMAL(20,6) NOT NULL,
+  receipt_status VARCHAR(16) NOT NULL DEFAULT 'POSTED',
+  inventory_transaction_id BIGINT NOT NULL,
+  received_by BIGINT NOT NULL,
+  received_at DATETIME NOT NULL,
+  remark VARCHAR(500) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_fg_receipt_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_fg_receipt_no (tenant_id,receipt_no),
+  UNIQUE KEY uk_mom_fg_receipt_idempotency (tenant_id,idempotency_key),
+  UNIQUE KEY uk_mom_fg_receipt_txn (tenant_id,inventory_transaction_id),
+  KEY idx_mom_fg_receipt_work_order (tenant_id,work_order_id,received_at),
+  CONSTRAINT fk_mom_fg_receipt_work FOREIGN KEY (tenant_id,work_order_id)
+    REFERENCES mom_work_order(tenant_id,id),
+  CONSTRAINT fk_mom_fg_receipt_operation FOREIGN KEY (tenant_id,work_order_id,work_order_operation_id)
+    REFERENCES mom_work_order_operation(tenant_id,work_order_id,id),
+  CONSTRAINT fk_mom_fg_receipt_material FOREIGN KEY (tenant_id,material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT fk_mom_fg_receipt_warehouse FOREIGN KEY (tenant_id,warehouse_code)
+    REFERENCES mom_warehouse(tenant_id,warehouse_code),
+  CONSTRAINT fk_mom_fg_receipt_lot FOREIGN KEY (tenant_id,material_code,warehouse_code,lot_no)
+    REFERENCES mom_inventory_lot_balance(tenant_id,material_code,warehouse_code,lot_no),
+  CONSTRAINT fk_mom_fg_receipt_txn FOREIGN KEY (tenant_id,inventory_transaction_id)
+    REFERENCES mom_inventory_transaction(tenant_id,id),
+  CONSTRAINT ck_mom_fg_receipt_quantity CHECK (receipt_quantity > 0),
+  CONSTRAINT ck_mom_fg_receipt_status CHECK (receipt_status='POSTED')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Finished goods receipts from completed work orders';
+
+CREATE TABLE mom_sales_shipment (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  shipment_no VARCHAR(64) NOT NULL,
+  idempotency_key VARCHAR(128) NOT NULL,
+  sales_order_id BIGINT NOT NULL,
+  shipment_status VARCHAR(16) NOT NULL DEFAULT 'POSTED',
+  shipped_at DATETIME NOT NULL,
+  shipped_by BIGINT NOT NULL,
+  remark VARCHAR(500) NULL,
+  posted_at DATETIME NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_sales_shipment_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_sales_shipment_no (tenant_id,shipment_no),
+  UNIQUE KEY uk_mom_sales_shipment_idempotency (tenant_id,idempotency_key),
+  KEY idx_mom_sales_shipment_order (tenant_id,sales_order_id,shipped_at),
+  CONSTRAINT fk_mom_sales_shipment_order FOREIGN KEY (tenant_id,sales_order_id)
+    REFERENCES mom_sales_order(tenant_id,id),
+  CONSTRAINT ck_mom_sales_shipment_status CHECK (shipment_status='POSTED')
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Posted customer sales shipment';
+
+CREATE TABLE mom_sales_shipment_line (
+  id BIGINT NOT NULL,
+  tenant_id BIGINT NOT NULL,
+  shipment_id BIGINT NOT NULL,
+  sales_order_id BIGINT NOT NULL,
+  sales_order_line_id BIGINT NOT NULL,
+  line_no INT NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  warehouse_code VARCHAR(64) NOT NULL,
+  lot_no VARCHAR(64) NOT NULL,
+  shipped_quantity DECIMAL(20,6) NOT NULL,
+  inventory_transaction_id BIGINT NOT NULL,
+  remark VARCHAR(500) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_mom_sales_shipment_line_tenant_id (tenant_id,id),
+  UNIQUE KEY uk_mom_sales_shipment_line_no (tenant_id,shipment_id,line_no),
+  UNIQUE KEY uk_mom_sales_shipment_line_txn (tenant_id,inventory_transaction_id),
+  KEY idx_mom_sales_shipment_line_order_line (tenant_id,sales_order_id,sales_order_line_id),
+  CONSTRAINT fk_mom_sales_shipment_line_header FOREIGN KEY (tenant_id,shipment_id)
+    REFERENCES mom_sales_shipment(tenant_id,id),
+  CONSTRAINT fk_mom_sales_shipment_line_order FOREIGN KEY (tenant_id,sales_order_id)
+    REFERENCES mom_sales_order(tenant_id,id),
+  CONSTRAINT fk_mom_sales_shipment_line_order_line FOREIGN KEY (tenant_id,sales_order_id,sales_order_line_id)
+    REFERENCES mom_sales_order_line(tenant_id,sales_order_id,id),
+  CONSTRAINT fk_mom_sales_shipment_line_material FOREIGN KEY (tenant_id,material_code)
+    REFERENCES mom_material(tenant_id,material_code),
+  CONSTRAINT fk_mom_sales_shipment_line_warehouse FOREIGN KEY (tenant_id,warehouse_code)
+    REFERENCES mom_warehouse(tenant_id,warehouse_code),
+  CONSTRAINT fk_mom_sales_shipment_line_lot FOREIGN KEY (tenant_id,material_code,warehouse_code,lot_no)
+    REFERENCES mom_inventory_lot_balance(tenant_id,material_code,warehouse_code,lot_no),
+  CONSTRAINT fk_mom_sales_shipment_line_txn FOREIGN KEY (tenant_id,inventory_transaction_id)
+    REFERENCES mom_inventory_transaction(tenant_id,id),
+  CONSTRAINT ck_mom_sales_shipment_line_quantity CHECK (line_no > 0 AND shipped_quantity > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='Sales shipment line and stock ledger link';
+
+
+
+-- ===== db/integration/V001__ruoyi_mom_api_docs_menu.sql =====
+-- Install the MOM API documentation menu in a RuoYi-Vue-Plus host database.
+-- Requires the host sys_menu/sys_role/sys_role_menu tables and the MOM integration jar.
+-- Reserved MOM menu id: 990000000000009901. Re-runnable; does not grant ordinary business roles.
+INSERT INTO sys_menu
+(menu_id,menu_name,parent_id,order_num,path,component,query_param,is_frame,is_cache,
+ menu_type,visible,status,perms,icon,active_menu,ext,create_dept,create_by,create_time,
+ update_by,update_time,remark)
+VALUES
+(990000000000009901,'MOM接口文档',0,99,'/swagger-ui/index.html',NULL,'','Y','N',
+ 'C','0','0','mom:api-docs:query','documentation','','',NULL,NULL,NOW(),NULL,NULL,
+ 'MOM Swagger UI / OpenAPI；仅授权平台管理员与受控开发角色访问')
+ON DUPLICATE KEY UPDATE
+ menu_name=VALUES(menu_name),path=VALUES(path),is_frame=VALUES(is_frame),
+ is_cache=VALUES(is_cache),menu_type=VALUES(menu_type),visible=VALUES(visible),
+ perms=VALUES(perms),status=VALUES(status),icon=VALUES(icon),remark=VALUES(remark);
+
+-- Grant only to the known platform superadmin role when it exists.
+-- Other environments should grant mom:api-docs:query explicitly to a controlled role.
+INSERT INTO sys_role_menu(role_id,menu_id)
+SELECT 1761300000000000001,990000000000009901
+WHERE EXISTS(SELECT 1 FROM sys_role WHERE role_id=1761300000000000001)
+ON DUPLICATE KEY UPDATE role_id=VALUES(role_id);
+
+
+
+-- ===== db/integration/V002__ruoyi_mom_master_data_menu.sql =====
+-- MOM master-data navigation entries for the pinned RuoYi-Vue-Plus menu model.
+-- Apply after the RuoYi base schema and MOM integration menu prerequisites.
+-- This script creates menu metadata only. Grant the query permissions to approved roles
+-- in System Management -> Role Management; do not grant MOM permissions globally.
+
+INSERT INTO sys_menu
+(menu_id,menu_name,parent_id,order_num,path,component,query_param,is_frame,is_cache,
+ menu_type,visible,status,perms,icon,active_menu,ext,create_dept,create_by,create_time,
+ update_by,update_time,remark)
+VALUES
+(990000000000000300,'制造管理',0,30,'mom','Layout','','N','0','M','0','0','','box','','',NULL,NULL,NOW(),NULL,NULL,'MOM制造业务菜单')
+ON DUPLICATE KEY UPDATE
+ menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),path=VALUES(path),component=VALUES(component),
+ menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),remark=VALUES(remark);
+
+INSERT INTO sys_menu
+(menu_id,menu_name,parent_id,order_num,path,component,query_param,is_frame,is_cache,
+ menu_type,visible,status,perms,icon,active_menu,ext,create_dept,create_by,create_time,
+ update_by,update_time,remark)
+VALUES
+(990000000000000301,'物料档案',990000000000000300,1,'material','mom/material/index','','N','0','C','0','0','mom:material:query','list','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料主数据'),
+(990000000000000302,'仓库档案',990000000000000300,2,'warehouse','mom/warehouse/index','','N','0','C','0','0','mom:warehouse:query','home','','',NULL,NULL,NOW(),NULL,NULL,'MOM仓库主数据'),
+(990000000000000303,'供应商档案',990000000000000300,3,'supplier','mom/supplier/index','','N','0','C','0','0','mom:supplier:query','peoples','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商主数据'),
+(990000000000000304,'客户档案',990000000000000300,4,'customer','mom/customer/index','','N','0','C','0','0','mom:customer:query','user','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户主数据'),
+(990000000000000305,'库存查询',990000000000000300,5,'inventory','mom/inventory/index','','N','0','C','0','0','mom:inventory:balance:query','coin','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存余额与事务流水查询'),
+(990000000000000315,'采购订单',990000000000000300,6,'purchase-order','mom/purchase-order/index','','N','0','C','0','0','mom:purchase-order:query','shopping-cart','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单管理'),
+(990000000000000318,'采购收货',990000000000000300,7,'purchase-receipt','mom/purchase-receipt/index','','N','0','C','0','0','mom:purchase-receipt:query','truck','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货与入库过账'),
+(990000000000000323,'BOM管理',990000000000000300,8,'bom','mom/bom/index','','N','0','C','0','0','mom:bom:query','list','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料清单版本管理'),
+(990000000000000324,'工艺路线',990000000000000300,9,'routing','mom/routing/index','','N','0','C','0','0','mom:routing:query','operation','','',NULL,NULL,NOW(),NULL,NULL,'MOM工艺路线版本管理'),
+(990000000000000325,'MRP计划',990000000000000300,10,'mrp','mom/mrp/index','','N','0','C','0','0','mom:mrp:calculate','trend-charts','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料需求计划计算'),
+(990000000000000330,'生产执行',990000000000000300,11,'production','mom/production/index','','N','0','C','0','0','mom:production-order:query','operation','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产订单与车间执行'),
+(990000000000000338,'质量管理',990000000000000300,12,'quality','mom/quality/index','','N','0','C','0','0','mom:quality:lot:query','checked','','',NULL,NULL,NOW(),NULL,NULL,'MOM检验批与NCR质量闭环'),
+(990000000000000345,'完工入库与销售发货',990000000000000300,13,'shipping','mom/shipping/index','','N','0','C','0','0','mom:sales-order:query','truck','','',NULL,NULL,NOW(),NULL,NULL,'MOM成品完工入库与销售发货')
+ON DUPLICATE KEY UPDATE
+ menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),path=VALUES(path),
+ component=VALUES(component),menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),
+ perms=VALUES(perms),icon=VALUES(icon),remark=VALUES(remark);
+
+-- Button-level permissions make the create/edit actions assignable through RuoYi role management.
+INSERT INTO sys_menu
+(menu_id,menu_name,parent_id,order_num,path,component,query_param,is_frame,is_cache,
+ menu_type,visible,status,perms,icon,active_menu,ext,create_dept,create_by,create_time,
+ update_by,update_time,remark)
+VALUES
+(990000000000000306,'新增物料',990000000000000301,1,'','','','N','0','F','0','0','mom:material:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料新增权限'),
+(990000000000000307,'编辑物料',990000000000000301,2,'','','','N','0','F','0','0','mom:material:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料编辑权限'),
+(990000000000000308,'新增仓库',990000000000000302,1,'','','','N','0','F','0','0','mom:warehouse:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM仓库新增权限'),
+(990000000000000309,'编辑仓库',990000000000000302,2,'','','','N','0','F','0','0','mom:warehouse:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM仓库编辑权限'),
+(990000000000000310,'新增供应商',990000000000000303,1,'','','','N','0','F','0','0','mom:supplier:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商新增权限'),
+(990000000000000311,'编辑供应商',990000000000000303,2,'','','','N','0','F','0','0','mom:supplier:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商编辑权限'),
+(990000000000000312,'新增客户',990000000000000304,1,'','','','N','0','F','0','0','mom:customer:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户新增权限'),
+(990000000000000313,'编辑客户',990000000000000304,2,'','','','N','0','F','0','0','mom:customer:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户编辑权限'),
+(990000000000000314,'库存流水查询',990000000000000305,1,'','','','N','0','F','0','0','mom:inventory:transaction:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存流水查询权限'),
+(990000000000000316,'新增采购订单',990000000000000315,1,'','','','N','0','F','0','0','mom:purchase-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单新增权限'),
+(990000000000000317,'发布采购订单',990000000000000315,2,'','','','N','0','F','0','0','mom:purchase-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单发布权限'),
+(990000000000000319,'采购收货过账',990000000000000318,1,'','','','N','0','F','0','0','mom:purchase-receipt:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货过账权限'),
+(990000000000000320,'库存领用',990000000000000305,2,'','','','N','0','F','0','0','mom:inventory:issue:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM手工库存领用权限'),
+(990000000000000321,'库存退回',990000000000000305,3,'','','','N','0','F','0','0','mom:inventory:return:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM手工库存退回权限'),
+(990000000000000322,'库存调整',990000000000000305,4,'','','','N','0','F','0','0','mom:inventory:adjustment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存盘点调整权限'),
+(990000000000000326,'新增BOM',990000000000000323,1,'','','','N','0','F','0','0','mom:bom:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增BOM草稿权限'),
+(990000000000000327,'发布BOM',990000000000000323,2,'','','','N','0','F','0','0','mom:bom:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布BOM权限'),
+(990000000000000328,'新增工艺路线',990000000000000324,1,'','','','N','0','F','0','0','mom:routing:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增工艺路线草稿权限'),
+(990000000000000329,'发布工艺路线',990000000000000324,2,'','','','N','0','F','0','0','mom:routing:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布工艺路线权限'),
+(990000000000000331,'发布生产订单',990000000000000330,1,'','','','N','0','F','0','0','mom:production-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产订单发布权限'),
+(990000000000000332,'新增生产订单',990000000000000330,2,'','','','N','0','F','0','0','mom:production-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增生产订单权限'),
+(990000000000000333,'查询车间工单',990000000000000330,3,'','','','N','0','F','0','0','mom:work-order:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM车间工单查询权限'),
+(990000000000000334,'新增车间工单',990000000000000330,4,'','','','N','0','F','0','0','mom:work-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增车间工单权限'),
+(990000000000000335,'发布车间工单',990000000000000330,5,'','','','N','0','F','0','0','mom:work-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM车间工单发布权限'),
+(990000000000000336,'工序派工',990000000000000330,6,'','','','N','0','F','0','0','mom:work-order:dispatch','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM工序派工权限'),
+(990000000000000337,'生产报工',990000000000000330,7,'','','','N','0','F','0','0','mom:work-report:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产报工权限'),
+(990000000000000348,'工单物料请求',990000000000000330,8,'','','','N','0','F','0','0','mom:work-order-material:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM工单物料领退料请求权限'),
+(990000000000000349,'补料审批',990000000000000330,9,'','','','N','0','F','0','0','mom:work-order-material:supplement:approve','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM工单补料审批权限'),
+(990000000000000350,'工单物料过账',990000000000000330,10,'','','','N','0','F','0','0','mom:work-order-material:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM工单物料领退料过账权限'),
+(990000000000000351,'工序WIP流转',990000000000000330,11,'','','','N','0','F','0','0','mom:wip:transfer','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM工序在制品流转权限'),
+(990000000000000339,'创建检验批',990000000000000338,1,'','','','N','0','F','0','0','mom:quality:lot:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM检验批创建权限'),
+(990000000000000340,'查询检验批',990000000000000338,2,'','','','N','0','F','0','0','mom:quality:lot:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM检验批查询权限'),
+(990000000000000341,'记录检验结果',990000000000000338,3,'','','','N','0','F','0','0','mom:quality:result:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量检验结果录入权限'),
+(990000000000000342,'NCR查询与处置',990000000000000338,4,'','','','N','0','F','0','0','mom:quality:ncr:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品查询权限'),
+(990000000000000343,'NCR处置与关闭',990000000000000338,5,'','','','N','0','F','0','0','mom:quality:ncr:disposition','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品处置权限'),
+(990000000000000344,'关闭NCR',990000000000000338,6,'','','','N','0','F','0','0','mom:quality:ncr:close','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品关闭权限'),
+(990000000000000346,'完工入库',990000000000000345,1,'','','','N','0','F','0','0','mom:finished-goods:receipt:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM成品完工入库权限'),
+(990000000000000347,'销售发货',990000000000000345,2,'','','','N','0','F','0','0','mom:sales-shipment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM销售发货过账权限'),
+(990000000000000352,'新增质量计划',990000000000000338,7,'','','','N','0','F','0','0','mom:quality:plan:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量计划新增权限'),
+(990000000000000353,'查询质量计划',990000000000000338,8,'','','','N','0','F','0','0','mom:quality:plan:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量计划查询权限'),
+(990000000000000354,'发布质量计划',990000000000000338,9,'','','','N','0','F','0','0','mom:quality:plan:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量计划发布权限'),
+(990000000000000355,'生产追溯',990000000000000300,14,'trace','mom/trace/index','','N','0','C','0','0','mom:production-trace:query','share','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产过程追溯查询'),
+(990000000000000356,'生产追溯查询',990000000000000355,1,'','','','N','0','F','0','0','mom:production-trace:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产追溯查询权限')
+ON DUPLICATE KEY UPDATE
+ menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
+ menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
+
+-- Status permissions are enforced by the REST API but the current first-wave UI does not
+-- expose enable/disable actions. Provision mom:*:status only when those controls are enabled.
+
