@@ -28,7 +28,24 @@ ON DUPLICATE KEY UPDATE
  component=VALUES(component),menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),
  perms=VALUES(perms),icon=VALUES(icon),remark=VALUES(remark);
 
--- Optional action permissions should be created as menu_type='F' children in the host's
--- normal menu administration flow. The REST service independently enforces these keys:
--- mom:material:add/edit/status, mom:warehouse:add/edit/status,
--- mom:supplier:add/edit/status, mom:customer:add/edit/status, mom:inventory:transaction:query.
+-- Button-level permissions make the create/edit actions assignable through RuoYi role management.
+INSERT INTO sys_menu
+(menu_id,menu_name,parent_id,order_num,path,component,query_param,is_frame,is_cache,
+ menu_type,visible,status,perms,icon,active_menu,ext,create_dept,create_by,create_time,
+ update_by,update_time,remark)
+VALUES
+(990000000000000306,'新增物料',990000000000000301,1,'','','','N','0','F','0','0','mom:material:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料新增权限'),
+(990000000000000307,'编辑物料',990000000000000301,2,'','','','N','0','F','0','0','mom:material:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料编辑权限'),
+(990000000000000308,'新增仓库',990000000000000302,1,'','','','N','0','F','0','0','mom:warehouse:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM仓库新增权限'),
+(990000000000000309,'编辑仓库',990000000000000302,2,'','','','N','0','F','0','0','mom:warehouse:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM仓库编辑权限'),
+(990000000000000310,'新增供应商',990000000000000303,1,'','','','N','0','F','0','0','mom:supplier:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商新增权限'),
+(990000000000000311,'编辑供应商',990000000000000303,2,'','','','N','0','F','0','0','mom:supplier:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM供应商编辑权限'),
+(990000000000000312,'新增客户',990000000000000304,1,'','','','N','0','F','0','0','mom:customer:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户新增权限'),
+(990000000000000313,'编辑客户',990000000000000304,2,'','','','N','0','F','0','0','mom:customer:edit','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户编辑权限'),
+(990000000000000314,'库存流水查询',990000000000000305,1,'','','','N','0','F','0','0','mom:inventory:transaction:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存流水查询权限')
+ON DUPLICATE KEY UPDATE
+ menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
+ menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
+
+-- Status permissions are enforced by the REST API but the current first-wave UI does not
+-- expose enable/disable actions. Provision mom:*:status only when those controls are enabled.
