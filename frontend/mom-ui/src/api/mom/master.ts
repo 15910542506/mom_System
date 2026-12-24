@@ -138,3 +138,6 @@ export const postMomWorkOrderMaterialRequest = (requestNo: string) =>
   request({ url: `${base}/work-order-material-requests/${encodeURIComponent(requestNo)}/post`, method: 'post' });
 export const postMomWipTransfer = (data: Record<string, any>) =>
   request({ url: `${base}/wip-transfers`, method: 'post', data });
+
+export const findMomWorkOrder = (workOrderNo: string) =>
+  request({ url: `${base}/work-orders/${encodeURIComponent(workOrderNo)}`, method: 'get' });
