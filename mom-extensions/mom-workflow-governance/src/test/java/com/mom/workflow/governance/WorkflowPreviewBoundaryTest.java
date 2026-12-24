@@ -7,6 +7,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,6 +52,42 @@ class WorkflowPreviewBoundaryTest {
             assertEquals("approve", result.get(0).nodeCode());
             assertThrows(UnsupportedOperationException.class, () -> result.add(
                 new WorkflowPreviewNode("x", "X", null)));
+        }
+    }
+
+    @Test
+    void resolverReceivesDeepImmutableSnapshotDetachedFromCallerValues() {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        List<Object> entries = new ArrayList<>(List.of("before"));
+        nested.put("entries", entries);
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("payload", nested);
+        WorkflowPreviewBoundary boundary = new WorkflowPreviewBoundary(
+            ownership, (actor, taskId) -> {}, (taskId, variables) -> {
+                Map<?, ?> payload = (Map<?, ?>) variables.get("payload");
+                List<?> frozenEntries = (List<?>) payload.get("entries");
+                assertEquals("before", frozenEntries.get(0));
+                assertThrows(UnsupportedOperationException.class, () -> frozenEntries.add("x"));
+                assertThrows(UnsupportedOperationException.class, () -> payload.put("x", "y"));
+                return List.of();
+            });
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            boundary.preview(1111, input);
+        }
+        entries.set(0, "after");
+        assertEquals("after", entries.get(0));
+    }
+
+    @Test
+    void rejectsCyclesAndNonJsonObjectsBeforeDatabaseAccess() {
+        WorkflowPreviewBoundary boundary = new WorkflowPreviewBoundary(
+            ownership, (actor, taskId) -> {}, (taskId, variables) -> List.of());
+        Map<String, Object> cyclic = new LinkedHashMap<>();
+        cyclic.put("self", cyclic);
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            assertThrows(IllegalArgumentException.class, () -> boundary.preview(1111, cyclic));
+            assertThrows(IllegalArgumentException.class,
+                () -> boundary.preview(1111, Map.of("unsupported", new Object())));
         }
     }
 
@@ -118,5 +156,4 @@ class WorkflowPreviewBoundaryTest {
             "flow_instance", jdbc.queryForObject("SELECT COUNT(*) FROM flow_instance", Long.class)
         );
     }
-
 }
