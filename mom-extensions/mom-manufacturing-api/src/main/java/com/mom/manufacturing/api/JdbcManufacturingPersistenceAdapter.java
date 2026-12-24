@@ -22,6 +22,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcInventoryQueryService inventoryQueries;
     private final JdbcWorkOrderMaterialService workOrderMaterials;
     private final JdbcWipTransferService wipTransfers;
+    private final JdbcFinishedGoodsReceiptService finishedGoodsReceipts;
+    private final JdbcSalesShipmentService salesShipments;
     private final JdbcRoutingRevisionService routing;
     private final JdbcBomRevisionService bom;
     private final JdbcBomSubstituteService substitutes;
@@ -45,6 +47,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         inventoryQueries = new JdbcInventoryQueryService(dataSource);
         workOrderMaterials = new JdbcWorkOrderMaterialService(dataSource, idSupplier, clock);
         wipTransfers = new JdbcWipTransferService(dataSource, idSupplier, clock);
+        finishedGoodsReceipts = new JdbcFinishedGoodsReceiptService(dataSource,idSupplier,clock,movements);
+        salesShipments = new JdbcSalesShipmentService(dataSource,idSupplier,clock,movements);
         routing = new JdbcRoutingRevisionService(dataSource, idSupplier);
         bom = new JdbcBomRevisionService(dataSource, idSupplier, clock);
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
@@ -90,6 +94,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public JdbcWorkOrderMaterialService.RequestReceipt approveWorkOrderSupplement(long tenantId,String no,long approver,String reason) { return workOrderMaterials.approveSupplement(tenantId,no,approver,reason); }
     @Override public JdbcWorkOrderMaterialService.RequestReceipt postWorkOrderMaterialRequest(long tenantId,String no,long actor) { return workOrderMaterials.post(tenantId,no,actor); }
     @Override public JdbcWipTransferService.WipTransferReceipt postWipTransfer(WipTransferCommand c) { return wipTransfers.post(c); }
+    @Override public JdbcFinishedGoodsReceiptService.FinishedGoodsReceiptReceipt postFinishedGoodsReceipt(FinishedGoodsReceiptCommand c) { return finishedGoodsReceipts.post(c); }
+    @Override public JdbcSalesShipmentService.SalesShipmentReceipt postSalesShipment(SalesShipmentCommand c) { return salesShipments.post(c); }
 
     @Override public SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { return salesOrders.createDraft(command); }
     @Override public SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { return salesOrders.confirm(tenantId,no); }
