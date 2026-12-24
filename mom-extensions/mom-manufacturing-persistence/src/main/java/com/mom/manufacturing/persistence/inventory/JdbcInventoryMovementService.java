@@ -34,10 +34,7 @@ public final class JdbcInventoryMovementService {
             return transaction.execute(status -> {
             lockIdempotencyKey(command);
             InventoryMovementReceipt prior = findByIdempotency(command);
-            if (prior != null) {
-                releaseIdempotencyKey(command);
-                return replay(command, prior);
-            }
+            if (prior != null) return replay(command, prior);
 
             // The unique location key serializes first-time balance creation on MySQL/InnoDB.
             jdbc.update("""
