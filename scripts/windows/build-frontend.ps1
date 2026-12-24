@@ -15,6 +15,9 @@ if (-not (Test-Path "pnpm-lock.yaml")) { throw "pnpm-lock.yaml not found." }
 corepack pnpm install --frozen-lockfile
 if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
 
+# The pinned upstream gzip plugin scans dist after bundle close and fails on clean Vite 8 builds.
+# Nginx/deployment handles HTTP compression; disable only the upstream build-time hook.
+$env:VITE_BUILD_COMPRESS = ""
 corepack pnpm build
 if ($LASTEXITCODE -ne 0) { throw "Frontend production build failed." }
 
