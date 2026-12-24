@@ -1,11 +1,13 @@
 package com.mom.platform.ruoyi;
 
+import com.baomidou.mybatisplus.core.incrementer.IdentifierGenerator;
 import com.mom.platform.security.AuthenticatedUserIdProvider;
 import com.mom.manufacturing.api.ManufacturingPermissionChecker;
 import com.mom.platform.security.MomPlatformSecurityConfiguration;
 import com.mom.platform.security.TenantContextInterceptor;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +19,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.time.Clock;
+import java.util.function.LongSupplier;
 
 /**
  * Explicit integration point for a MOM host running the pinned RuoYi-Vue-Plus baseline.
@@ -25,6 +28,13 @@ import java.time.Clock;
 @AutoConfiguration
 @Import(MomPlatformSecurityConfiguration.class)
 public class MomRuoYiIntegrationConfiguration {
+
+    @Bean
+    @ConditionalOnBean(IdentifierGenerator.class)
+    @ConditionalOnMissingBean(LongSupplier.class)
+    public LongSupplier momManufacturingIdSupplier(IdentifierGenerator generator) {
+        return () -> generator.nextId(null).longValue();
+    }
 
     @Bean
     @ConditionalOnMissingBean(Clock.class)
