@@ -44,12 +44,12 @@ class JdbcCustomerMasterServiceTest {
     }
 
     @Test void searchesByTenantStatusAndStablePagination() {
-        var first=service.search(77,"客户","ENABLED",1,1);
-        var second=service.search(77,"客户","ENABLED",2,1);
+        var first=service.search(77,"CUS-","ENABLED",1,1);
+        var second=service.search(77,"CUS-","ENABLED",2,1);
         assertEquals(2,first.total());
         assertEquals(2,second.total());
         assertNotEquals(first.records().get(0).customerCode(),second.records().get(0).customerCode());
-        assertEquals(1,service.search(78,"其他租户",null,1,20).total());
+        assertEquals(1,service.search(78,"CUS-001",null,1,20).total());
         assertEquals(0,service.search(79,null,null,1,20).total());
     }
 
