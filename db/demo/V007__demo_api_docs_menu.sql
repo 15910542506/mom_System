@@ -12,7 +12,7 @@ VALUES
  'Swagger UI / OpenAPI；仅授权开发与平台管理员访问')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name), path=VALUES(path), is_frame=VALUES(is_frame),
- is_cache=VALUES(is_cache), menu_type=VALUES(menu_type), visible=VALUES(visible),
+ is_cache=VALUES(is_cache), menu_type=VALUES(menu_type), visible=VALUES(visible), perms=VALUES(perms),
  status=VALUES(status), icon=VALUES(icon), remark=VALUES(remark);
 
 -- Assign this menu only to the platform superadmin role if that role exists.
