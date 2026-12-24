@@ -21,7 +21,8 @@ class BomMaterialPlanningServiceTest {
         assertEquals("BEARING-B", result.plannedMaterials().get(0).plannedMaterialCode());
         assertEquals(0, new BigDecimal("20").compareTo(result.plannedMaterials().get(0).plannedRequiredQuantity()));
         assertEquals(1, result.shortages().size());
-        assertEquals(0, new BigDecimal("5").compareTo(result.shortages().get(0).shortageQuantity()));
+        assertEquals(0, new BigDecimal("12").compareTo(result.shortages().get(0).availableQuantity()));
+        assertEquals(0, new BigDecimal("8").compareTo(result.shortages().get(0).shortageQuantity()));
     }
 
     @Test void aggregatesRepeatedPlannedMaterialDemandBeforeComparingStock() {
