@@ -27,6 +27,9 @@ jobs:
           test -f mom-extensions/mom-ruoyi-integration/pom.xml
           test -d db/migration
           test -d docs
+          test -f frontend/mom-ui/src/api/mom/master.ts
+          test -f scripts/apply-mom-frontend-overlay.sh
+          test -f db/integration/V002__ruoyi_mom_master_data_menu.sql
           git submodule status --recursive
 
       - name: Prepare directly extractable source tree
