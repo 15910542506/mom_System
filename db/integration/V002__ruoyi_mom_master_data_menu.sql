@@ -24,7 +24,10 @@ VALUES
 (990000000000000304,'客户档案',990000000000000300,4,'customer','mom/customer/index','','N','0','C','0','0','mom:customer:query','user','','',NULL,NULL,NOW(),NULL,NULL,'MOM客户主数据'),
 (990000000000000305,'库存查询',990000000000000300,5,'inventory','mom/inventory/index','','N','0','C','0','0','mom:inventory:balance:query','coin','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存余额与事务流水查询'),
 (990000000000000315,'采购订单',990000000000000300,6,'purchase-order','mom/purchase-order/index','','N','0','C','0','0','mom:purchase-order:query','shopping-cart','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单管理'),
-(990000000000000318,'采购收货',990000000000000300,7,'purchase-receipt','mom/purchase-receipt/index','','N','0','C','0','0','mom:purchase-receipt:query','truck','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货与入库过账')
+(990000000000000318,'采购收货',990000000000000300,7,'purchase-receipt','mom/purchase-receipt/index','','N','0','C','0','0','mom:purchase-receipt:query','truck','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货与入库过账'),
+(990000000000000323,'BOM管理',990000000000000300,8,'bom','mom/bom/index','','N','0','C','0','0','mom:bom:query','list','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料清单版本管理'),
+(990000000000000324,'工艺路线',990000000000000300,9,'routing','mom/routing/index','','N','0','C','0','0','mom:routing:query','operation','','',NULL,NULL,NOW(),NULL,NULL,'MOM工艺路线版本管理'),
+(990000000000000325,'MRP计划',990000000000000300,10,'mrp','mom/mrp/index','','N','0','C','0','0','mom:mrp:calculate','trend-charts','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料需求计划计算')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),path=VALUES(path),
  component=VALUES(component),menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),
@@ -50,7 +53,11 @@ VALUES
 (990000000000000319,'采购收货过账',990000000000000318,1,'','','','N','0','F','0','0','mom:purchase-receipt:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货过账权限'),
 (990000000000000320,'库存领用',990000000000000305,2,'','','','N','0','F','0','0','mom:inventory:issue:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM手工库存领用权限'),
 (990000000000000321,'库存退回',990000000000000305,3,'','','','N','0','F','0','0','mom:inventory:return:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM手工库存退回权限'),
-(990000000000000322,'库存调整',990000000000000305,4,'','','','N','0','F','0','0','mom:inventory:adjustment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存盘点调整权限')
+(990000000000000322,'库存调整',990000000000000305,4,'','','','N','0','F','0','0','mom:inventory:adjustment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存盘点调整权限'),
+(990000000000000326,'新增BOM',990000000000000323,1,'','','','N','0','F','0','0','mom:bom:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增BOM草稿权限'),
+(990000000000000327,'发布BOM',990000000000000323,2,'','','','N','0','F','0','0','mom:bom:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布BOM权限'),
+(990000000000000328,'新增工艺路线',990000000000000324,1,'','','','N','0','F','0','0','mom:routing:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增工艺路线草稿权限'),
+(990000000000000329,'发布工艺路线',990000000000000324,2,'','','','N','0','F','0','0','mom:routing:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布工艺路线权限')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
  menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
