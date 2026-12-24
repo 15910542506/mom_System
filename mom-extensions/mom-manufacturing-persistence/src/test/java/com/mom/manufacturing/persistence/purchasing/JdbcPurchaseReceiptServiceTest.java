@@ -53,7 +53,7 @@ class JdbcPurchaseReceiptServiceTest {
                 """);
         jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS mom_inventory_transaction(id BIGINT,tenant_id BIGINT,transaction_no VARCHAR(96),
-                idempotency_key VARCHAR(128),material_code VARCHAR(64),warehouse_code VARCHAR(64),transaction_type VARCHAR(24),
+                idempotency_key VARCHAR(128),material_code VARCHAR(64),warehouse_code VARCHAR(64),lot_no VARCHAR(64),transaction_type VARCHAR(24),
                 quantity_delta DECIMAL(20,6),source_document_type VARCHAR(32),source_document_no VARCHAR(96),
                 occurred_at TIMESTAMP,actor_user_id BIGINT,remark VARCHAR(500),PRIMARY KEY(id),
                 UNIQUE(tenant_id,idempotency_key),UNIQUE(tenant_id,transaction_no))
