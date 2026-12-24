@@ -65,3 +65,20 @@ export const postMomPurchaseReceipt = (data: Record<string, any>) =>
 
 export const postMomInventoryMovement = (data: Record<string, any>) =>
   request({ url: `${base}/inventory/movements`, method: 'post', data });
+
+export const listMomEffectiveBoms = (params: { parentMaterialCode: string; productionDate: string }) =>
+  request({ url: `${base}/boms/effective`, method: 'get', params });
+export const createMomBomDraft = (data: Record<string, any>) =>
+  request({ url: `${base}/boms/drafts`, method: 'post', data });
+export const releaseMomBom = (bomId: number) =>
+  request({ url: `${base}/boms/${bomId}/release`, method: 'post' });
+
+export const listMomEffectiveRoutings = (params: { parentMaterialCode: string; productionDate: string }) =>
+  request({ url: `${base}/routings/effective`, method: 'get', params });
+export const createMomRoutingDraft = (data: Record<string, any>) =>
+  request({ url: `${base}/routings/drafts`, method: 'post', data });
+export const releaseMomRouting = (routingId: number) =>
+  request({ url: `${base}/routings/${routingId}/release`, method: 'post' });
+
+export const calculateMomMrp = (data: { parentMaterialCode: string; productionQuantity: number; productionDate: string; scale: number }) =>
+  request({ url: `${base}/mrp/material-requirements/calculate`, method: 'post', data });
