@@ -45,7 +45,7 @@ class WorkflowPreviewBoundaryTest {
             });
         try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
             List<WorkflowPreviewNode> result = boundary.preview(1111, Map.of("priority", "urgent"));
-            assertEquals("approve", result.getFirst().nodeCode());
+            assertEquals("approve", result.get(0).nodeCode());
             assertThrows(UnsupportedOperationException.class, () -> result.add(
                 new WorkflowPreviewNode("x", "X", null)));
         }
