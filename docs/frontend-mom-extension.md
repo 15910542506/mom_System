@@ -1,0 +1,29 @@
+# MOM 前端扩展集成
+
+## 结构与构建
+
+上游 Vue 子模块固定在 `frontend/plus-ui`，本仓库维护的 MOM 页面和 API 不直接改写上游仓库，而放在 `frontend/mom-ui/src`。构建前必须执行：
+
+- Linux / CI：`./scripts/apply-mom-frontend-overlay.sh`
+- Windows：`scripts/windows/build-frontend.ps1` 会自动复制 overlay
+
+overlay 将 MOM API 封装复制到 `frontend/plus-ui/src/api/mom`，将页面复制到 `frontend/plus-ui/src/views/mom`。RuoYi-Vue-Plus 的动态路由通过 `views/**/*.vue` 预建映射表，因此菜单 component 使用 `mom/material/index` 等路径即可加载。不要直接在下载包中的子模块文件里手工维护 MOM 页面；源文件应修改 `frontend/mom-ui`。
+
+## 当前已集成的主数据页面
+
+| 页面 | 路由 component | 列表/创建/编辑接口 |
+|---|---|---|
+| 物料档案 | `mom/material/index` | `/mom/api/v1/materials` |
+| 仓库档案 | `mom/warehouse/index` | `/mom/api/v1/warehouses` |
+| 供应商档案 | `mom/supplier/index` | `/mom/api/v1/suppliers` |
+| 客户档案 | `mom/customer/index` | `/mom/api/v1/customers` |
+
+页面复用统一主数据表格/编辑组件，保留 RuoYi 现有登录态、Axios 请求拦截器、按钮权限指令和分页组件。后端仍是权限最终执行者；前端按钮隐藏不构成安全边界。
+
+## 菜单与权限
+
+在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及四个页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予 add/edit/status 功能权限。不要把 MOM 权限授予所有角色。
+
+## 当前范围与验收限制
+
+当前首批前端页面覆盖物料、仓库、供应商和客户的列表、新增、编辑；尚未覆盖状态启停交互，也未实现采购订单、收货、库存流水、BOM/工艺、生产、质量、完工入库和销售页面。页面构建成功只证明 Vue/TypeScript 可编译；仍需在完整 RuoYi Admin 宿主启动后验证动态菜单、权限、登录态、API base path 与真实 MySQL 数据。
