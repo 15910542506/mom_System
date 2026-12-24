@@ -54,7 +54,7 @@ class JdbcBomRevisionServiceTest {
                       PRIMARY KEY(id), UNIQUE(tenant_id, bom_id, line_no)
                     )
                     """);
-            sql.execute("INSERT INTO mom_material(id,tenant_id,material_code) VALUES (1,7,'FG-1'),(2,7,'RM-1'),(3,8,'FG-1')");
+            sql.execute("INSERT INTO mom_material(id,tenant_id,material_code) VALUES (1,7,'FG-1'),(2,7,'RM-1'),(3,8,'FG-1'),(4,8,'RM-1')");
         }
         ids = new AtomicLong(100);
         service = new JdbcBomRevisionService(dataSource, ids::incrementAndGet,
@@ -112,7 +112,11 @@ class JdbcBomRevisionServiceTest {
         assertThrows(IllegalArgumentException.class, () -> new BomLineCommand(1, "RM-1",
                 BigDecimal.ONE, "PCS", BigDecimal.ONE, "PICK"));
         assertThrows(IllegalArgumentException.class, () -> service.createDraft(
-                command(8, "BOM-INVALID", 1, LocalDate.of(2026, 1, 1), null)));
+                command(8, "BOM-INVALID", 1, LocalDate.of(2026, 1, 1), null, "MISSING")));
+        var selfLine = new BomRevisionDraftCommand(7, "BOM-SELF", "FG-1", 1,
+                LocalDate.of(2026, 1, 1), null, null,
+                List.of(new BomLineCommand(10, "FG-1", BigDecimal.ONE, "PCS", BigDecimal.ZERO, "PICK")));
+        assertThrows(IllegalArgumentException.class, () -> service.createDraft(selfLine));
     }
 
     private BomRevisionDraftCommand command(long tenant, String code, int revision,

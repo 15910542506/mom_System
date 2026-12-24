@@ -47,8 +47,11 @@ public final class JdbcBomRevisionService {
         Objects.requireNonNull(command, "command");
         return transaction.execute(status -> {
             requireMaterial(command.tenantId(), command.parentMaterialCode());
-            for (BomLineCommand line : command.lines())
+            for (BomLineCommand line : command.lines()) {
+                if (command.parentMaterialCode().equals(line.componentMaterialCode()))
+                    throw new IllegalArgumentException("A BOM cannot directly contain its parent material");
                 requireMaterial(command.tenantId(), line.componentMaterialCode());
+            }
 
             long bomId = nextId();
             jdbc.update("""
@@ -112,9 +115,9 @@ public final class JdbcBomRevisionService {
 
             int updated = jdbc.update("""
                     UPDATE mom_bom
-                       SET bom_status = 'RELEASED', released_by = ?, released_at = CURRENT_TIMESTAMP
+                       SET bom_status = 'RELEASED', released_by = ?, released_at = ?
                      WHERE tenant_id = ? AND id = ? AND bom_status = 'DRAFT'
-                    """, actorUserId, tenantId, bomId);
+                    """, actorUserId, Timestamp.from(clock.instant()), tenantId, bomId);
             if (updated != 1) throw new IllegalStateException("BOM revision changed concurrently");
             return new BomRevisionReceipt(bom.id, tenantId, bom.bomCode, bom.parentMaterialCode,
                     bom.revisionNo, "RELEASED", bom.effectiveFrom, bom.effectiveTo,
