@@ -3,6 +3,7 @@ package com.mom.workflow.governance;
 import com.mom.platform.security.TenantIdentity;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Collection;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -21,19 +22,31 @@ public final class WorkflowMutationBoundary {
         this.audit = Objects.requireNonNull(audit, "audit");
     }
 
-    /** Authorization, engine mutation and success audit share one transaction. */
+    /** Compatibility entry point for targetless operations. */
     public <T> T execute(long taskId, WorkflowOperation operation, String actionCode,
                          String traceId, Supplier<T> mutation) {
-        if (taskId <= 0) throw new IllegalArgumentException("taskId must be positive");
-        Objects.requireNonNull(operation, "operation");
+        return execute(new WorkflowOperationRequest(taskId, operation, java.util.Set.of()),
+            actionCode, traceId, mutation);
+    }
+
+    /** Target-bearing operations pass every proposed recipient to the host policy before mutation. */
+    public <T> T execute(long taskId, WorkflowOperation operation, Collection<Long> targetUserIds,
+                         String actionCode, String traceId, Supplier<T> mutation) {
+        return execute(new WorkflowOperationRequest(taskId, operation, targetUserIds),
+            actionCode, traceId, mutation);
+    }
+
+    public <T> T execute(WorkflowOperationRequest request, String actionCode,
+                         String traceId, Supplier<T> mutation) {
+        Objects.requireNonNull(request, "request");
         Objects.requireNonNull(mutation, "mutation");
         return transactions.execute(status -> {
-            TenantIdentity actor = operation.requiresCurrentAssignee()
-                ? ownership.requireTaskAssignedToCurrentUser(taskId)
-                : ownership.requireTaskInCurrentTenant(taskId);
-            policy.authorize(actor, taskId, operation);
+            TenantIdentity actor = request.operation().requiresCurrentAssignee()
+                ? ownership.requireTaskAssignedToCurrentUser(request.taskId())
+                : ownership.requireTaskInCurrentTenant(request.taskId());
+            policy.authorizeRequest(actor, request);
             T result = mutation.get();
-            audit.record(taskId, actionCode, "SUCCESS", traceId);
+            audit.record(request.taskId(), actionCode, "SUCCESS", traceId);
             return result;
         });
     }
@@ -42,5 +55,12 @@ public final class WorkflowMutationBoundary {
                         String traceId, Runnable mutation) {
         Objects.requireNonNull(mutation, "mutation");
         execute(taskId, operation, actionCode, traceId, () -> { mutation.run(); return null; });
+    }
+
+    public void execute(long taskId, WorkflowOperation operation, Collection<Long> targetUserIds,
+                        String actionCode, String traceId, Runnable mutation) {
+        Objects.requireNonNull(mutation, "mutation");
+        execute(taskId, operation, targetUserIds, actionCode, traceId,
+            () -> { mutation.run(); return null; });
     }
 }

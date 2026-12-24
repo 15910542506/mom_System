@@ -2,10 +2,26 @@ package com.mom.workflow.governance;
 
 /** Explicit mutation intents mapped to host-owned tenant-local permissions. */
 public enum WorkflowOperation {
-    COMPLETE(true), DELEGATE(true), TRANSFER(true), ADD_SIGNER(true), REMOVE_SIGNER(true),
-    URGE(false), DELETE_INSTANCE(false);
+    COMPLETE(true, false, false),
+    DELEGATE(true, true, true),
+    TRANSFER(true, true, true),
+    ADD_SIGNER(true, true, true),
+    REMOVE_SIGNER(true, true, true),
+    URGE(false, false, true),
+    DELETE_INSTANCE(false, false, false);
 
     private final boolean currentAssigneeRequired;
-    WorkflowOperation(boolean currentAssigneeRequired) { this.currentAssigneeRequired = currentAssigneeRequired; }
+    private final boolean targetUsersRequired;
+    private final boolean targetUsersAllowed;
+
+    WorkflowOperation(boolean currentAssigneeRequired, boolean targetUsersRequired,
+                      boolean targetUsersAllowed) {
+        this.currentAssigneeRequired = currentAssigneeRequired;
+        this.targetUsersRequired = targetUsersRequired;
+        this.targetUsersAllowed = targetUsersAllowed;
+    }
+
     public boolean requiresCurrentAssignee() { return currentAssigneeRequired; }
+    public boolean requiresTargetUsers() { return targetUsersRequired; }
+    public boolean allowsTargetUsers() { return targetUsersAllowed; }
 }

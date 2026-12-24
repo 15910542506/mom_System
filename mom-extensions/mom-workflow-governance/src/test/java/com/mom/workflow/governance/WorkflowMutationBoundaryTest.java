@@ -9,7 +9,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -85,5 +88,55 @@ class WorkflowMutationBoundaryTest {
         }
         assertFalse(invoked.get());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM mom_wf_action_log", Integer.class));
+    }
+
+    @Test
+    void targetUsersArePresentedToHostPolicyBeforeMutation() {
+        AtomicReference<WorkflowOperationRequest> captured = new AtomicReference<>();
+        WorkflowOperationPolicy targetAware = new WorkflowOperationPolicy() {
+            @Override
+            public void authorize(TenantIdentity actor, long taskId, WorkflowOperation operation) {
+                assertEquals(7, actor.userId());
+            }
+
+            @Override
+            public void authorizeRequest(TenantIdentity actor, WorkflowOperationRequest request) {
+                authorize(actor, request.taskId(), request.operation());
+                captured.set(request);
+                assertEquals(Set.of(8L, 9L), request.targetUserIds());
+            }
+        };
+        var guarded = new WorkflowMutationBoundary(
+            new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource())),
+            new WorkflowOwnershipGuard(jdbc), targetAware, new WorkflowActionAuditWriter(jdbc));
+        AtomicBoolean invoked = new AtomicBoolean();
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            guarded.execute(1111, WorkflowOperation.TRANSFER, List.of(8L, 9L),
+                "TRANSFER", "trace-targets", () -> { invoked.set(true); return null; });
+        }
+        assertTrue(invoked.get());
+        assertEquals(Set.of(8L, 9L), captured.get().targetUserIds());
+    }
+
+    @Test
+    void legacyPolicyFailsClosedForTargetUsers() {
+        AtomicBoolean invoked = new AtomicBoolean();
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            assertThrows(UnsupportedOperationException.class, () -> boundary.execute(
+                1111, WorkflowOperation.TRANSFER, List.of(8L), "TRANSFER", "trace-no-target-policy",
+                () -> { invoked.set(true); return null; }));
+        }
+        assertFalse(invoked.get());
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM mom_wf_action_log", Integer.class));
+    }
+
+    @Test
+    void targetBearingOperationRequiresTargetAndRejectsInvalidIds() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of()));
+        assertThrows(IllegalArgumentException.class,
+            () -> new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of(0L)));
+        assertThrows(IllegalArgumentException.class,
+            () -> new WorkflowOperationRequest(1111, WorkflowOperation.COMPLETE, List.of(8L)));
     }
 }
