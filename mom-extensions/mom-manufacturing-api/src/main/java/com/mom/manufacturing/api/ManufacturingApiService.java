@@ -255,6 +255,20 @@ public final class ManufacturingApiService {
         return persistence.postWipTransfer(new WipTransferCommand(a.tenantId(),request.transferNo(),request.idempotencyKey(),
             request.workOrderNo(),request.fromOperationNo(),request.toOperationNo(),request.quantity(),a.userId(),request.remark()));
     }
+    public JdbcFinishedGoodsReceiptService.FinishedGoodsReceiptReceipt postFinishedGoodsReceipt(FinishedGoodsReceiptRequest request) {
+        TenantIdentity a=authorized("mom:finished-goods:receipt:add");
+        return persistence.postFinishedGoodsReceipt(new FinishedGoodsReceiptCommand(a.tenantId(),request.receiptNo(),
+            request.idempotencyKey(),request.workOrderNo(),request.warehouseCode(),request.lotNo(),request.quantity(),
+            a.userId(),request.receivedAt(),request.remark()));
+    }
+    public JdbcSalesShipmentService.SalesShipmentReceipt postSalesShipment(SalesShipmentRequest request) {
+        TenantIdentity a=authorized("mom:sales-shipment:add");
+        List<SalesShipmentCommand.Line> lines=request.lines().stream().map(line ->
+            new SalesShipmentCommand.Line(line.lineNo(),line.salesOrderLineId(),line.warehouseCode(),line.lotNo(),
+                line.quantity(),line.remark())).toList();
+        return persistence.postSalesShipment(new SalesShipmentCommand(a.tenantId(),request.shipmentNo(),
+            request.idempotencyKey(),request.salesOrderNo(),request.shippedAt(),a.userId(),request.remark(),lines));
+    }
 
     public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftRequest request) {
         TenantIdentity actor=authorized("mom:sales-order:add");
@@ -451,4 +465,10 @@ public final class ManufacturingApiService {
     public record SupplementApprovalRequest(String reason) { }
     public record WipTransferRequest(String transferNo,String idempotencyKey,String workOrderNo,
             int fromOperationNo,int toOperationNo,java.math.BigDecimal quantity,String remark) { }
+    public record FinishedGoodsReceiptRequest(String receiptNo,String idempotencyKey,String workOrderNo,
+            String warehouseCode,String lotNo,java.math.BigDecimal quantity,java.time.Instant receivedAt,String remark) { }
+    public record SalesShipmentRequest(String shipmentNo,String idempotencyKey,String salesOrderNo,
+            java.time.Instant shippedAt,String remark,List<SalesShipmentLineRequest> lines) { }
+    public record SalesShipmentLineRequest(int lineNo,long salesOrderLineId,String warehouseCode,String lotNo,
+            java.math.BigDecimal quantity,String remark) { }
 }
