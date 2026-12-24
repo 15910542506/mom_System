@@ -16,6 +16,9 @@ mybatis_permission_file = root / "ruoyi-common/ruoyi-common-mybatis/src/main/jav
 oss_client_file = root / "ruoyi-common/ruoyi-common-oss/src/main/java/org/dromara/common/oss/client/DefaultOssClientImpl.java"
 abstract_oss_file = root / "ruoyi-common/ruoyi-common-oss/src/main/java/org/dromara/common/oss/client/AbstractOssClientImpl.java"
 mybatis_test_file = root / "ruoyi-common/ruoyi-common-mybatis/src/test/java/org/dromara/common/mybatis/core/mapper/MybatisPlusH2IntegrationTest.java"
+excel_cell_merge_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/CellMergeHandler.java"
+excel_dropdown_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/DropDownOptions.java"
+excel_down_handler_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/ExcelDownHandler.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
@@ -25,6 +28,9 @@ mybatis_permission = mybatis_permission_file.read_text(encoding="utf-8")
 oss_client = oss_client_file.read_text(encoding="utf-8")
 abstract_oss = abstract_oss_file.read_text(encoding="utf-8")
 mybatis_test = mybatis_test_file.read_text(encoding="utf-8")
+excel_cell_merge = excel_cell_merge_file.read_text(encoding="utf-8")
+excel_dropdown = excel_dropdown_file.read_text(encoding="utf-8")
+excel_down_handler = excel_down_handler_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -134,6 +140,25 @@ if old_mybatis_test in mybatis_test:
 elif new_mybatis_test not in mybatis_test:
     raise SystemExit("Unexpected MybatisPlusH2IntegrationTest source; refusing a partial patch")
 
+# Java 21 SequencedCollection methods are unavailable on the Java 17 baseline.
+if "rows.getFirst()" in excel_cell_merge:
+    excel_cell_merge = excel_cell_merge.replace("rows.getFirst()", "rows.get(0)", 1)
+elif "rows.get(0)" not in excel_cell_merge:
+    raise SystemExit("Unexpected CellMergeHandler source; refusing a partial patch")
+
+old_parent_first = "parentGroupByIdMap.get(sonHowToGetParentIdFunction.apply(everySon)).getFirst()"
+new_parent_first = "parentGroupByIdMap.get(sonHowToGetParentIdFunction.apply(everySon)).get(0)"
+if old_parent_first in excel_dropdown:
+    excel_dropdown = excel_dropdown.replace(old_parent_first, new_parent_first, 1)
+elif new_parent_first not in excel_dropdown:
+    raise SystemExit("Unexpected DropDownOptions source; refusing a partial patch")
+
+for old, new in (("data.getFirst()", "data.get(0)"), ("data.removeFirst()", "data.remove(0)")):
+    if old in excel_down_handler:
+        excel_down_handler = excel_down_handler.replace(old, new, 1)
+    elif new not in excel_down_handler:
+        raise SystemExit(f"Unexpected ExcelDownHandler source for {old}; refusing a partial patch")
+
 old_accessor = "context.getPropertyAccessors().getFirst()"
 new_accessor = "context.getPropertyAccessors().get(0)"
 if old_accessor in mybatis_permission:
@@ -160,6 +185,9 @@ tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
 json_test_file.write_text(json_test, encoding="utf-8")
 mybatis_test_file.write_text(mybatis_test, encoding="utf-8")
+excel_cell_merge_file.write_text(excel_cell_merge, encoding="utf-8")
+excel_dropdown_file.write_text(excel_dropdown, encoding="utf-8")
+excel_down_handler_file.write_text(excel_down_handler, encoding="utf-8")
 mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
 oss_client_file.write_text(oss_client, encoding="utf-8")
 abstract_oss_file.write_text(abstract_oss, encoding="utf-8")
