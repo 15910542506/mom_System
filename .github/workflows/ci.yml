@@ -178,6 +178,7 @@ jobs:
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V004__workflow_action_audit.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V005__workflow_instance_action_audit.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V006__workflow_start_action_audit.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V009__manufacturing_inventory_foundation.sql
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('mom_tenant','mom_org','mom_user_tenant','flow_definition','flow_task','flow_instance','flow_instance_biz_ext','flow_category','flow_spel','mom_wf_action_log','mom_wf_start_action_log')")" = "11"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mom_wf_action_log' AND column_name IN ('task_id','instance_id','tenant_id','trace_id')")" = "4"
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V007__demo_api_docs_menu.sql
@@ -185,7 +186,9 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_org WHERE tenant_id=990000000000000001")" = "14"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM sys_menu WHERE menu_id=990000000000000201 AND menu_name='接口文档'")" = "1"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_user_tenant WHERE tenant_id=990000000000000001 AND user_id=1761100000000000001")" = "1"
-          echo "RuoYi base schema, Warm-Flow, MOM V001-V006, API docs menu and stroller demo tenant applied successfully on MySQL 8"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('mom_material','mom_warehouse','mom_bom','mom_bom_line','mom_bom_substitute','mom_routing','mom_routing_operation','mom_inventory_balance','mom_inventory_transaction','mom_inventory_reservation')")" = "10"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.referential_constraints WHERE constraint_schema = DATABASE() AND constraint_name IN ('fk_mom_bom_parent_material','fk_mom_bom_line_bom','fk_mom_inventory_balance_material','fk_mom_inventory_balance_warehouse')")" = "4"
+          echo "RuoYi base schema, Warm-Flow, MOM V001-V006, V009 manufacturing/inventory schema, API docs menu and stroller demo tenant applied successfully on MySQL 8"
           
   manufacturing-core:
     name: Manufacturing BOM and routing domain tests (JDK 17)
