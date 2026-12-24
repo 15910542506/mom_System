@@ -191,6 +191,8 @@ public final class JdbcProductionExecutionService {
         requireTenant(tenantId);requireText(workOrderNo,64,"workOrderNo");
         if(operationNo<=0)throw new IllegalArgumentException("operationNo must be positive");
         tx.executeWithoutResult(status -> {
+            WorkHeader pre=readWork(tenantId,workOrderNo);
+            lockProductionById(tenantId,pre.productionId);
             WorkHeader w=lockWork(tenantId,workOrderNo);
             if(!Set.of("RELEASED","IN_PROGRESS").contains(w.status))throw new IllegalStateException("Work order must be RELEASED or IN_PROGRESS");
             OperationHeader op=lockOperation(tenantId,w.id,operationNo);
@@ -212,6 +214,8 @@ public final class JdbcProductionExecutionService {
     public WorkReportReceipt report(WorkReportCommand c) {
         Objects.requireNonNull(c,"command");
         return tx.execute(status -> {
+            WorkHeader pre=readWork(c.tenantId(),c.workOrderNo());
+            ProductionHeader production=lockProductionById(c.tenantId(),pre.productionId);
             WorkReportReceipt replay=findReportByKey(c.tenantId(),c.idempotencyKey());
             if(replay!=null) {
                 if(!replay.reportNo().equals(c.reportNo())||!replay.workOrderNo().equals(c.workOrderNo())||
@@ -221,8 +225,6 @@ public final class JdbcProductionExecutionService {
                 return new WorkReportReceipt(replay.id(),replay.tenantId(),replay.reportNo(),replay.workOrderNo(),
                     replay.operationNo(),replay.goodQuantity(),replay.scrapQuantity(),replay.idempotencyKey(),replay.reportedAt(),true);
             }
-            WorkHeader pre=readWork( c.tenantId(),c.workOrderNo());
-            ProductionHeader production=lockProductionById(c.tenantId(),pre.productionId);
             WorkHeader w=lockWork(c.tenantId(),c.workOrderNo());
             OperationHeader op=lockOperation(c.tenantId(),w.id,c.operationNo());
             if(!Set.of("RELEASED","IN_PROGRESS").contains(w.status))throw new IllegalStateException("Work order is not released");
@@ -289,7 +291,7 @@ public final class JdbcProductionExecutionService {
               r.idempotency_key,r.reported_at FROM mom_work_report r
               JOIN mom_work_order w ON w.tenant_id=r.tenant_id AND w.id=r.work_order_id
               JOIN mom_work_order_operation o ON o.tenant_id=r.tenant_id AND o.id=r.work_order_operation_id
-             WHERE r.tenant_id=? AND r.idempotency_key=?
+             WHERE r.tenant_id=? AND r.idempotency_key=? FOR UPDATE
             """,(rs,n)->new WorkReportReceipt(rs.getLong("id"),rs.getLong("tenant_id"),rs.getString("report_no"),
                 rs.getString("work_order_no"),rs.getInt("operation_no"),rs.getBigDecimal("good_quantity"),
                 rs.getBigDecimal("scrap_quantity"),rs.getString("idempotency_key"),rs.getTimestamp("reported_at").toLocalDateTime(),false),tenant,key);
