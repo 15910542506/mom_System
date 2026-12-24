@@ -89,6 +89,13 @@ class JdbcProductionExecutionServiceTest {
         assertEquals(new BigDecimal("2.000000"),service.findProductionOrder(77,"MO-001").scrappedQuantity());
     }
 
+    @Test void productionReleaseRevalidatesProductMaterialEnabledState() {
+        service.createProductionOrder(command());
+        jdbc.update("UPDATE mom_material SET material_status='DISABLED' WHERE tenant_id=77 AND material_code='FG-001'");
+        assertThrows(IllegalArgumentException.class,()->service.releaseProductionOrder(77,"MO-001",900));
+        assertEquals("DRAFT",service.findProductionOrder(77,"MO-001").productionStatus());
+    }
+
     @Test void searchesWorkOrdersByTenantStatusAndProductionOrderWithStablePagination() {
         service.createProductionOrder(command());
         service.releaseProductionOrder(77,"MO-001",900);

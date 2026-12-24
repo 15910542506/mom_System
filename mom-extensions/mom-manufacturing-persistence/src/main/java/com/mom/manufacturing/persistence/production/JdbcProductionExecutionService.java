@@ -84,6 +84,7 @@ public final class JdbcProductionExecutionService {
                 """,BigDecimal.class,tenantId,source.salesOrderId,source.salesLineId);
             if(allocated.compareTo(sales.remaining)>0)
                 throw new IllegalStateException("Allocated production quantity now exceeds remaining sales demand");
+            assertMaterialEnabled(tenantId,h.productCode);
             assertEffectiveRevision("mom_bom","bom_status",tenantId,source.bomId,h.productCode,source.productionDate);
             assertEffectiveRevision("mom_routing","routing_status",tenantId,source.routingId,h.productCode,source.productionDate);
             Integer operations=jdbc.queryForObject("SELECT COUNT(*) FROM mom_routing_operation WHERE tenant_id=? AND routing_id=?",
