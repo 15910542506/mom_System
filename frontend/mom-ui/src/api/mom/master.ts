@@ -62,3 +62,6 @@ export const findMomPurchaseOrder = (purchaseOrderNo: string) =>
   request({ url: `${base}/purchase-orders/${encodeURIComponent(purchaseOrderNo)}`, method: 'get' });
 export const postMomPurchaseReceipt = (data: Record<string, any>) =>
   request({ url: `${base}/purchase-receipts`, method: 'post', data });
+
+export const postMomInventoryMovement = (data: Record<string, any>) =>
+  request({ url: `${base}/inventory/movements`, method: 'post', data });
