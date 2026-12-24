@@ -74,8 +74,8 @@ VALUES
 (990000000000000342,'NCR查询与处置',990000000000000338,4,'','','','N','0','F','0','0','mom:quality:ncr:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品查询权限'),
 (990000000000000343,'NCR处置与关闭',990000000000000338,5,'','','','N','0','F','0','0','mom:quality:ncr:disposition','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品处置权限'),
 (990000000000000344,'关闭NCR',990000000000000338,6,'','','','N','0','F','0','0','mom:quality:ncr:close','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品关闭权限'),
-(990000000000000346,'完工入库',990000000000000345,1,'','','','N','0','F','0','0','mom:finished-goods:receipt:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM成品完工入库权限'),
-(990000000000000347,'销售发货',990000000000000345,2,'','','','N','0','F','0','0','mom:sales-shipment:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM销售发货过账权限')
+(990000000000000346,'完工入库',990000000000000345,1,'','','','N','0','F','0','0','mom:finished-goods:receipt:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM成品完工入库权限'),
+(990000000000000347,'销售发货',990000000000000345,2,'','','','N','0','F','0','0','mom:sales-shipment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM销售发货过账权限')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
  menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
