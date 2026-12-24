@@ -27,7 +27,7 @@
         <el-table :data="result.shortages??[]" border><el-table-column prop="materialCode" label="物料编码" /><el-table-column prop="unit" label="单位" width="90" /><el-table-column prop="requiredQuantity" label="需求数量" width="130" /><el-table-column prop="availableQuantity" label="可用库存" width="130" /><el-table-column prop="shortageQuantity" label="缺口数量" width="130" /></el-table>
       </el-card>
       <el-card shadow="never" class="mb-3"><template #header><span class="font-bold">替代料建议</span></template>
-        <el-table :data="result.substitutions??[]" border><el-table-column prop="materialCode" label="原物料编码" /><el-table-column prop="substituteMaterialCode" label="替代物料编码" /><el-table-column prop="requiredQuantity" label="替代需求量" /></el-table>
+        <el-table :data="result.substitutions??[]" border><el-table-column prop="sourceMaterialCode" label="原物料编码" /><el-table-column prop="plannedMaterialCode" label="计划替代物料" /><el-table-column prop="plannedQuantityPerParent" label="单位成品替代量" /></el-table>
       </el-card>
       <el-card shadow="never"><template #header><span class="font-bold">采购建议</span></template>
         <el-table :data="result.purchaseSuggestions??[]" border><el-table-column prop="materialCode" label="物料编码" /><el-table-column prop="unit" label="单位" width="90" /><el-table-column prop="suggestedQuantity" label="建议采购数量" width="150" /><el-table-column prop="requiredDate" label="需求日期" width="130" /></el-table>
