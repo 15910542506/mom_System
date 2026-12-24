@@ -50,6 +50,7 @@ public final class JdbcWorkOrderMaterialService {
                 """, nextId(), c.tenantId(), c.requestNo(), c.requestType().name(), state,
                     work.id, operationId, c.requestedBy(), c.remark());
             for (var line : c.lines()) {
+                validateEnabledMaterialAndWarehouse(c.tenantId(),line.materialCode(),line.warehouseCode());
                 jdbc.update("""
                     INSERT INTO mom_work_order_material_request_line
                       (id,tenant_id,request_id,line_no,material_code,warehouse_code,lot_no,
@@ -107,7 +108,7 @@ public final class JdbcWorkOrderMaterialService {
                         throw new InventoryReservationException("Return quantity exceeds net issued quantity for lot " + line.lot);
                 } else if (!supplement) {
                     BigDecimal allowed = allowedBomQuantity(tenantId, work.id, work.productionOrderId, work.planned, line.material);
-                    BigDecimal alreadyIssued = netIssued(tenantId, work.no, line.material, line.warehouse, line.lot);
+                    BigDecimal alreadyIssued = netIssuedForWorkOrderMaterial(tenantId, work.no, line.material);
                     if (alreadyIssued.add(qty).compareTo(allowed) > 0)
                         throw new InventoryReservationException("Issue exceeds released BOM allowance; use approved supplement flow");
                 }
@@ -190,14 +191,36 @@ public final class JdbcWorkOrderMaterialService {
     }
 
     private BigDecimal allowedBomQuantity(long tenant,long workId,long productionId,BigDecimal workQty,String material) {
-        List<BigDecimal> rows = jdbc.query("""
-            SELECT bl.required_quantity,bl.scrap_rate
+        BigDecimal perUnit = jdbc.queryForObject("""
+            SELECT SUM(bl.required_quantity * (1 + bl.scrap_rate))
               FROM mom_production_order po JOIN mom_bom_line bl
                 ON bl.tenant_id=po.tenant_id AND bl.bom_id=po.bom_id
              WHERE po.tenant_id=? AND po.id=? AND bl.component_material_code=?
-            """,(rs,n)->rs.getBigDecimal(1).multiply(BigDecimal.ONE.add(rs.getBigDecimal(2))),tenant,productionId,material);
-        if (rows.isEmpty()) throw new InventoryReservationException("Material is not in the released production BOM");
-        return rows.get(0).multiply(workQty);
+            """,BigDecimal.class,tenant,productionId,material);
+        if (perUnit == null) throw new InventoryReservationException("Material is not in the released production BOM");
+        return perUnit.multiply(workQty);
+    }
+
+    private void validateEnabledMaterialAndWarehouse(long tenant,String material,String warehouse) {
+        Integer materialCount=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM mom_material
+             WHERE tenant_id=? AND material_code=? AND material_status='ENABLED' AND deleted=0
+            """,Integer.class,tenant,material);
+        Integer warehouseCount=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM mom_warehouse
+             WHERE tenant_id=? AND warehouse_code=? AND warehouse_status='ENABLED' AND deleted=0
+            """,Integer.class,tenant,warehouse);
+        if(materialCount==null||materialCount!=1) throw new InventoryReservationException("Material is not enabled in this tenant: "+material);
+        if(warehouseCount==null||warehouseCount!=1) throw new InventoryReservationException("Warehouse is not enabled in this tenant: "+warehouse);
+    }
+
+    private BigDecimal netIssuedForWorkOrderMaterial(long tenant,String workNo,String material) {
+        BigDecimal qty=jdbc.queryForObject("""
+            SELECT COALESCE(SUM(-quantity_delta),0) FROM mom_inventory_transaction
+             WHERE tenant_id=? AND work_order_no=? AND material_code=?
+               AND transaction_type IN ('ISSUE','RETURN')
+            """,BigDecimal.class,tenant,workNo,material);
+        return qty==null?BigDecimal.ZERO:qty;
     }
 
     private BigDecimal netIssued(long tenant,String workNo,String material,String warehouse,String lot) {
