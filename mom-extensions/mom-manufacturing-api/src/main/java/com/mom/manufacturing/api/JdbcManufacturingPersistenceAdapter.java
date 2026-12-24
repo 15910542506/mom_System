@@ -34,6 +34,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public List<RoutingRevisionReceipt> findEffectiveRoutings(long tenantId, String code, LocalDate date) { return routing.findEffective(tenantId, code, date); }
     @Override public BomRevisionReceipt createBomDraft(BomRevisionDraftCommand command) { return bom.createDraft(command); }
     @Override public BomRevisionReceipt releaseBom(long tenantId, long bomId, long actor) { return bom.release(tenantId, bomId, actor); }
+    @Override public List<BomRevisionReceipt> findEffectiveBoms(long tenantId, String code, LocalDate date) { return bom.findEffective(tenantId, code, date); }
     @Override public BomSubstituteReceipt createBomSubstituteDraft(BomSubstituteCommand command) { return substitutes.createDraft(command); }
     @Override public BomSubstituteReceipt releaseBomSubstitute(long tenantId, long id) { return substitutes.release(tenantId, id); }
     @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenantId, long lineId, LocalDate date) {

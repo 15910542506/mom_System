@@ -85,6 +85,30 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:bom:add", permission.get());
         assertEquals("CHILD", captured.get().lines().get(0).componentMaterialCode());
     }
+    @Test void effectiveBomQueryUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<long[]> captured = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        LocalDate productionDate = LocalDate.parse("2026-06-01");
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public List<BomRevisionReceipt> findEffectiveBoms(long tenant, String parent, LocalDate date) {
+                captured.set(new long[]{tenant});
+                assertEquals("STROLLER-FRAME", parent);
+                assertEquals(productionDate, date);
+                return List.of();
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(901, 77, 0))) {
+            new ManufacturingApiService(port, permission::set)
+                    .findEffectiveBoms("STROLLER-FRAME", productionDate);
+        }
+        assertArrayEquals(new long[]{901}, captured.get());
+        assertEquals("mom:bom:query", permission.get());
+    }
+    @Test void effectiveBomQueryFailsClosedWithoutTenantContext() {
+        ManufacturingApiService service = new ManufacturingApiService(new StubPort(), permission -> { });
+        assertThrows(ManufacturingAccessDeniedException.class,
+                () -> service.findEffectiveBoms("STROLLER-FRAME", LocalDate.parse("2026-06-01")));
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
@@ -94,6 +118,7 @@ class ManufacturingApiServiceTest {
         @Override public List<RoutingRevisionReceipt> findEffectiveRoutings(long tenant, String code, LocalDate date) { return List.of(); }
         @Override public BomRevisionReceipt createBomDraft(BomRevisionDraftCommand command) { return null; }
         @Override public BomRevisionReceipt releaseBom(long tenant, long id, long actor) { return null; }
+        @Override public List<BomRevisionReceipt> findEffectiveBoms(long tenant, String parent, LocalDate date) { return List.of(); }
         @Override public BomSubstituteReceipt createBomSubstituteDraft(BomSubstituteCommand command) { return null; }
         @Override public BomSubstituteReceipt releaseBomSubstitute(long tenant, long id) { return null; }
         @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenant, long lineId, LocalDate date) { return List.of(); }

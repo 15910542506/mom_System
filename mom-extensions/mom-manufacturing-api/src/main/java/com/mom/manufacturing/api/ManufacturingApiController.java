@@ -31,6 +31,9 @@ public final class ManufacturingApiController {
 
     @PostMapping("/boms/drafts")
     public BomRevisionReceipt createBomDraft(@RequestBody ManufacturingApiService.BomDraftRequest request) { return service.createBomDraft(request); }
+    @GetMapping("/boms/effective")
+    public List<BomRevisionReceipt> findEffectiveBoms(@RequestParam("parentMaterialCode") String code,
+            @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBoms(code, date); }
     @PostMapping("/boms/{bomId}/release")
     public BomRevisionReceipt releaseBom(@PathVariable("bomId") long id) { return service.releaseBom(id); }
     @PostMapping("/boms/substitutes/drafts")

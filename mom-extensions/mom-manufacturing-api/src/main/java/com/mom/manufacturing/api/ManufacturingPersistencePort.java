@@ -17,6 +17,7 @@ public interface ManufacturingPersistencePort {
     List<RoutingRevisionReceipt> findEffectiveRoutings(long tenantId, String parentMaterialCode, LocalDate productionDate);
     BomRevisionReceipt createBomDraft(BomRevisionDraftCommand command);
     BomRevisionReceipt releaseBom(long tenantId, long bomId, long actorUserId);
+    List<BomRevisionReceipt> findEffectiveBoms(long tenantId, String parentMaterialCode, LocalDate productionDate);
     BomSubstituteReceipt createBomSubstituteDraft(BomSubstituteCommand command);
     BomSubstituteReceipt releaseBomSubstitute(long tenantId, long substituteId);
     List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenantId, long bomLineId, LocalDate productionDate);

@@ -21,13 +21,13 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 - POST `/mom/api/v1/inventory/reservations`; release/consume at `/{reservationNo}/{lineNo}/release|consume`.
 - POST `/mom/api/v1/routings/drafts`; POST `/routings/{routingId}/release`; GET `/routings/effective`.
-- POST `/mom/api/v1/boms/drafts`; POST `/boms/{bomId}/release`.
+- POST `/mom/api/v1/boms/drafts`; POST `/boms/{bomId}/release`; GET `/boms/effective?parentMaterialCode=...&productionDate=YYYY-MM-DD`.
 - POST `/mom/api/v1/boms/substitutes/drafts`; POST `/boms/substitutes/{substituteId}/release`; GET `/boms/lines/{bomLineId}/substitutes/effective`.
 
 ## Security contract
 
-Every endpoint checks a dedicated permission before persistence. Keys: `mom:inventory:reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
+Every endpoint checks a dedicated permission before persistence. Keys: `mom:inventory:reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
 
 ## Limitations
 
-BOM effective-revision lookup, material/warehouse master APIs, multi-line atomic reservations, receipts/issues/transfers/counting, work orders, dispatch/reporting, and plant/work-center scoped authorization are not exposed. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.
+Material/warehouse master APIs, multi-line atomic reservations, receipts/issues/transfers/counting, work orders, dispatch/reporting, and plant/work-center scoped authorization are not exposed. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.

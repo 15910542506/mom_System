@@ -81,6 +81,31 @@ public final class JdbcBomRevisionService {
         });
     }
 
+    public List<BomRevisionReceipt> findEffective(long tenantId, String parentMaterialCode, LocalDate productionDate) {
+        if (tenantId <= 0) throw new IllegalArgumentException("tenantId must be positive");
+        Objects.requireNonNull(parentMaterialCode, "parentMaterialCode");
+        Objects.requireNonNull(productionDate, "productionDate");
+        return jdbc.query("""
+                SELECT b.id, b.tenant_id, b.bom_code, b.parent_material_code, b.revision_no,
+                       b.bom_status, b.effective_from, b.effective_to,
+                       (SELECT COUNT(*) FROM mom_bom_line bl
+                         WHERE bl.tenant_id = b.tenant_id AND bl.bom_id = b.id) AS line_count
+                  FROM mom_bom b
+                 WHERE b.tenant_id = ? AND b.parent_material_code = ?
+                   AND b.bom_status = 'RELEASED' AND b.deleted = 0
+                   AND b.effective_from <= ?
+                   AND (b.effective_to IS NULL OR b.effective_to >= ?)
+                 ORDER BY b.revision_no DESC, b.id DESC
+                """,
+                (rs, rowNum) -> new BomRevisionReceipt(
+                        rs.getLong("id"), rs.getLong("tenant_id"), rs.getString("bom_code"),
+                        rs.getString("parent_material_code"), rs.getInt("revision_no"),
+                        rs.getString("bom_status"), rs.getDate("effective_from").toLocalDate(),
+                        rs.getDate("effective_to") == null ? null : rs.getDate("effective_to").toLocalDate(),
+                        rs.getInt("line_count")),
+                tenantId, parentMaterialCode, Date.valueOf(productionDate), Date.valueOf(productionDate));
+    }
+
     public BomRevisionReceipt release(long tenantId, long bomId, long actorUserId) {
         if (tenantId <= 0 || bomId <= 0 || actorUserId <= 0)
             throw new IllegalArgumentException("tenantId, bomId and actorUserId must be positive");

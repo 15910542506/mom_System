@@ -55,6 +55,10 @@ public final class ManufacturingApiService {
                 request.parentMaterialCode(), request.revisionNo(), request.effectiveFrom(), request.effectiveTo(),
                 request.changeReason(), lines));
     }
+    public List<BomRevisionReceipt> findEffectiveBoms(String parentMaterialCode, LocalDate productionDate) {
+        TenantIdentity actor = authorized("mom:bom:query");
+        return persistence.findEffectiveBoms(actor.tenantId(), parentMaterialCode, productionDate);
+    }
     public BomRevisionReceipt releaseBom(long id) {
         TenantIdentity actor = authorized("mom:bom:release");
         return persistence.releaseBom(actor.tenantId(), id, actor.userId());
