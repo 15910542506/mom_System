@@ -19,7 +19,7 @@
 | 4.代码生成模块 | `org.dromara.gen` | 代码生成 |
 | 5.工作流模块 | `org.dromara.workflow` | Warm-Flow 接口 |
 
-MOM 新增 Controller 后，必须使用明确的 `@Tag`、`@Operation`、参数/响应 schema 注解；再把 MOM 包加入专属分组（建议 `6.MOM制造模块`），不要把所有模块都塞进一个默认分组。
+MOM Controller 的当前接口边界见 `docs/manufacturing-api-integration.md`，包括供应商、采购订单、采购收货、物料、仓库、库存、BOM 和工艺路线。后续扩展 Controller 时，必须使用明确的 `@Tag`、`@Operation`、参数/响应 schema 注解；将 `com.mom.manufacturing.api` 加入专属分组（建议 `6.MOM制造模块`），不要把所有模块都塞进一个默认分组。
 
 ## 3. 菜单接入
 
@@ -37,4 +37,4 @@ MOM 新增 Controller 后，必须使用明确的 `@Tag`、`@Operation`、参数
 
 ## 5. 当前边界
 
-当前 MOM 根仓库把 RuoYi 后端和 Vue 前端作为固定 Git 子模块；本次只在根仓库维护部署/菜单/演示种子资产，不直接改动上游子模块。MOM 业务 Controller 尚未完整实现，因此此文档入口覆盖的是当前宿主已有 API 分组，不代表所有规划中的制造模块 API 已存在。
+当前 MOM 根仓库把 RuoYi 后端和 Vue 前端作为固定 Git 子模块；本轮只在根仓库维护 MOM 扩展模块与文档，不直接改动上游子模块。制造扩展 API 通过宿主显式导入 `ManufacturingApiConfiguration` 启用；必须完成宿主 OpenAPI 分组扫描、真实 `/v3/api-docs` JSON 校验、Swagger UI 页面校验和授权访问测试后，才能把接口文档菜单视为完整验收。现有 Swagger 菜单脚本不会自动把新 MOM 扩展接口注入宿主分组。
