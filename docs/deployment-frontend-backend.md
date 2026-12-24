@@ -2,7 +2,7 @@
 
 本文对应仓库 `15910542506/mom_System` 的 `develop` 分支。项目采用前后端分离结构，但源码仍保留在同一个 Git 仓库中；不要把整个仓库误认为只有一个 Maven 工程。
 
-> **当前交付边界（请先阅读）**：前端 CI 已按 Node 22.12.0 / pnpm 10.34.5 执行生产构建；后端 MOM 各模块和 RuoYi 集成适配器已按 JDK 17 执行模块级编译/测试。当前 CI 尚未证明完整 RuoYi Admin 宿主可执行包已成功构建并启动；上游 Snail AI 依赖存在 Java 字节码版本兼容阻塞。因此，下文将“已验证的模块构建”和“完整宿主启动”分开说明。不要把模块测试通过理解为完整系统已经可上线。
+> **Java 17 运行边界**：正式运行包不包含上游 `ruoyi-ai` / Snail AI 应用模块（AI 源码和上游子模块未删除）；其余 RuoYi Admin 宿主及 MOM 集成按 Java 17 构建。MOM 制造、库存、质量、生产、追溯和工作流不依赖该 Snail AI 模块。AI 聊天/Agent 功能在此运行配置中不可用。
 
 ## 1. 源码目录识别
 
@@ -173,21 +173,23 @@ cd framework/ruoyi-vue-plus
 
 CI 在执行前还会运行仓库根目录的 `scripts/apply-java17-upstream-patches.sh`，并准备固定版本的 SnailJob 客户端依赖。Windows 环境如需复现完整 CI，应在 Git Bash/WSL 中按 CI workflow 执行脚本和依赖安装步骤。
 
-### 5.4 完整后端宿主启动状态
+### 5.4 Java 17 完整宿主构建
 
-**目前不能把完整宿主启动命令承诺为可用。** 当前 CI 记录的限制是 RuoYi Admin 完整构建仍受上游 Snail AI 1.1.1 Java 字节码版本（class major 65）阻塞；Java 17 可加载的 class major 最大为 61。CI 已验证若干 RuoYi 模块和 MOM 适配器，但未验证完整 Admin JAR 启动。
+仓库脚本会对固定版本 RuoYi 子模块工作树应用可重复的 Java 17 兼容补丁，并将 Admin 的 `ruoyi-ai` 依赖替换为 MOM 运行时集成依赖。它不会删除或改写上游 Git 子模块提交，也不会移除上游 AI 源码；只影响当前 Java 17 运行包的依赖图。
 
-因此，当前可确认的是：
-- MOM 核心、持久化、API、安全、License 等模块的测试/编译任务；
-- RuoYi MOM 集成适配器的编译和测试；
-- 前端生产构建。
+在 Windows PowerShell（需安装 Git for Windows，确保 `bash` 可用）执行：
 
-当前不能确认的是：
-- 完整 `ruoyi-admin` 可执行 JAR 已生成；
-- 完整宿主已在本机或生产环境成功启动；
-- Swagger 页面、登录态、反向代理和所有 REST API 已完成真实部署验收。
+```powershell
+.\scripts\windows\build-ruoyi-admin-java17.ps1
+```
 
-在 Snail AI 依赖兼容问题解决并通过完整 Admin package 后，再按宿主实际生成的 JAR 名称启动，例如：
+该脚本会在需要时检出固定 SHA 的 SnailJob 2.0.2 客户端源码并安装到本机 Maven 仓库，然后依次安装 RuoYi 依赖模块、MOM 运行集成模块，最后构建完整 `ruoyi-admin.jar`。构建后会检查包内含有 `mom-ruoyi-integration`，且不包含 `ruoyi-ai` / Snail AI 运行库。
+
+**功能边界**：Java 17 运行包不提供上游 Snail AI Agent/聊天室能力；MOM 制造管理、登录、租户隔离、Swagger 和 RuoYi 其他模块不应依赖该 AI 模块。上游源码及子模块 SHA 保持不变。
+
+### 5.5 宿主启动与运行验收
+
+完整宿主 JAR 生成后，使用 MySQL 8、Redis 和外置安全配置启动，例如：
 
 ```powershell
 java -jar <实际生成的宿主JAR文件名>.jar --spring.profiles.active=prod
@@ -218,7 +220,7 @@ Nginx 负责两件事：
 - [ ] Node.js 22.12.x / pnpm 10.34.5，`pnpm install --frozen-lockfile` 成功
 - [ ] `pnpm build` 成功，静态产物已发布
 - [ ] JDK 17，MOM 模块测试通过
-- [ ] RuoYi Admin 完整宿主已成功 package（当前仍是待解决门禁）
+- [ ] RuoYi Admin 完整宿主已在 JDK 17 成功 package，且 JAR 包含 MOM 集成、不含 Snail AI
 - [ ] MySQL 8 迁移通过，已备份
 - [ ] Redis、数据库、License、租户和密钥等生产配置已设置
 - [ ] Nginx API 代理、HTTPS、前端路由刷新已验证
