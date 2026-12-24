@@ -20,6 +20,11 @@ excel_cell_merge_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/or
 excel_dropdown_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/DropDownOptions.java"
 excel_down_handler_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/ExcelDownHandler.java"
 excel_builder_test_file = root / "ruoyi-common/ruoyi-common-excel/src/test/java/org/dromara/common/excel/ExcelBuilderTest.java"
+workflow_global_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/listener/WorkflowGlobalListener.java"
+workflow_start_execute_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/liteflow/start/StartExecuteComponent.java"
+workflow_start_resume_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/liteflow/start/StartResumeComponent.java"
+workflow_common_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/service/impl/FlwCommonServiceImpl.java"
+workflow_task_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/service/impl/FlwTaskServiceImpl.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
@@ -33,6 +38,11 @@ excel_cell_merge = excel_cell_merge_file.read_text(encoding="utf-8")
 excel_dropdown = excel_dropdown_file.read_text(encoding="utf-8")
 excel_down_handler = excel_down_handler_file.read_text(encoding="utf-8")
 excel_builder_test = excel_builder_test_file.read_text(encoding="utf-8")
+workflow_global = workflow_global_file.read_text(encoding="utf-8")
+workflow_start_execute = workflow_start_execute_file.read_text(encoding="utf-8")
+workflow_start_resume = workflow_start_resume_file.read_text(encoding="utf-8")
+workflow_common = workflow_common_file.read_text(encoding="utf-8")
+workflow_task = workflow_task_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -205,6 +215,11 @@ excel_cell_merge_file.write_text(excel_cell_merge, encoding="utf-8")
 excel_dropdown_file.write_text(excel_dropdown, encoding="utf-8")
 excel_down_handler_file.write_text(excel_down_handler, encoding="utf-8")
 excel_builder_test_file.write_text(excel_builder_test, encoding="utf-8")
+workflow_global_file.write_text(workflow_global, encoding="utf-8")
+workflow_start_execute_file.write_text(workflow_start_execute, encoding="utf-8")
+workflow_start_resume_file.write_text(workflow_start_resume, encoding="utf-8")
+workflow_common_file.write_text(workflow_common, encoding="utf-8")
+workflow_task_file.write_text(workflow_task, encoding="utf-8")
 mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
 oss_client_file.write_text(oss_client, encoding="utf-8")
 abstract_oss_file.write_text(abstract_oss, encoding="utf-8")
