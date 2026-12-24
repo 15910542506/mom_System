@@ -1,5 +1,12 @@
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
+$overlayRoot = Join-Path $repoRoot "frontend/mom-ui/src"
+$frontendRoot = Join-Path $repoRoot "frontend/plus-ui/src"
+if (-not (Test-Path (Join-Path $overlayRoot "api/mom/master.ts"))) { throw "MOM frontend overlay is incomplete." }
+New-Item -ItemType Directory -Force -Path (Join-Path $frontendRoot "api/mom"), (Join-Path $frontendRoot "views/mom") | Out-Null
+Copy-Item -Path (Join-Path $overlayRoot "api/mom/*") -Destination (Join-Path $frontendRoot "api/mom") -Recurse -Force
+Copy-Item -Path (Join-Path $overlayRoot "views/mom/*") -Destination (Join-Path $frontendRoot "views/mom") -Recurse -Force
+Write-Host "MOM frontend overlay applied." -ForegroundColor Green
 Set-Location (Join-Path $repoRoot "frontend/plus-ui")
 
 if (-not (Test-Path "package.json")) { throw "Frontend package.json not found. Ensure the complete source bundle was extracted." }
