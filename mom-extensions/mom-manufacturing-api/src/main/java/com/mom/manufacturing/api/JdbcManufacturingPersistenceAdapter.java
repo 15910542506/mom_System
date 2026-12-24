@@ -20,6 +20,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcInventoryReservationService inventory;
     private final JdbcInventoryMovementService movements;
     private final JdbcInventoryQueryService inventoryQueries;
+    private final JdbcWorkOrderMaterialService workOrderMaterials;
+    private final JdbcWipTransferService wipTransfers;
     private final JdbcRoutingRevisionService routing;
     private final JdbcBomRevisionService bom;
     private final JdbcBomSubstituteService substitutes;
@@ -41,6 +43,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         inventory = new JdbcInventoryReservationService(dataSource, idSupplier, clock);
         movements = new JdbcInventoryMovementService(dataSource, idSupplier, clock);
         inventoryQueries = new JdbcInventoryQueryService(dataSource);
+        workOrderMaterials = new JdbcWorkOrderMaterialService(dataSource, idSupplier, clock);
+        wipTransfers = new JdbcWipTransferService(dataSource, idSupplier, clock);
         routing = new JdbcRoutingRevisionService(dataSource, idSupplier);
         bom = new JdbcBomRevisionService(dataSource, idSupplier, clock);
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
@@ -82,6 +86,10 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public List<WorkReportReceipt> findWorkReports(long tenantId,String no,Integer operationNo,int limit) { return production.findWorkReports(tenantId,no,operationNo,limit); }
     @Override public WorkOrderProgressReceipt findWorkOrderProgress(long tenantId,String no) { return production.findWorkOrderProgress(tenantId,no); }
     @Override public List<ProductionTraceEventReceipt> findProductionTrace(long tenantId,String no,int limit) { return production.findProductionTrace(tenantId,no,limit); }
+    @Override public JdbcWorkOrderMaterialService.RequestReceipt createWorkOrderMaterialRequest(WorkOrderMaterialRequestCommand c) { return workOrderMaterials.createDraft(c); }
+    @Override public JdbcWorkOrderMaterialService.RequestReceipt approveWorkOrderSupplement(long tenantId,String no,long approver,String reason) { return workOrderMaterials.approveSupplement(tenantId,no,approver,reason); }
+    @Override public JdbcWorkOrderMaterialService.RequestReceipt postWorkOrderMaterialRequest(long tenantId,String no,long actor) { return workOrderMaterials.post(tenantId,no,actor); }
+    @Override public JdbcWipTransferService.WipTransferReceipt postWipTransfer(WipTransferCommand c) { return wipTransfers.post(c); }
 
     @Override public SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { return salesOrders.createDraft(command); }
     @Override public SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { return salesOrders.confirm(tenantId,no); }
