@@ -124,3 +124,8 @@ export const setMomNonconformanceDisposition = (ncrNo: string, data: { dispositi
   request({ url: `${base}/quality/nonconformances/${encodeURIComponent(ncrNo)}/disposition`, method: 'post', data });
 export const closeMomNonconformance = (ncrNo: string) =>
   request({ url: `${base}/quality/nonconformances/${encodeURIComponent(ncrNo)}/close`, method: 'post' });
+
+export const postMomFinishedGoodsReceipt = (data: Record<string, any>) =>
+  request({ url: `${base}/finished-goods/receipts`, method: 'post', data });
+export const postMomSalesShipment = (data: Record<string, any>) =>
+  request({ url: `${base}/sales-shipments`, method: 'post', data });
