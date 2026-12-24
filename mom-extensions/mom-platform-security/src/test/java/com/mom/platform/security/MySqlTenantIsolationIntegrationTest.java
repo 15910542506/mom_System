@@ -17,6 +17,7 @@ import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 
 import javax.sql.DataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
@@ -33,9 +34,12 @@ class MySqlTenantIsolationIntegrationTest {
         String jdbcUrl = System.getenv("MYSQL_TEST_URL");
         String username = System.getenv("MYSQL_TEST_USER");
         String password = System.getenv("MYSQL_TEST_PASSWORD");
-        if (jdbcUrl == null || username == null || password == null) {
-            throw new IllegalStateException("MySQL integration environment variables are required");
-        }
+        Assumptions.assumeTrue(
+            jdbcUrl != null && !jdbcUrl.isBlank()
+                && username != null && !username.isBlank()
+                && password != null,
+            "Skipping MySQL integration test: set MYSQL_TEST_URL, MYSQL_TEST_USER and MYSQL_TEST_PASSWORD"
+        );
         dataSource = new DriverManagerDataSource(jdbcUrl, username, password);
         try (var connection = dataSource.getConnection();
              var statement = connection.createStatement()) {
