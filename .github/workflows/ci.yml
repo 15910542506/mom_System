@@ -220,6 +220,7 @@ jobs:
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/integration/V002__ruoyi_mom_master_data_menu.sql
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM sys_menu WHERE menu_id BETWEEN 990000000000000300 AND 990000000000000305")" = "6"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM sys_menu WHERE menu_id BETWEEN 990000000000000301 AND 990000000000000305 AND component IN ('mom/material/index','mom/warehouse/index','mom/supplier/index','mom/customer/index','mom/inventory/index')")" = "5"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM sys_menu WHERE menu_id BETWEEN 990000000000000306 AND 990000000000000314 AND menu_type='F' AND perms IN ('mom:material:add','mom:material:edit','mom:warehouse:add','mom:warehouse:edit','mom:supplier:add','mom:supplier:edit','mom:customer:add','mom:customer:edit','mom:inventory:transaction:query')")" = "9"
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V008__demo_stroller_manufacturer.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V012__demo_stroller_purchasing.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V013__demo_stroller_purchase_receipt.sql
