@@ -4,9 +4,9 @@
 
 建设覆盖制造业务、质量、设备、物料、工程变更和行政审批的统一流程平台。流程定义采用 BPMN 2.0；复杂规则可采用 DMN；需要长周期人工案件管理时评估 CMMN。
 
-建议引擎：Flowable 8.0.0（Apache 2.0，Java 引擎，可嵌入或服务化）。官方 8.0.0 发布说明显示其基于 Spring Framework 7 / Spring Boot 4，和 MOM 当前 Spring Boot 4 技术基线方向一致；但 Flowable 8 默认采用 Jackson 3，MOM 上游当前使用 Jackson 2，必须先做依赖兼容性验证，利用官方兼容层或隔离集成，禁止未经验证直接覆盖全局 Jackson 依赖。引擎版本固定到明确 release/tag，不跟随动态版本。
+引擎选型尚未最终锁定。固定的 RuoYi-Vue-Plus 6.1.0 上游已经集成 Warm-Flow 2.1.1（warm-flow-mybatis-plus-sb4-starter、warm-flow-plugin-ui-sb-web）及 ruoyi-workflow 业务模块，具备可复用的流程定义、实例、任务、审批操作和进度查询能力。因此第一阶段应优先对 Warm-Flow 做功能、许可证、MySQL 8、租户隔离和离线部署 POC，避免重复引入第二套引擎。Flowable 8.0.0（Apache 2.0）保留为对照候选：其 Spring Framework 7 / Spring Boot 4 技术基线方向匹配，但默认 Jackson 3 与上游 Jackson 2 存在兼容风险，必须隔离验证，禁止未经验证覆盖全局 Jackson 依赖。只有当 Warm-Flow 在 BPMN 2.0、流程版本、运行态审计、租户隔离或许可条件方面无法满足验收时，才考虑引入 Flowable。引擎版本固定到明确 release/tag，不跟随动态版本。
 
-流程图设计器：bpmn-js + bpmn-js-properties-panel，前端集成到 Vue 3。采用 BPMN XML 作为可移植流程定义；保存草稿、校验、发布、版本回滚和运行态高亮均由 MOM 自有模块实现。bpmn-js 项目采用 bpmn.io license，需在商业交付前审核该许可文本和 NOTICE 要求，不简单标注 MIT。
+流程图设计器：先核查上游 Warm-Flow UI 设计器的模型格式、节点属性和扩展接口；若不能满足 BPMN 2.0 标准与可移植性要求，再采用 bpmn-js + bpmn-js-properties-panel，前端集成到 Vue 3。无论引擎选型如何，保存草稿、校验、发布、版本回滚和运行态高亮均由 MOM 自有模块实现。bpmn-js 项目采用 bpmn.io license，需在商业交付前审核该许可文本和 NOTICE 要求，不简单标注 MIT。
 
 官方参考：
 - Flowable Engine: https://github.com/flowable/flowable-engine
@@ -77,3 +77,27 @@ Flowable 自带运行表需要按官方支持的 schema 管理策略维护；不
 6. 生产、质量、设备、物料流程模板。
 
 验收：至少两个租户互不可见；用户只能处理当前租户和授权组织的任务；并行会签、退回、转办、超时、版本升级和历史追踪均有自动化测试。
+
+
+## 8. 固定上游 Warm-Flow 复用评估（2026-12-24）
+
+固定上游 commit 835246ebeb7b70ee9b5c9b8dd20c935f736be4d2 的 ruoyi-workflow 已包含：
+- 流程定义、分类、实例、任务、历史任务、候选用户、流程变量和实例业务扩展 Mapper/Service。
+- 待办、已办、抄送、流程发起、任务完成、终止、转办/委派/加签/减签、退回、撤销、催办、运行进度查询等 Controller/Service。
+- Warm-Flow MyBatis-Plus Starter 与 Web UI 插件，并有部分 Service 单元测试。
+
+当前审计发现的关键阻断：
+1. MOM 租户安全模块目前只对 mom_* 表执行租户过滤，且请求拦截器原定作用于 /mom/**。上游流程接口路径为 /workflow/**，必须显式接入租户上下文；不能假设现有 MOM 拦截器已经保护这些接口。
+2. 上游流程引擎核心表使用 flow_* 命名；示例业务扩展实体 FlowInstanceBizExt 映射 flow_instance_biz_ext，并未采用 mom_ 前缀。当前 MomTenantLineHandler 不会自动过滤这些表。
+3. 流程任务 Mapper 存在跨 FlowUser、FlowTask、FlowDefinition、FlowInstance、FlowInstanceBizExt 的 JOIN。只在单个业务扩展表加租户过滤不足以证明整个 JOIN 安全；每个可租户化表、关联条件和引擎内部 SQL 都要纳入验证。
+4. 现有上游 Controller 提供丰富的审批操作，但权限注解和用户过滤并不等价于租户隔离。必须在服务层校验流程定义、实例、任务与当前 tenant/user/org 的归属，不能只靠菜单权限或前端隐藏。
+5. Warm-Flow 定时器、事件监听、异步任务和消息回调必须显式恢复租户上下文；缺失上下文时应失败关闭，不能回退到全局查询。
+
+实施原则：
+- 不直接修改上游 Git 子模块；在 MOM 自有适配层封装请求、服务、Mapper/引擎扩展。
+- POC 先确认 Warm-Flow 官方支持的租户/租户标识扩展点、核心表 DDL、任务查询 SQL 和流程事件执行模型。
+- 明确选择“共享表 tenant_id + 强制 SQL 过滤”或“按租户独立 schema/database”等策略；不得只靠流程变量保存 tenantId。
+- 在完成双租户 MySQL 8 集成测试前，/workflow/** 不得开放给生产租户业务使用。
+- Flowable 与 Warm-Flow 通过同一套验收用例比较后再定最终引擎，避免同时维护两套运行时。
+
+详细检查项见 docs/warm-flow-tenant-readiness-audit.md。
