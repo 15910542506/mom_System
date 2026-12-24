@@ -48,6 +48,7 @@ class JdbcProductionExecutionServiceTest {
           completed_quantity DECIMAL(20,6),scrapped_quantity DECIMAL(20,6),operation_status VARCHAR(24),started_at TIMESTAMP,completed_at TIMESTAMP,
           PRIMARY KEY(id),UNIQUE(tenant_id,work_order_id,operation_no))
           """);
+        jdbc.execute("CREATE TABLE mom_production_trace_event(id BIGINT,tenant_id BIGINT,event_no VARCHAR(64),event_type VARCHAR(32),work_order_id BIGINT,work_order_operation_id BIGINT,work_report_id BIGINT,actor_user_id BIGINT,event_at TIMESTAMP,event_summary VARCHAR(500))");
         jdbc.execute("""
           CREATE TABLE mom_work_report(id BIGINT,tenant_id BIGINT,report_no VARCHAR(64),work_order_id BIGINT,work_order_operation_id BIGINT,
           good_quantity DECIMAL(20,6),scrap_quantity DECIMAL(20,6),operator_user_id BIGINT,shift_code VARCHAR(24),reported_at TIMESTAMP,
@@ -74,13 +75,13 @@ class JdbcProductionExecutionServiceTest {
         var wo=service.createWorkOrder(77,"MO-001","WO-001",new BigDecimal("10"),"LOT-001","TEAM-A","test");
         assertEquals(2,wo.operationCount());
         assertEquals("RELEASED",service.releaseWorkOrder(77,"WO-001").workOrderStatus());
-        service.dispatchOperation(77,"WO-001",10);
+        service.dispatchOperation(77,"WO-001",10,900);
         var first=service.report(new WorkReportCommand(77,"WR-001","idem-1","WO-001",10,
             new BigDecimal("10"),BigDecimal.ZERO,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null));
         assertFalse(first.replayed());
         assertTrue(service.report(new WorkReportCommand(77,"WR-001","idem-1","WO-001",10,
             new BigDecimal("10"),BigDecimal.ZERO,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null)).replayed());
-        service.dispatchOperation(77,"WO-001",20);
+        service.dispatchOperation(77,"WO-001",20,900);
         service.report(new WorkReportCommand(77,"WR-002","idem-2","WO-001",20,
             new BigDecimal("8"),new BigDecimal("2"),902,"DAY",LocalDateTime.parse("2026-12-24T10:00:00"),null));
         assertEquals("COMPLETED",service.findWorkOrder(77,"WO-001").workOrderStatus());
@@ -93,6 +94,12 @@ class JdbcProductionExecutionServiceTest {
         assertEquals("COMPLETED",progress.workOrderStatus());
         assertEquals(2,progress.operations().size());
         assertEquals(1,progress.operations().get(1).reportCount());
+        var trace=service.findProductionTrace(77,"WO-001",20);
+        assertEquals(4,trace.size());
+        assertEquals("WORK_REPORTED",trace.get(0).eventType());
+        assertEquals("WR-002",trace.get(0).reportNo());
+        assertEquals(902,trace.get(0).actorUserId());
+        assertThrows(IllegalArgumentException.class,()->service.findProductionTrace(78,"WO-001",20));
         assertEquals("COMPLETED",service.findProductionOrder(77,"MO-001").productionStatus());
         assertEquals(new BigDecimal("8.000000"),service.findProductionOrder(77,"MO-001").completedQuantity());
         assertEquals(new BigDecimal("2.000000"),service.findProductionOrder(77,"MO-001").scrappedQuantity());
@@ -127,7 +134,7 @@ class JdbcProductionExecutionServiceTest {
         service.createWorkOrder(77,"MO-001","WO-001",new BigDecimal("10"),null,null,null);
         service.releaseWorkOrder(77,"WO-001");
         assertThrows(IllegalStateException.class,()->service.dispatchOperation(77,"WO-001",20));
-        service.dispatchOperation(77,"WO-001",10);
+        service.dispatchOperation(77,"WO-001",10,900);
         service.report(new WorkReportCommand(77,"WR-001","idem-1","WO-001",10,BigDecimal.TEN,BigDecimal.ZERO,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null));
         assertThrows(IllegalArgumentException.class,()->service.report(new WorkReportCommand(77,"WR-DIFF","idem-1","WO-001",10,new BigDecimal("9"),BigDecimal.ONE,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null)));
     }
