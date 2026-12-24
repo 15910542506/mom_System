@@ -54,7 +54,7 @@ final class TenantTablePolicy {
         if (normalized.contains("mom_")) {
             return true;
         }
-        return WARM_FLOW_TENANT_TABLES.stream().anyMatch(normalized::contains);
+        return WARM_FLOW_TENANT_TABLES.stream().anyMatch(normalized::contains)\n            || GLOBAL_WORKFLOW_CONFIG_TABLES.stream().anyMatch(normalized::contains);
     }
 
     static String normalize(String tableName) {
