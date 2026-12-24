@@ -96,3 +96,8 @@ ERP/PLM/WMS/SCADA 接口、设备数据采集、离线安装包、升级回滚�
 - [x] Added tenant-scoped work-report history and work-order operation progress queries to persistence, API port/adapter/service/controller, plus a persistence test and API integration documentation.
 - [ ] New Java changes have not yet been compiled or tested in GitHub Actions; CI status must be checked before claiming pass.
 - [ ] Material issue/return/supplement, inter-operation WIP, rework automation, finished-goods receipt, sales shipment and production genealogy remain to be implemented against the existing V009/V015/V017 models.
+
+- [x] Added V019 tenant-composite production trace event table; CI migration smoke now applies it after V017 and verifies the table exists.
+- [x] Dispatch and work-report posting append genealogy events inside the same transaction; actor identity is sourced from authenticated tenant context.
+- [x] Added GET report-history, operation-progress and production-trace APIs with tenant-scoped query permissions and limit validation.
+- [ ] Stage 2 implementation is committed but awaits a non-cancelled Java 17 CI run; H2 tests were extended for history, progress, trace ordering and tenant isolation.
