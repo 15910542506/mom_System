@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class JdbcProductionExecutionServiceTest {
     private JdbcTemplate jdbc;
     private JdbcProductionExecutionService service;
+    private JdbcWipTransferService wipService;
     private AtomicLong ids;
 
     @BeforeEach void setUp() {
@@ -49,6 +50,7 @@ class JdbcProductionExecutionServiceTest {
           PRIMARY KEY(id),UNIQUE(tenant_id,work_order_id,operation_no))
           """);
         jdbc.execute("CREATE TABLE mom_production_trace_event(id BIGINT,tenant_id BIGINT,event_no VARCHAR(64),event_type VARCHAR(32),work_order_id BIGINT,work_order_operation_id BIGINT,work_report_id BIGINT,actor_user_id BIGINT,event_at TIMESTAMP,event_summary VARCHAR(500))");
+        jdbc.execute("CREATE TABLE mom_work_order_wip_transfer(id BIGINT PRIMARY KEY,tenant_id BIGINT,transfer_no VARCHAR(64),idempotency_key VARCHAR(128),work_order_id BIGINT,from_operation_id BIGINT,to_operation_id BIGINT,transfer_quantity DECIMAL(20,6),transfer_status VARCHAR(16),actor_user_id BIGINT,transferred_at TIMESTAMP,remark VARCHAR(500),UNIQUE(tenant_id,transfer_no),UNIQUE(tenant_id,idempotency_key))");
         jdbc.execute("""
           CREATE TABLE mom_work_report(id BIGINT,tenant_id BIGINT,report_no VARCHAR(64),work_order_id BIGINT,work_order_operation_id BIGINT,
           good_quantity DECIMAL(20,6),scrap_quantity DECIMAL(20,6),operator_user_id BIGINT,shift_code VARCHAR(24),reported_at TIMESTAMP,
@@ -60,7 +62,10 @@ class JdbcProductionExecutionServiceTest {
         jdbc.update("INSERT INTO mom_bom VALUES(13,77,'FG-001','RELEASED','2026-01-01',NULL,0)");
         jdbc.update("INSERT INTO mom_routing VALUES(14,77,'FG-001','RELEASED','2026-01-01',NULL,0)");
         jdbc.update("INSERT INTO mom_routing_operation VALUES(15,77,14,10,'CUT','切管','WC-01',1,2),(16,77,14,20,'ASSEMBLE','组装','WC-02',1,3)");
-        ids=new AtomicLong(100); service=new JdbcProductionExecutionService(ds,ids::incrementAndGet,Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"),ZoneOffset.UTC));
+        ids=new AtomicLong(100);
+        var clock=Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"),ZoneOffset.UTC);
+        service=new JdbcProductionExecutionService(ds,ids::incrementAndGet,clock);
+        wipService=new JdbcWipTransferService(ds,ids::incrementAndGet,clock);
     }
 
     private ProductionOrderCommand command() {
@@ -81,6 +86,8 @@ class JdbcProductionExecutionServiceTest {
         assertFalse(first.replayed());
         assertTrue(service.report(new WorkReportCommand(77,"WR-001","idem-1","WO-001",10,
             new BigDecimal("10"),BigDecimal.ZERO,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null)).replayed());
+        wipService.post(new WipTransferCommand(77,"WIP-001","WIP-IDEM-001","WO-001",10,20,
+            new BigDecimal("10"),900,"handoff to assembly"));
         service.dispatchOperation(77,"WO-001",20,900);
         service.report(new WorkReportCommand(77,"WR-002","idem-2","WO-001",20,
             new BigDecimal("8"),new BigDecimal("2"),902,"DAY",LocalDateTime.parse("2026-12-24T10:00:00"),null));
