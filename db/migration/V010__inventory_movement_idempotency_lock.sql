@@ -1,5 +1,5 @@
 -- Serialize requests that share a tenant-scoped inventory idempotency key.
--- The row lock is held until the stock update and transaction ledger insert commit.
+-- The unique row lock is held until the stock update and transaction ledger insert commit.
 CREATE TABLE mom_inventory_idempotency_lock (
   id BIGINT NOT NULL,
   tenant_id BIGINT NOT NULL,
