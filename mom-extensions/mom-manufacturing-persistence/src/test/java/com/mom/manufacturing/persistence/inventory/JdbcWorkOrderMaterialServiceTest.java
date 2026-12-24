@@ -26,6 +26,8 @@ class JdbcWorkOrderMaterialServiceTest {
         jdbc.execute("CREATE TABLE mom_work_order(id BIGINT,tenant_id BIGINT,production_order_id BIGINT,work_order_no VARCHAR(64),work_order_status VARCHAR(24),planned_quantity DECIMAL(20,6),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,work_order_no))");
         jdbc.execute("CREATE TABLE mom_work_order_operation(id BIGINT,tenant_id BIGINT,work_order_id BIGINT,operation_no INT,PRIMARY KEY(id),UNIQUE(tenant_id,work_order_id,operation_no))");
         jdbc.execute("CREATE TABLE mom_production_order(id BIGINT,tenant_id BIGINT,bom_id BIGINT,PRIMARY KEY(id))");
+        jdbc.execute("CREATE TABLE mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),deleted TINYINT)");
+        jdbc.execute("CREATE TABLE mom_warehouse(id BIGINT,tenant_id BIGINT,warehouse_code VARCHAR(64),warehouse_status VARCHAR(20),deleted TINYINT)");
         jdbc.execute("CREATE TABLE mom_bom_line(id BIGINT,tenant_id BIGINT,bom_id BIGINT,component_material_code VARCHAR(64),required_quantity DECIMAL(20,6),scrap_rate DECIMAL(9,6))");
         jdbc.execute("CREATE TABLE mom_inventory_balance(id BIGINT PRIMARY KEY,tenant_id BIGINT,material_code VARCHAR(64),warehouse_code VARCHAR(64),on_hand_quantity DECIMAL(20,6),reserved_quantity DECIMAL(20,6),safety_stock_quantity DECIMAL(20,6),row_version BIGINT,UNIQUE(tenant_id,material_code,warehouse_code))");
         jdbc.execute("CREATE TABLE mom_inventory_lot_balance(id BIGINT PRIMARY KEY,tenant_id BIGINT,material_code VARCHAR(64),warehouse_code VARCHAR(64),lot_no VARCHAR(64),on_hand_quantity DECIMAL(20,6),row_version BIGINT,UNIQUE(tenant_id,material_code,warehouse_code,lot_no))");
@@ -36,6 +38,8 @@ class JdbcWorkOrderMaterialServiceTest {
         jdbc.update("INSERT INTO mom_work_order VALUES(1,77,2,'WO-1','IN_PROGRESS',10,0)");
         jdbc.update("INSERT INTO mom_work_order_operation VALUES(3,77,1,10)");
         jdbc.update("INSERT INTO mom_production_order VALUES(2,77,4)");
+        jdbc.update("INSERT INTO mom_material VALUES(8,77,'FRAME','ENABLED',0)");
+        jdbc.update("INSERT INTO mom_warehouse VALUES(9,77,'WH1','ENABLED',0)");
         jdbc.update("INSERT INTO mom_bom_line VALUES(5,77,4,'FRAME',2,0.1)");
         jdbc.update("INSERT INTO mom_inventory_balance VALUES(6,77,'FRAME','WH1',100,10,5,0)");
         jdbc.update("INSERT INTO mom_inventory_lot_balance VALUES(7,77,'FRAME','WH1','LOT-A',100,0)");
