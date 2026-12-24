@@ -51,6 +51,24 @@ public final class WorkflowActionAuditWriter {
             identity.tenantId(), instanceId, identity.userId(), action, result, trace);
     }
 
+    /** Record a start request before an engine instance/task identifier is available. */
+    public void recordStart(WorkflowStartRequest request, String outcome, String traceId) {
+        TenantIdentity identity = TenantContext.require();
+        Objects.requireNonNull(request, "request");
+        String result = requireText(outcome, "outcome", 24);
+        String trace = traceId == null || traceId.isBlank()
+            ? UUID.randomUUID().toString()
+            : requireText(traceId, "traceId", 64);
+        jdbc.update("""
+            INSERT INTO mom_wf_start_action_log
+                (tenant_id, actor_user_id, definition_id, business_key, business_id,
+                 initial_assignee_count, outcome, trace_id, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """,
+            identity.tenantId(), identity.userId(), request.definitionId(), request.businessKey(),
+            request.businessId(), request.initialAssigneeUserIds().size(), result, trace);
+    }
+
     private static String requireText(String value, String name, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw new IllegalArgumentException(name + " must contain 1-" + maxLength + " characters");

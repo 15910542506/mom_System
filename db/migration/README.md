@@ -39,3 +39,8 @@ The release gate is zero unresolved NULL tenant keys in all tenant-owned workflo
 ## Timer and asynchronous processing
 
 Do not enable `warm-flow.timer-enabled` until scheduled callbacks restore a verified tenant context, enforce idempotency, record audit events, and have retry/dead-letter behavior. The Spring `TenantContextTaskDecorator` applies only to executors explicitly configured with it; it does not automatically cover third-party schedulers or message consumers.
+
+
+## V006 workflow start audit
+
+V006 creates `mom_wf_start_action_log` for start requests, which occur before an instance/task identifier exists. It records tenant/actor, definition, business identity, initial assignee count, outcome and trace ID. The tenant-scoped trace key is unique; keep the start mutation and audit insert in the same transaction. Hosts must provide `WorkflowStartPolicy` and validate definition, business ownership and initial assignee scope before invoking the engine.

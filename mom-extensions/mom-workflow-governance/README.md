@@ -12,4 +12,6 @@ Copy recipients must be supplied as the complete recipient set and are checked b
 
 This module does not automatically proxy RuoYi FlwTaskServiceImpl or LiteFlow components. The host must replace direct mutation calls with gateway callbacks and provide boot-level tests for denied invocation, transaction rollback, complete batch coverage and audit atomicity. Keep production workflow mutation endpoints disabled until those tests pass.
 
-Workflow start requires a separate tenant/business/definition creation boundary because no task ID exists before the engine creates the first task. The pinned upstream node-preview method currently calls taskService.addTask; remove that persistent write from preview before exposing it as a read-only endpoint.
+Workflow start uses a separate WorkflowStartMutationBoundary because no task or instance ID exists before the engine creates the first task. The host must provide WorkflowStartPolicy and validate definition availability, business-record tenant ownership/actor authority, and every initial assignee's active membership and organization scope. V006 stores a trace-keyed start audit using tenant, definition, business identity and assignee count; it does not fabricate an instance/task ID. Route every start entry point through this boundary and keep direct upstream start calls disabled until boot-level coverage proves this wiring.
+
+The pinned upstream node-preview method currently calls taskService.addTask; remove that persistent write from preview before exposing it as a read-only endpoint.

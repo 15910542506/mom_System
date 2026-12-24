@@ -15,6 +15,10 @@ public class MomWorkflowGovernanceConfiguration {
             JdbcWorkflowTargetUserValidator targetValidator, WorkflowTargetOrganizationScopeResolver scopeResolver) {
         return new ValidatingWorkflowOperationPolicy(actorPermissions, targetValidator, scopeResolver);
     }
+    @Bean WorkflowStartMutationBoundary workflowStartMutationBoundary(PlatformTransactionManager manager,
+            WorkflowStartPolicy policy, WorkflowActionAuditWriter audit) {
+        return new WorkflowStartMutationBoundary(new TransactionTemplate(manager), policy, audit);
+    }
     @Bean WorkflowInstanceMutationBoundary workflowInstanceMutationBoundary(PlatformTransactionManager manager,
             WorkflowOwnershipGuard ownership, WorkflowInstanceOperationPolicy policy, WorkflowActionAuditWriter audit) {
         return new WorkflowInstanceMutationBoundary(new TransactionTemplate(manager), ownership, policy, audit);
