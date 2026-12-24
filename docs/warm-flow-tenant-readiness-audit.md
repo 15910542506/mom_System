@@ -89,3 +89,12 @@
 
 - flow_category、flow_spel 暂定平台全局配置；MomTenantInsertGuardInterceptor 已拒绝持有 TenantContext 的请求对其执行 INSERT/UPDATE/DELETE。租户只读列表仍是共享数据；平台管理员独立维护入口尚未实现。
 - test_leave 没有 tenant_id，已纳入租户 SQL 白名单以强制追加 tenant_id 谓词；在真实 DDL 上会因缺少列而失败关闭。正式部署不得开放该演示接口，后续应移除演示控制器或迁移为正式 MOM 业务表。
+
+
+## 8. Warm-Flow 官方多租户集成方式
+
+Warm-Flow 官方多租户文档明确区分 ORM 集成方式：MyBatis-Plus 模式应使用 MyBatis-Plus 自身的 TenantLineHandler；通用 Warm-Flow TenantHandler 目前由 MyBatis 扩展消费，MyBatis-Plus 扩展不读取它。因此本项目采用 MOM 的统一 TenantLineHandler 表白名单，不再叠加一套 Warm-Flow 通用 TenantHandler。POC 仍需核实 2.1.1 starter 的实际默认配置，避免双重 SQL 改写。
+
+参考：
+- https://warm-flow.cn/master/advanced/tenant.html
+- https://sgs98.github.io/warm-flow-doc/master/advanced/tenant.html
