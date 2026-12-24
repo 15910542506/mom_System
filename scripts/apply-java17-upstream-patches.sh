@@ -25,6 +25,7 @@ workflow_start_execute_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java
 workflow_start_resume_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/liteflow/start/StartResumeComponent.java"
 workflow_common_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/service/impl/FlwCommonServiceImpl.java"
 workflow_task_file = root / "ruoyi-modules/ruoyi-workflow/src/main/java/org/dromara/workflow/service/impl/FlwTaskServiceImpl.java"
+admin_pom_file = root / "ruoyi-admin/pom.xml"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
@@ -43,6 +44,7 @@ workflow_start_execute = workflow_start_execute_file.read_text(encoding="utf-8")
 workflow_start_resume = workflow_start_resume_file.read_text(encoding="utf-8")
 workflow_common = workflow_common_file.read_text(encoding="utf-8")
 workflow_task = workflow_task_file.read_text(encoding="utf-8")
+admin_pom = admin_pom_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -226,6 +228,25 @@ workflow_common = replace_once_or_already(
 workflow_task = replace_once_or_already(
     workflow_task, "nodeCodes.getFirst()", "nodeCodes.get(0)", 1, "FlwTaskServiceImpl")
 
+# Java 17 runtime profile: omit only the upstream Snail AI application module.
+# Keep the upstream AI sources and dependency management untouched in the pinned submodule.
+old_ai_dependency = """        <!-- AI业务模块 -->
+        <dependency>
+            <groupId>org.dromara</groupId>
+            <artifactId>ruoyi-ai</artifactId>
+        </dependency>"""
+new_mom_dependency = """        <!-- MOM manufacturing runtime integration -->
+        <dependency>
+            <groupId>com.mom</groupId>
+            <artifactId>mom-ruoyi-integration</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>"""
+if old_ai_dependency in admin_pom:
+    admin_pom = admin_pom.replace(old_ai_dependency, new_mom_dependency, 1)
+elif new_mom_dependency not in admin_pom or "<artifactId>ruoyi-ai</artifactId>" in admin_pom:
+    raise SystemExit("Unexpected ruoyi-admin AI dependency block; refusing an unsafe Java 17 host patch")
+
+
 thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
@@ -243,5 +264,6 @@ workflow_task_file.write_text(workflow_task, encoding="utf-8")
 mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
 oss_client_file.write_text(oss_client, encoding="utf-8")
 abstract_oss_file.write_text(abstract_oss, encoding="utf-8")
-print("Applied Java 17 compatibility changes to pinned RuoYi sources.")
+admin_pom_file.write_text(admin_pom, encoding="utf-8")
+print("Applied Java 17 compatibility changes; Snail AI is excluded from the Java 17 Admin runtime and MOM integration is wired.")
 PY
