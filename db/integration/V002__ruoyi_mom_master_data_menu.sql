@@ -79,7 +79,12 @@ VALUES
 (990000000000000343,'NCR处置与关闭',990000000000000338,5,'','','','N','0','F','0','0','mom:quality:ncr:disposition','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品处置权限'),
 (990000000000000344,'关闭NCR',990000000000000338,6,'','','','N','0','F','0','0','mom:quality:ncr:close','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM不合格品关闭权限'),
 (990000000000000346,'完工入库',990000000000000345,1,'','','','N','0','F','0','0','mom:finished-goods:receipt:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM成品完工入库权限'),
-(990000000000000347,'销售发货',990000000000000345,2,'','','','N','0','F','0','0','mom:sales-shipment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM销售发货过账权限')
+(990000000000000347,'销售发货',990000000000000345,2,'','','','N','0','F','0','0','mom:sales-shipment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM销售发货过账权限'),
+(990000000000000352,'新增质量计划',990000000000000338,7,'','','','N','0','F','0','0','mom:quality:plan:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量计划新增权限'),
+(990000000000000353,'查询质量计划',990000000000000338,8,'','','','N','0','F','0','0','mom:quality:plan:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量计划查询权限'),
+(990000000000000354,'发布质量计划',990000000000000338,9,'','','','N','0','F','0','0','mom:quality:plan:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM质量计划发布权限'),
+(990000000000000355,'生产追溯',990000000000000300,14,'trace','mom/trace/index','','N','0','C','0','0','mom:production-trace:query','share','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产过程追溯查询'),
+(990000000000000356,'生产追溯查询',990000000000000355,1,'','','','N','0','F','0','0','mom:production-trace:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产追溯查询权限')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
  menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
