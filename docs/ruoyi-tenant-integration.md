@@ -200,3 +200,10 @@ class MomPlatformIntegrationConfiguration {
 宿主仍必须把 `TenantContextInterceptor` 注册到 MOM 租户业务路径，并确保执行顺序晚于 RuoYi Sa-Token 认证拦截器。当前适配模块不擅自重排上游 MVC 拦截器，避免顺序猜测导致未认证请求打开租户上下文。该顺序必须由宿主 MockMvc 集成测试验证。
 
 该模块只完成身份适配代码和显式装配入口，不代表宿主应用已经导入配置，也不代表 SQL 租户隔离已在运行时生效。
+
+
+## 12. MOM RuoYi 适配器自动注册工作流租户请求上下文
+
+适配器现在通过 WebMvcConfigurer 自动将 TenantContextInterceptor 注册到 /mom/** 和 /workflow/**。RuoYiAuthenticatedUserIdProvider 在读取 LoginHelper.getUserId() 前显式调用 StpUtil.checkLogin()，因此即使 MVC 拦截器配置器排序导致 MOM 拦截器先于全局 Sa-Token 拦截器执行，也会先完成登录检查再查询租户成员关系。RuoYi 全局拦截器仍负责 clientId、客户端访问路径和 IP 规则校验；所有拦截器通过后才会进入 Controller。
+
+宿主必须在 MockMvc/集成测试中验证：未登录、clientId 不匹配、缺少/非法 X-MOM-Tenant-Id、非租户成员、停用成员、租户停用时均无法执行 /mom/** 或 /workflow/** 控制器；请求结束、异常和 Servlet 异步切换均清理上下文。
