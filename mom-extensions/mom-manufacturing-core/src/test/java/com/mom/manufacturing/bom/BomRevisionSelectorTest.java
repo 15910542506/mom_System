@@ -26,6 +26,14 @@ class BomRevisionSelectorTest {
             revision("T1", "BIKE", "B", JUL, null, BomRevision.Status.RELEASED));
         assertThrows(IllegalStateException.class, () -> selector.select("T1", "BIKE", JUL, revisions));
     }
+    @Test void detectsNestedOverlapAgainstEarlierLongRunningRevision() {
+        var revisions = List.of(
+            revision("T1", "BIKE", "A", JAN, null, BomRevision.Status.RELEASED),
+            revision("T1", "BIKE", "B", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 4, 30), BomRevision.Status.RELEASED),
+            revision("T1", "BIKE", "C", LocalDate.of(2026, 5, 1), LocalDate.of(2026, 6, 30), BomRevision.Status.RELEASED));
+        assertThrows(IllegalStateException.class, () -> selector.select("T1", "BIKE", JUL, revisions));
+    }
+
     @Test void rejectsInvalidEffectiveRangeAndIgnoresOtherTenantOverlap() {
         assertThrows(IllegalArgumentException.class,
             () -> revision("T1", "BIKE", "A", JUL, JAN, BomRevision.Status.RELEASED));
