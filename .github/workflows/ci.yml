@@ -89,6 +89,8 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Verify Docker is available for MySQL integration tests
+        run: docker info
       - name: Run platform security tests
         working-directory: mom-extensions/mom-platform-security
         run: mvn -B test
