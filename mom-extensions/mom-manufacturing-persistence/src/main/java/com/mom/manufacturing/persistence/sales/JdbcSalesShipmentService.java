@@ -35,7 +35,7 @@ public final class JdbcSalesShipmentService {
     public SalesShipmentReceipt post(SalesShipmentCommand c) {
         Objects.requireNonNull(c);
         return tx.execute(status -> {
-            SalesShipmentReceipt replay=findReplay(c);
+            SalesShipmentReceipt replay=findReplayCurrent(c);
             if(replay!=null) return replay;
             SalesOrder order=lockOrder(c.tenantId(),c.salesOrderNo());
             // Serialize on the sales order, then re-read the idempotency record using a
@@ -134,6 +134,37 @@ public final class JdbcSalesShipmentService {
                     ||old.quantity().compareTo(requested.quantity())!=0)
                     throw new InventoryReservationException("Sales shipment idempotency key was reused with different lines");
                 total=total.add(old.quantity());
+            }
+            return new SalesShipmentReceipt(h.shipmentNo,h.salesOrderNo,h.status,lines.size(),lines,true);
+        } catch(EmptyResultDataAccessException ex) { return null; }
+    }
+
+    private SalesShipmentReceipt findReplayCurrent(SalesShipmentCommand c) {
+        try {
+            ShipmentHeader h=jdbc.queryForObject("""
+                SELECT s.id,s.shipment_no,o.sales_order_no,s.shipment_status
+                  FROM mom_sales_shipment s JOIN mom_sales_order o
+                    ON o.tenant_id=s.tenant_id AND o.id=s.sales_order_id
+                 WHERE s.tenant_id=? AND s.idempotency_key=? FOR UPDATE
+                """,(rs,n)->new ShipmentHeader(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4)),
+                c.tenantId(),c.idempotencyKey());
+            if(!h.shipmentNo.equals(c.shipmentNo())||!h.salesOrderNo.equals(c.salesOrderNo()))
+                throw new InventoryReservationException("Sales shipment idempotency key was reused with a different order");
+            List<ShipmentLineReceipt> lines=jdbc.query("""
+                SELECT l.line_no,l.sales_order_line_id,l.material_code,l.warehouse_code,l.lot_no,l.shipped_quantity,t.transaction_no
+                  FROM mom_sales_shipment_line l JOIN mom_inventory_transaction t
+                    ON t.tenant_id=l.tenant_id AND t.id=l.inventory_transaction_id
+                 WHERE l.tenant_id=? AND l.shipment_id=? ORDER BY l.line_no FOR UPDATE
+                """,(rs,n)->new ShipmentLineReceipt(rs.getInt(1),rs.getLong(2),rs.getString(3),rs.getString(4),
+                    rs.getString(5),rs.getBigDecimal(6),rs.getString(7)),c.tenantId(),h.id);
+            if(lines.size()!=c.lines().size()) throw new InventoryReservationException("Sales shipment idempotency payload line count differs");
+            for(ShipmentLineReceipt old:lines) {
+                SalesShipmentCommand.Line requested=c.lines().stream().filter(x->x.lineNo()==old.lineNo()).findFirst()
+                    .orElseThrow(()->new InventoryReservationException("Sales shipment idempotency payload differs"));
+                if(old.salesOrderLineId()!=requested.salesOrderLineId()
+                    ||!old.warehouseCode().equals(requested.warehouseCode())||!old.lotNo().equals(requested.lotNo())
+                    ||old.quantity().compareTo(requested.quantity())!=0)
+                    throw new InventoryReservationException("Sales shipment idempotency key was reused with different lines");
             }
             return new SalesShipmentReceipt(h.shipmentNo,h.salesOrderNo,h.status,lines.size(),lines,true);
         } catch(EmptyResultDataAccessException ex) { return null; }
