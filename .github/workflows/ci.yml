@@ -78,7 +78,7 @@ jobs:
                       if not name.endswith(".class"):
                           continue
                       data = archive.read(name)
-                      if len(data) < 8 or data[:4] != b"\\xca\\xfe\\xba\\xbe":
+                      if len(data) < 8 or data[:4] != bytes.fromhex("cafebabe"):
                           continue
                       major = int.from_bytes(data[6:8], "big")
                       checked += 1
@@ -86,7 +86,7 @@ jobs:
                           violations.append(f"{jar}:{name}: class major {major}")
 
           if violations:
-              raise SystemExit("\\n".join(violations[:50]))
+              raise SystemExit(chr(10).join(violations[:50]))
           if checked == 0:
               raise SystemExit("No compiled SnailJob class files were inspected")
           print(f"Verified {checked} SnailJob class files; all are Java 17 (major <= 61)")
