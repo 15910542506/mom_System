@@ -78,6 +78,26 @@ class ManufacturingApiServiceTest {
         assertNotNull(captured.get());
     }
 
+
+    @Test
+    void deniedPermissionStopsBeforePersistence() {
+        AtomicReference<Boolean> called = new AtomicReference<>(false);
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) {
+                called.set(true);
+                return null;
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(8, 99, 0))) {
+            ManufacturingApiService service = new ManufacturingApiService(port,
+                    permission -> { throw new SecurityException("denied"); });
+            assertThrows(SecurityException.class, () -> service.reserve(
+                    new ManufacturingApiService.ReserveRequest("RES-D", 1, "MO", "MO-D",
+                            "MAT-D", "WH-D", new BigDecimal("1"))));
+        }
+        assertFalse(called.get());
+    }
+
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
