@@ -247,6 +247,26 @@ jobs:
         working-directory: mom-extensions/mom-manufacturing-persistence
         run: mvn -B test
 
+
+  manufacturing-api:
+    name: Manufacturing API security boundary tests (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Install MOM platform security core
+        run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+      - name: Install manufacturing persistence core
+        run: mvn -B -f mom-extensions/mom-manufacturing-persistence/pom.xml -DskipTests install
+      - name: Test manufacturing API boundary
+        run: mvn -B -f mom-extensions/mom-manufacturing-api/pom.xml test
+
   license:
     name: Offline License verification tests (JDK 17)
     runs-on: ubuntu-latest

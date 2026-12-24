@@ -1,0 +1,69 @@
+package com.mom.manufacturing.api;
+
+import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
+import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
+import com.mom.platform.security.TenantContext;
+import com.mom.platform.security.TenantIdentity;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ManufacturingApiServiceTest {
+    @Test
+    void derivesTenantAndActorFromAuthenticatedContext() {
+        AtomicReference<InventoryReservationCommand> captured = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) {
+                captured.set(command);
+                return new InventoryReservationReceipt(command.reservationNo(), command.reservationLineNo(),
+                        command.materialCode(), command.warehouseCode(), command.quantity(),
+                        InventoryReservationReceipt.Status.RESERVED);
+            }
+        };
+        ManufacturingApiService service = new ManufacturingApiService(port);
+        try (var ignored = TenantContext.open(new TenantIdentity(41, 9001, 0))) {
+            service.reserve(new ManufacturingApiService.ReserveRequest("RES-1", 1, "MO", "MO-1",
+                    "MAT-1", "WH-1", new BigDecimal("3.000")));
+        }
+        assertEquals(41L, captured.get().tenantId());
+        assertEquals("MAT-1", captured.get().materialCode());
+    }
+
+    @Test
+    void deniesCallsWithoutTenantContext() {
+        ManufacturingApiService service = new ManufacturingApiService(new StubPort());
+        assertThrows(ManufacturingAccessDeniedException.class, () ->
+                service.releaseReservation("RES-1", 1));
+    }
+
+    @Test
+    void consumesWithAuthenticatedActorAndTenant() {
+        AtomicReference<long[]> captured = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public InventoryReservationReceipt consumeReservation(long tenant, String no, int line, long actor) {
+                captured.set(new long[]{tenant, actor});
+                return null;
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(72, 1200, 0))) {
+            new ManufacturingApiService(port).consumeReservation("RES-2", 1);
+        }
+        assertArrayEquals(new long[]{72, 1200}, captured.get());
+    }
+
+    private static class StubPort implements ManufacturingPersistencePort {
+        @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
+        @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
+        @Override public InventoryReservationReceipt consumeReservation(long tenant, String no, int line, long actor) { return null; }
+        @Override public RoutingRevisionReceipt createRoutingDraft(RoutingRevisionDraftCommand command) { return null; }
+        @Override public RoutingRevisionReceipt releaseRouting(long tenant, long id) { return null; }
+        @Override public List<RoutingRevisionReceipt> findEffectiveRoutings(long tenant, String code, LocalDate date) { return List.of(); }
+    }
+}

@@ -1,0 +1,18 @@
+package com.mom.manufacturing.api;
+
+import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
+import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
+
+import java.time.LocalDate;
+import java.util.List;
+
+public interface ManufacturingPersistencePort {
+    InventoryReservationReceipt reserve(InventoryReservationCommand command);
+    InventoryReservationReceipt releaseReservation(long tenantId, String reservationNo, int lineNo);
+    InventoryReservationReceipt consumeReservation(long tenantId, String reservationNo, int lineNo, long actorUserId);
+    RoutingRevisionReceipt createRoutingDraft(RoutingRevisionDraftCommand command);
+    RoutingRevisionReceipt releaseRouting(long tenantId, long routingId);
+    List<RoutingRevisionReceipt> findEffectiveRoutings(long tenantId, String parentMaterialCode, LocalDate productionDate);
+}
