@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfEnvironmentVariable(named="MYSQL_TEST_URL",matches=". +".replace(" ",""))
+@EnabledIfEnvironmentVariable(named="MYSQL_TEST_URL",matches=".+)
 class JdbcFinishedGoodsAndShipmentMySqlTest {
     private JdbcTemplate jdbc;
     private JdbcFinishedGoodsReceiptService finishedGoods;
