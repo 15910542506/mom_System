@@ -1,6 +1,6 @@
 -- Add the API documentation entry to the platform menu.
 -- Run only after verifying Swagger UI is actually served at /swagger-ui/index.html.
--- Menu visibility is intentionally not granted to every role; assign it to platform/dev roles in Role Management.
+-- The menu is granted only to the platform superadmin role below; the MOM integration also enforces mom:api-docs:query on OpenAPI JSON and Swagger UI.
 
 INSERT INTO sys_menu
 (menu_id,menu_name,parent_id,order_num,path,component,query_param,is_frame,is_cache,
@@ -8,7 +8,7 @@ INSERT INTO sys_menu
  update_by,update_time,remark)
 VALUES
 (990000000000000201,'接口文档',0,99,'/swagger-ui/index.html',NULL,'','Y','N',
- 'C','0','0','', 'documentation', '', '', NULL, NULL, NOW(), NULL, NULL,
+ 'C','0','0','mom:api-docs:query', 'documentation', '', '', NULL, NULL, NOW(), NULL, NULL,
  'Swagger UI / OpenAPI；仅授权开发与平台管理员访问')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name), path=VALUES(path), is_frame=VALUES(is_frame),
