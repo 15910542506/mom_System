@@ -34,7 +34,7 @@ public final class JdbcFinishedGoodsReceiptService {
     public FinishedGoodsReceiptReceipt post(FinishedGoodsReceiptCommand c) {
         Objects.requireNonNull(c);
         return tx.execute(status -> {
-            FinishedGoodsReceiptReceipt replay=findByKey(c);
+            FinishedGoodsReceiptReceipt replay=findByKeyCurrent(c);
             if(replay!=null) return verifyReplay(c,replay);
             WorkOrder w=lockWorkOrder(c.tenantId(),c.workOrderNo());
             // Recheck after acquiring the serialized work-order lock. A concurrent retry may
@@ -109,6 +109,19 @@ public final class JdbcFinishedGoodsReceiptService {
                 ON w.tenant_id=r.tenant_id AND w.id=r.work_order_id
               JOIN mom_inventory_transaction t ON t.tenant_id=r.tenant_id AND t.id=r.inventory_transaction_id
              WHERE r.tenant_id=? AND r.idempotency_key=?
+            """,(rs,n)->new FinishedGoodsReceiptReceipt(rs.getString(1),rs.getString(2),rs.getString(3),
+                rs.getString(4),rs.getString(5),rs.getString(6),rs.getBigDecimal(7),rs.getString(8),false),
+            c.tenantId(),c.idempotencyKey());}
+        catch(EmptyResultDataAccessException ex){return null;}
+    }
+    private FinishedGoodsReceiptReceipt findByKeyCurrent(FinishedGoodsReceiptCommand c) {
+        try{return jdbc.queryForObject("""
+            SELECT r.receipt_no,r.receipt_status,w.work_order_no,r.material_code,r.warehouse_code,r.lot_no,
+                   r.receipt_quantity,t.transaction_no
+              FROM mom_finished_goods_receipt r JOIN mom_work_order w
+                ON w.tenant_id=r.tenant_id AND w.id=r.work_order_id
+              JOIN mom_inventory_transaction t ON t.tenant_id=r.tenant_id AND t.id=r.inventory_transaction_id
+             WHERE r.tenant_id=? AND r.idempotency_key=? FOR UPDATE
             """,(rs,n)->new FinishedGoodsReceiptReceipt(rs.getString(1),rs.getString(2),rs.getString(3),
                 rs.getString(4),rs.getString(5),rs.getString(6),rs.getBigDecimal(7),rs.getString(8),false),
             c.tenantId(),c.idempotencyKey());}
