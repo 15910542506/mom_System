@@ -65,11 +65,11 @@
 - `mom_wf_sla_policy`：SLA 时限、日历、升级策略。
 - `mom_wf_tenant_config`：租户级流程功能开关与通知配置。
 
-Flowable 自带运行表需要按官方支持的 schema 管理策略维护；不可随意改写引擎内部表结构。所有业务扩展表必须 tenant_id 非空并建立索引。
+最终选定引擎的运行表需要按官方支持的 schema 管理策略维护；不可随意改写引擎内部表结构。若复用 Warm-Flow，先按固定版本核心表 DDL 与租户扩展迁移执行；所有 MOM 业务扩展表必须 tenant_id 非空并建立索引。
 
 ## 7. 交付阶段与验收
 
-1. 依赖兼容性 POC：Flowable 8 + Spring Boot 4.1.x + Jackson 2/3 + MySQL 8 + Redis。
+1. 引擎对比 POC：优先验证 Warm-Flow 2.1.1 与 MOM TenantLineHandler 的 MySQL 8 集成、流程能力和离线交付；以同一套验收用例对照 Flowable 8，再锁定唯一生产引擎。
 2. BPMN 模型 CRUD、校验、发布、版本和 bpmn-js 设计器。
 3. 任务中心、审批动作、表单和组织处理人解析。
 4. 定时器、消息、通知、SLA、运行监控。
@@ -87,7 +87,7 @@ Flowable 自带运行表需要按官方支持的 schema 管理策略维护；不
 - Warm-Flow MyBatis-Plus Starter 与 Web UI 插件，并有部分 Service 单元测试。
 
 当前审计发现的关键阻断：
-1. MOM SQL 租户策略现已扩展至 Warm-Flow 核心表，但请求拦截器仍需显式覆盖 /workflow/** 并保证在 Sa-Token 认证之后执行；不能假设请求上下文已自动装配。
+1. MOM SQL 租户策略现已扩展至 Warm-Flow 核心表；MOM RuoYi 适配器已自动注册 /workflow/** 请求上下文，并在读取用户 ID 前显式执行 StpUtil.checkLogin。仍需通过宿主 MockMvc 测试验证 clientId 校验、租户成员校验和异常清理链路。
 2. 上游流程引擎核心表使用 flow_* 命名，其中 8 张核心表的上游 DDL 已有 tenant_id varchar(40)，但当前 MomTenantLineHandler 不会自动过滤这些表；flow_category、flow_spel、flow_instance_biz_ext 等辅助/扩展表尚无 tenant_id，必须决定全局共享或补充租户字段。
 3. 流程任务 Mapper 存在跨 FlowUser、FlowTask、FlowDefinition、FlowInstance、FlowInstanceBizExt 的 JOIN。只在单个业务扩展表加租户过滤不足以证明整个 JOIN 安全；每个可租户化表、关联条件和引擎内部 SQL 都要纳入验证。
 4. 现有上游 Controller 提供丰富的审批操作，但权限注解和用户过滤并不等价于租户隔离。必须在服务层校验流程定义、实例、任务与当前 tenant/user/org 的归属，不能只靠菜单权限或前端隐藏。

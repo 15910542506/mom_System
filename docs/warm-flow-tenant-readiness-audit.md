@@ -98,3 +98,8 @@ Warm-Flow 官方多租户文档明确区分 ORM 集成方式：MyBatis-Plus 模�
 参考：
 - https://warm-flow.cn/master/advanced/tenant.html
 - https://sgs98.github.io/warm-flow-doc/master/advanced/tenant.html
+
+
+## 9. 当前运行时接入状态
+
+MOM RuoYi adapter 已自动注册 /mom/** 和 /workflow/** 的 TenantContextInterceptor，并在读取 LoginHelper.getUserId() 前调用 StpUtil.checkLogin()。但尚未建立宿主应用 MockMvc 端到端用例，尚未在 MySQL 8 Testcontainers 上验证 TenantLineInnerInterceptor 对 flow_* VARCHAR(40) 与 MOM BIGINT tenant_id 的实际 SQL 行为。当前 CI 的 H2/单元测试只能证明策略代码和 SQL AST 解析，不替代真实 MySQL 集成测试。
