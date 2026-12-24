@@ -40,7 +40,15 @@ git submodule update --init --recursive
 
 脚本按依赖顺序执行 License、安全、制造领域、持久化和 API 模块的测试/安装，并对 Maven 仓库临时限流进行有限重试。
 
-**重要边界：** 这只是 MOM 模块级构建，不会生成完整 RuoYi Admin 可执行 JAR。完整宿主仍受上游 Snail AI 1.1.1 Java 字节码版本与 JDK 17 不兼容问题影响。不能据此声称后端已可启动或可登录。
+**模块构建与完整宿主构建是两项不同验收。** 上面的脚本只验证 MOM 独立模块，不生成 Admin JAR。若要构建完整 Java 17 宿主，继续执行：
+
+```powershell
+.\scripts\windows\build-ruoyi-admin-java17.ps1
+```
+
+该脚本要求 Git for Windows（提供 Bash）、JDK 17、Maven、完整递归源码。脚本会检出固定 SHA 的 SnailJob 2.0.2 客户端源码并安装到本机 Maven 仓库；对 RuoYi 子模块应用可重复的 Java 17 兼容补丁；安装 MOM 运行时集成；最后构建并检查 `framework\ruoyi-vue-plus\ruoyi-admin\target\ruoyi-admin.jar`。
+
+**Java 17 功能边界：** 只从 Admin 运行依赖中排除上游 `ruoyi-ai` / Snail AI 应用模块，保留上游 AI 源码和 Git 子模块提交不变。MOM 制造运行不依赖 Snail AI；AI Agent/聊天室功能不可用。
 
 ## 4. 数据库
 
@@ -51,4 +59,4 @@ git submodule update --init --recursive
 - 完整源码 ZIP：由 Actions 自动递归检出子模块并打包；下载 Artifact 后解压一次即可得到项目目录。
 - 前端：CI 和本地脚本执行生产构建。
 - MOM 后端模块：CI 和本地脚本执行模块级测试/构建。
-- 完整后端宿主、数据库连接后的登录与 REST 业务 E2E：尚未通过验收，不能视为已交付。
+- 完整 RuoYi Admin Java 17 宿主：由 `build-ruoyi-admin-java17.ps1` 构建；启动、数据库连接后的登录与 REST 业务 E2E 仍需在目标环境验收。
