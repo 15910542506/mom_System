@@ -4,17 +4,18 @@ import com.mom.platform.security.AuthenticatedUserIdProvider;
 import com.mom.manufacturing.api.ManufacturingPermissionChecker;
 import com.mom.platform.security.MomPlatformSecurityConfiguration;
 import com.mom.platform.security.TenantContextInterceptor;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
  * Explicit integration point for a MOM host running the pinned RuoYi-Vue-Plus baseline.
- * The tenant interceptor calls StpUtil.checkLogin itself before loading tenant membership,
- * so it remains safe even if MVC configurer ordering differs from the upstream interceptor.
+ * Tenant context and API documentation both remain fail-closed behind host permissions.
  */
 @Configuration(proxyBeanMethods = false)
 @Import(MomPlatformSecurityConfiguration.class)
@@ -33,12 +34,29 @@ public class MomRuoYiIntegrationConfiguration {
     }
 
     @Bean
-    public WebMvcConfigurer momTenantContextWebMvcConfigurer(TenantContextInterceptor interceptor) {
+    public GroupedOpenApi momManufacturingOpenApi() {
+        return GroupedOpenApi.builder()
+            .group("6.MOM制造模块")
+            .packagesToScan("com.mom.manufacturing.api")
+            .pathsToMatch("/mom/api/v1/**")
+            .build();
+    }
+
+    @Bean
+    public WebMvcConfigurer momTenantContextWebMvcConfigurer(
+            TenantContextInterceptor interceptor, ManufacturingPermissionChecker permissions) {
         return new WebMvcConfigurer() {
             @Override
             public void addInterceptors(InterceptorRegistry registry) {
                 registry.addInterceptor(interceptor)
                     .addPathPatterns("/mom/**", "/workflow/**");
+                HandlerInterceptor docsPermission = (request, response, handler) -> {
+                    permissions.requirePermission("mom:api-docs:query");
+                    return true;
+                };
+                registry.addInterceptor(docsPermission)
+                    .addPathPatterns("/v3/api-docs", "/v3/api-docs/**",
+                        "/swagger-ui.html", "/swagger-ui/**");
             }
         };
     }
