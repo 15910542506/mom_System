@@ -2,6 +2,8 @@ package com.mom.manufacturing.persistence.purchasing;
 
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import com.mom.manufacturing.persistence.material.MasterPage;
+import java.util.ArrayList;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -95,6 +97,35 @@ public final class JdbcPurchaseOrderService {
             if(changed!=1) throw new IllegalStateException("Purchase order state changed concurrently");
             return find(tenantId,purchaseOrderNo);
         });
+    }
+
+    public MasterPage<PurchaseOrderReceipt> search(long tenantId,String keyword,String status,
+            LocalDate from,LocalDate to,int pageNum,int pageSize) {
+        requireTenant(tenantId);
+        if(keyword!=null&&keyword.length()>128) throw new IllegalArgumentException("keyword exceeds 128 characters");
+        if(status!=null&&!status.isBlank()&&!java.util.Set.of("DRAFT","RELEASED","PARTIAL_RECEIVED","RECEIVED","CANCELLED").contains(status))
+            throw new IllegalArgumentException("Unsupported purchase order status");
+        if(from!=null&&to!=null&&to.isBefore(from)) throw new IllegalArgumentException("to must not be before from");
+        if(pageNum<1) throw new IllegalArgumentException("pageNum must be positive");
+        if(pageSize<1||pageSize>200) throw new IllegalArgumentException("pageSize must be between 1 and 200");
+        StringBuilder where=new StringBuilder(" WHERE tenant_id=? AND deleted=0");
+        List<Object> args=new java.util.ArrayList<>(); args.add(tenantId);
+        if(keyword!=null&&!keyword.isBlank()) {
+            String pattern="%"+keyword.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+            where.append(" AND (purchase_order_no LIKE ? ESCAPE '!' OR supplier_code LIKE ? ESCAPE '!')");
+            args.add(pattern); args.add(pattern);
+        }
+        if(status!=null&&!status.isBlank()) { where.append(" AND order_status=?"); args.add(status); }
+        if(from!=null) { where.append(" AND order_date>=?"); args.add(from); }
+        if(to!=null) { where.append(" AND order_date<=?"); args.add(to); }
+        Long total=jdbc.queryForObject("SELECT COUNT(*) FROM mom_purchase_order"+where,Long.class,args.toArray());
+        List<Object> pageArgs=new java.util.ArrayList<>(args);
+        pageArgs.add(pageSize); pageArgs.add(Math.multiplyExact((long)pageNum-1,pageSize));
+        List<String> numbers=jdbc.query("SELECT purchase_order_no FROM mom_purchase_order"+where+
+                " ORDER BY order_date DESC,purchase_order_no DESC,id DESC LIMIT ? OFFSET ?",
+                (rs,n)->rs.getString(1),pageArgs.toArray());
+        List<PurchaseOrderReceipt> records=numbers.stream().map(no->find(tenantId,no)).filter(Objects::nonNull).toList();
+        return new MasterPage<>(records,total==null?0:total,pageNum,pageSize);
     }
 
     public PurchaseOrderReceipt find(long tenantId,String purchaseOrderNo) {

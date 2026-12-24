@@ -46,6 +46,10 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public PurchaseOrderReceipt createPurchaseOrderDraft(PurchaseOrderDraftCommand command) { return purchaseOrders.createDraft(command); }
     @Override public PurchaseOrderReceipt releasePurchaseOrder(long tenantId,String no,long approver) { return purchaseOrders.release(tenantId,no,approver); }
     @Override public PurchaseOrderReceipt findPurchaseOrder(long tenantId,String no) { return purchaseOrders.find(tenantId,no); }
+    @Override public MasterPage<PurchaseOrderReceipt> searchPurchaseOrders(long tenantId,String keyword,String status,
+            LocalDate from,LocalDate to,int pageNum,int pageSize) {
+        return purchaseOrders.search(tenantId,keyword,status,from,to,pageNum,pageSize);
+    }
     @Override public PurchaseReceiptReceipt postPurchaseReceipt(PurchaseReceiptPostCommand command) { return purchaseReceipts.post(command); }
     @Override public com.mom.manufacturing.persistence.supplier.SupplierReceipt findSupplier(long tenantId,String code) {
         return suppliers.findByCode(tenantId,code);

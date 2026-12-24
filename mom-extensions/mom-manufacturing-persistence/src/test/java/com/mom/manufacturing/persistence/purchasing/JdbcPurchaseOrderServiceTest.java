@@ -115,4 +115,19 @@ class JdbcPurchaseOrderServiceTest {
         assertThrows(IllegalArgumentException.class,()->new PurchaseOrderDraftCommand(77,"PO-BAD","SUP-01",
                 LocalDate.now(),null,"CNY",BigDecimal.ONE,null,null,List.of()));
     }
+
+    @Test void searchesOrdersByTenantStatusDateAndStablePagination() {
+        service.createDraft(command("PO-SEARCH-01"));
+        service.createDraft(command("PO-SEARCH-02"));
+        service.release(77,"PO-SEARCH-02",200L);
+        var page=service.search(77,"PO-SEARCH","DRAFT",LocalDate.of(2026,12,24),
+                LocalDate.of(2026,12,24),1,1);
+        assertEquals(2,page.total());
+        assertEquals(1,page.records().size());
+        assertEquals("PO-SEARCH-01",page.records().get(0).purchaseOrderNo());
+        assertEquals(0,service.search(78,null,null,null,null,1,20).total());
+        assertThrows(IllegalArgumentException.class,()->service.search(77,null,"UNKNOWN",null,null,1,20));
+        assertThrows(IllegalArgumentException.class,()->service.search(77,null,null,
+                LocalDate.of(2026,12,25),LocalDate.of(2026,12,24),1,20));
+    }
 }

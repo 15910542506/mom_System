@@ -94,6 +94,17 @@ public final class ManufacturingApiController {
             @PathVariable("supplierCode") String code,
             @RequestBody ManufacturingApiService.StatusRequest request) { return service.setSupplierStatus(code,request); }
 
+    @GetMapping("/purchase-orders")
+    public MasterPage<com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt> searchPurchaseOrders(
+            @RequestParam(value="keyword",required=false) String keyword,
+            @RequestParam(value="status",required=false) String status,
+            @RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(value="pageNum",defaultValue="1") int pageNum,
+            @RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchPurchaseOrders(keyword,status,from,to,pageNum,pageSize);
+    }
+
     @PostMapping("/purchase-orders/drafts")
     public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt createPurchaseOrderDraft(
             @RequestBody ManufacturingApiService.PurchaseOrderDraftRequest request) {

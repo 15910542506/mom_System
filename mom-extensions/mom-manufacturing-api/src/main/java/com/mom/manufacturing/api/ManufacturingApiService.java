@@ -161,6 +161,11 @@ public final class ManufacturingApiService {
         TenantIdentity actor=authorized("mom:purchase-order:release");
         return persistence.releasePurchaseOrder(actor.tenantId(),no,actor.userId());
     }
+    public MasterPage<com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt> searchPurchaseOrders(
+            String keyword,String status,LocalDate from,LocalDate to,int pageNum,int pageSize) {
+        TenantIdentity actor=authorized("mom:purchase-order:query");
+        return persistence.searchPurchaseOrders(actor.tenantId(),keyword,status,from,to,pageNum,pageSize);
+    }
     public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt findPurchaseOrder(String no) {
         TenantIdentity actor=authorized("mom:purchase-order:query");
         return persistence.findPurchaseOrder(actor.tenantId(),no);
