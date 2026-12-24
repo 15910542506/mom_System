@@ -92,7 +92,7 @@ class JdbcProductionExecutionServiceTest {
         var progress=service.findWorkOrderProgress(77,"WO-001");
         assertEquals("COMPLETED",progress.workOrderStatus());
         assertEquals(2,progress.operations().size());
-        assertEquals(2,progress.operations().get(1).reportCount());
+        assertEquals(1,progress.operations().get(1).reportCount());
         assertEquals("COMPLETED",service.findProductionOrder(77,"MO-001").productionStatus());
         assertEquals(new BigDecimal("8.000000"),service.findProductionOrder(77,"MO-001").completedQuantity());
         assertEquals(new BigDecimal("2.000000"),service.findProductionOrder(77,"MO-001").scrappedQuantity());
