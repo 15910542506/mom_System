@@ -147,6 +147,41 @@ public final class ManufacturingApiService {
         return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
     }
 
+    public ProductionOrderReceipt createProductionOrder(ProductionOrderRequest r) {
+        TenantIdentity a=authorized("mom:production-order:add");
+        return persistence.createProductionOrder(new ProductionOrderCommand(a.tenantId(),r.productionOrderNo(),r.salesOrderId(),
+            r.salesOrderLineId(),r.productMaterialCode(),r.plannedQuantity(),r.plannedStartDate(),r.dueDate(),
+            r.bomId(),r.routingId(),r.lotNo(),r.priorityNo(),r.remark()));
+    }
+    public ProductionOrderReceipt releaseProductionOrder(String no) {
+        TenantIdentity a=authorized("mom:production-order:release");
+        return persistence.releaseProductionOrder(a.tenantId(),no,a.userId());
+    }
+    public ProductionOrderReceipt findProductionOrder(String no) {
+        TenantIdentity a=authorized("mom:production-order:query");return persistence.findProductionOrder(a.tenantId(),no);
+    }
+    public MasterPage<ProductionOrderReceipt> searchProductionOrders(String keyword,String status,int pageNum,int pageSize) {
+        TenantIdentity a=authorized("mom:production-order:query");return persistence.searchProductionOrders(a.tenantId(),keyword,status,pageNum,pageSize);
+    }
+    public WorkOrderReceipt createWorkOrder(WorkOrderRequest r) {
+        TenantIdentity a=authorized("mom:work-order:add");
+        return persistence.createWorkOrder(a.tenantId(),r.productionOrderNo(),r.workOrderNo(),r.plannedQuantity(),r.lotNo(),r.assignedTeamCode(),r.remark());
+    }
+    public WorkOrderReceipt releaseWorkOrder(String no) {
+        TenantIdentity a=authorized("mom:work-order:release");return persistence.releaseWorkOrder(a.tenantId(),no);
+    }
+    public WorkOrderReceipt findWorkOrder(String no) {
+        TenantIdentity a=authorized("mom:work-order:query");return persistence.findWorkOrder(a.tenantId(),no);
+    }
+    public void dispatchOperation(String no,int operationNo) {
+        TenantIdentity a=authorized("mom:work-order:dispatch");persistence.dispatchOperation(a.tenantId(),no,operationNo);
+    }
+    public WorkReportReceipt reportWork(WorkReportRequest r) {
+        TenantIdentity a=authorized("mom:work-report:add");
+        return persistence.reportWork(new WorkReportCommand(a.tenantId(),r.reportNo(),r.idempotencyKey(),r.workOrderNo(),
+            r.operationNo(),r.goodQuantity(),r.scrapQuantity(),a.userId(),r.shiftCode(),r.reportedAt(),r.remark()));
+    }
+
     public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftRequest request) {
         TenantIdentity actor=authorized("mom:sales-order:add");
         List<com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand.Line> lines=request.lines().stream()
@@ -264,6 +299,14 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record ProductionOrderRequest(String productionOrderNo,long salesOrderId,long salesOrderLineId,String productMaterialCode,
+            java.math.BigDecimal plannedQuantity,LocalDate plannedStartDate,LocalDate dueDate,long bomId,long routingId,
+            String lotNo,int priorityNo,String remark) { }
+    public record WorkOrderRequest(String productionOrderNo,String workOrderNo,java.math.BigDecimal plannedQuantity,
+            String lotNo,String assignedTeamCode,String remark) { }
+    public record WorkReportRequest(String reportNo,String idempotencyKey,String workOrderNo,int operationNo,
+            java.math.BigDecimal goodQuantity,java.math.BigDecimal scrapQuantity,String shiftCode,
+            LocalDateTime reportedAt,String remark) { }
     public record SalesOrderDraftRequest(String salesOrderNo,String customerCode,LocalDate orderDate,LocalDate requestedDeliveryDate,String currencyCode,String remark,List<SalesOrderLineRequest> lines) {
         public SalesOrderDraftRequest { lines=List.copyOf(Objects.requireNonNull(lines,"lines")); }
     }

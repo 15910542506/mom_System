@@ -19,7 +19,7 @@ class JdbcSalesOrderServiceTest {
 
     @BeforeEach void setUp() {
         JdbcDataSource ds=new JdbcDataSource();
-        ds.setURL("jdbc:h2:mem:sales;MODE=MySQL;DB_CLOSE_DELAY=-1");
+        ds.setURL("jdbc:h2:mem:sales_"+System.nanoTime()+";MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE mom_customer(id BIGINT,tenant_id BIGINT,customer_code VARCHAR(64),customer_status VARCHAR(20),deleted TINYINT)");
         jdbc.execute("CREATE TABLE mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),base_unit VARCHAR(16),material_status VARCHAR(20),deleted TINYINT)");

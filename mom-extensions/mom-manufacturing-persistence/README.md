@@ -31,3 +31,8 @@ V015 introduces customer and sales-order demand, production-order snapshots tied
 ## Sales order persistence
 
 Tenant-scoped sales order draft creation, amount calculation, detail/search pagination, and guarded DRAFT -> CONFIRMED -> RELEASED / cancellable DRAFT-or-CONFIRMED transitions are implemented in `sales/JdbcSalesOrderService`. Customer/material status and base-unit checks are enforced before persistence and again at confirmation/release. Shipping/fulfillment and production order lifecycle remain separate work.
+
+
+## Production execution persistence
+
+Production order creation validates source sales demand and released/effective BOM/routing revisions; release, work-order allocation, routing-operation snapshots, sequential dispatch, and immutable idempotent work reports are transactional. Final-operation reports roll up completed/scrapped quantities to work and production orders. Quality, WIP transfer, material consumption/backflush and finished-goods inventory posting are not yet part of this service.

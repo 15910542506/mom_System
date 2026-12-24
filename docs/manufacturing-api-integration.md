@@ -53,3 +53,16 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - `POST /mom/api/v1/sales-orders/{salesOrderNo}/cancel`: cancel DRAFT or CONFIRMED only.
 - Permissions: `mom:sales-order:add`, `mom:sales-order:query`, `mom:sales-order:confirm`, `mom:sales-order:release`, `mom:sales-order:cancel`.
 - Draft creation validates enabled tenant customer/material, material base unit, date range, quantity/price precision and totals in a database transaction. Confirm/release lock the order and revalidate customer/material state. Shipped quantities and fulfillment are intentionally not writable through these endpoints; shipping/inventory posting requires a separate transactional workflow.
+
+
+## Production order, work order and shop-floor reporting
+
+- `POST /mom/api/v1/production-orders`: create a draft production order tied to a tenant-owned confirmed/released sales order line and released effective BOM/routing revisions.
+- `GET /mom/api/v1/production-orders`, `GET /production-orders/{productionOrderNo}`: tenant-scoped search/detail.
+- `POST /mom/api/v1/production-orders/{productionOrderNo}/release`: release the production order.
+- `POST /mom/api/v1/work-orders`: create a work order; routing operations are snapshotted into work-order operations and allocated quantity cannot exceed remaining production quantity.
+- `GET /mom/api/v1/work-orders/{workOrderNo}`, `POST /work-orders/{workOrderNo}/release`: detail and release.
+- `POST /mom/api/v1/work-orders/{workOrderNo}/operations/{operationNo}/dispatch`: dispatch in routing sequence; prior operations must be completed or skipped.
+- `POST /mom/api/v1/work-reports`: append an immutable report. Operator identity is taken from authenticated context, not request payload. Tenant-scoped idempotency key rejects reuse with different report content. Operation, work-order and production-order quantities are updated transactionally; order completion is driven by final-operation reports.
+- Permissions: `mom:production-order:add|query|release`, `mom:work-order:add|query|release|dispatch`, `mom:work-report:add`.
+- Scope note: quality inspection, material issue/backflush, WIP transfer between operations, work-center capacity scheduling and production completion inventory posting remain separate implementation tasks. Reports currently represent final-operation good/scrap quantities for completed production totals.

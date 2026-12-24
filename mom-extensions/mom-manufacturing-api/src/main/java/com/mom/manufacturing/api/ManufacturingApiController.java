@@ -71,6 +71,30 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @GetMapping("/production-orders")
+    public MasterPage<com.mom.manufacturing.persistence.production.ProductionOrderReceipt> searchProductionOrders(
+            @RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,
+            @RequestParam(value="pageNum",defaultValue="1") int pageNum,@RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchProductionOrders(keyword,status,pageNum,pageSize);
+    }
+    @PostMapping("/production-orders")
+    public com.mom.manufacturing.persistence.production.ProductionOrderReceipt createProductionOrder(
+            @RequestBody ManufacturingApiService.ProductionOrderRequest request) { return service.createProductionOrder(request); }
+    @GetMapping("/production-orders/{productionOrderNo}")
+    public com.mom.manufacturing.persistence.production.ProductionOrderReceipt findProductionOrder(@PathVariable("productionOrderNo") String no) { return service.findProductionOrder(no); }
+    @PostMapping("/production-orders/{productionOrderNo}/release")
+    public com.mom.manufacturing.persistence.production.ProductionOrderReceipt releaseProductionOrder(@PathVariable("productionOrderNo") String no) { return service.releaseProductionOrder(no); }
+    @PostMapping("/work-orders")
+    public com.mom.manufacturing.persistence.production.WorkOrderReceipt createWorkOrder(@RequestBody ManufacturingApiService.WorkOrderRequest request) { return service.createWorkOrder(request); }
+    @GetMapping("/work-orders/{workOrderNo}")
+    public com.mom.manufacturing.persistence.production.WorkOrderReceipt findWorkOrder(@PathVariable("workOrderNo") String no) { return service.findWorkOrder(no); }
+    @PostMapping("/work-orders/{workOrderNo}/release")
+    public com.mom.manufacturing.persistence.production.WorkOrderReceipt releaseWorkOrder(@PathVariable("workOrderNo") String no) { return service.releaseWorkOrder(no); }
+    @PostMapping("/work-orders/{workOrderNo}/operations/{operationNo}/dispatch")
+    public void dispatchOperation(@PathVariable("workOrderNo") String no,@PathVariable("operationNo") int op) { service.dispatchOperation(no,op); }
+    @PostMapping("/work-reports")
+    public com.mom.manufacturing.persistence.production.WorkReportReceipt reportWork(@RequestBody ManufacturingApiService.WorkReportRequest request) { return service.reportWork(request); }
+
     @GetMapping("/sales-orders")
     public MasterPage<com.mom.manufacturing.persistence.sales.SalesOrderReceipt> searchSalesOrders(@RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,@RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,@RequestParam(value="pageNum",defaultValue="1") int pageNum,@RequestParam(value="pageSize",defaultValue="20") int pageSize) {
         return service.searchSalesOrders(keyword,status,from,to,pageNum,pageSize);

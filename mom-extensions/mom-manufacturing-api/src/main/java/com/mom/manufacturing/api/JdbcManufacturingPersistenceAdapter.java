@@ -6,6 +6,7 @@ import com.mom.manufacturing.persistence.material.*;
 import com.mom.manufacturing.persistence.routing.*;
 import com.mom.manufacturing.persistence.purchasing.*;
 import com.mom.manufacturing.persistence.sales.*;
+import com.mom.manufacturing.persistence.production.*;
 import javax.sql.DataSource;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcPurchaseOrderService purchaseOrders;
     private final JdbcPurchaseReceiptService purchaseReceipts;
     private final JdbcSalesOrderService salesOrders;
+    private final JdbcProductionExecutionService production;
     private final com.mom.manufacturing.persistence.supplier.JdbcSupplierMasterService suppliers;
     private final com.mom.manufacturing.persistence.customer.JdbcCustomerMasterService customers;
 
@@ -43,11 +45,22 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         purchaseOrders = new JdbcPurchaseOrderService(dataSource, idSupplier, clock);
         purchaseReceipts = new JdbcPurchaseReceiptService(dataSource, idSupplier, clock, movements);
         salesOrders = new JdbcSalesOrderService(dataSource,idSupplier,clock);
+        production = new JdbcProductionExecutionService(dataSource,idSupplier,clock);
         suppliers = new com.mom.manufacturing.persistence.supplier.JdbcSupplierMasterService(dataSource, idSupplier);
         customers = new com.mom.manufacturing.persistence.customer.JdbcCustomerMasterService(dataSource,idSupplier);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
+    @Override public ProductionOrderReceipt createProductionOrder(ProductionOrderCommand c) { return production.createProductionOrder(c); }
+    @Override public ProductionOrderReceipt releaseProductionOrder(long tenantId,String no,long actor) { return production.releaseProductionOrder(tenantId,no,actor); }
+    @Override public ProductionOrderReceipt findProductionOrder(long tenantId,String no) { return production.findProductionOrder(tenantId,no); }
+    @Override public MasterPage<ProductionOrderReceipt> searchProductionOrders(long tenantId,String keyword,String status,int pageNum,int pageSize) { return production.searchProductionOrders(tenantId,keyword,status,pageNum,pageSize); }
+    @Override public WorkOrderReceipt createWorkOrder(long tenantId,String po,String no,java.math.BigDecimal qty,String lot,String team,String remark) { return production.createWorkOrder(tenantId,po,no,qty,lot,team,remark); }
+    @Override public WorkOrderReceipt releaseWorkOrder(long tenantId,String no) { return production.releaseWorkOrder(tenantId,no); }
+    @Override public WorkOrderReceipt findWorkOrder(long tenantId,String no) { return production.findWorkOrder(tenantId,no); }
+    @Override public void dispatchOperation(long tenantId,String no,int op) { production.dispatchOperation(tenantId,no,op); }
+    @Override public WorkReportReceipt reportWork(WorkReportCommand c) { return production.report(c); }
+
     @Override public SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { return salesOrders.createDraft(command); }
     @Override public SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { return salesOrders.confirm(tenantId,no); }
     @Override public SalesOrderReceipt releaseSalesOrder(long tenantId,String no) { return salesOrders.release(tenantId,no); }

@@ -396,6 +396,25 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:purchase-receipt:query",permission.get());
     }
 
+    @Test void productionOrderCreationUsesAuthenticatedTenantAndPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.production.ProductionOrderReceipt createProductionOrder(com.mom.manufacturing.persistence.production.ProductionOrderCommand c) {
+                tenant.set(c.tenantId());
+                return new com.mom.manufacturing.persistence.production.ProductionOrderReceipt(1,c.tenantId(),c.productionOrderNo(),
+                    c.salesOrderId(),c.salesOrderLineId(),c.productMaterialCode(),c.plannedQuantity(),java.math.BigDecimal.ZERO,
+                    java.math.BigDecimal.ZERO,"DRAFT",c.plannedStartDate(),c.dueDate(),c.bomId(),c.routingId(),c.lotNo(),c.priorityNo(),c.remark());
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(821,822,0))) {
+            var result=new ManufacturingApiService(port,permission::set).createProductionOrder(
+                new ManufacturingApiService.ProductionOrderRequest("MO-API",1,2,"FG-001",java.math.BigDecimal.ONE,
+                    null,LocalDate.parse("2027-01-01"),3,4,null,5,null));
+            assertEquals("MO-API",result.productionOrderNo());
+        }
+        assertEquals(821L,tenant.get());assertEquals("mom:production-order:add",permission.get());
+    }
+
     @Test void salesOrderCreateUsesAuthenticatedTenantAndAddPermission() {
         AtomicReference<Long> tenant=new AtomicReference<>(); AtomicReference<String> permission=new AtomicReference<>();
         ManufacturingPersistencePort port=new StubPort() {

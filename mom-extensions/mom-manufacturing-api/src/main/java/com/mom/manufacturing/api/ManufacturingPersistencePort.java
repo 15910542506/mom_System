@@ -13,12 +13,24 @@ import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
 import com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand;
 import com.mom.manufacturing.persistence.sales.SalesOrderReceipt;
+import com.mom.manufacturing.persistence.production.*;
+
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default ProductionOrderReceipt createProductionOrder(ProductionOrderCommand command) { throw new UnsupportedOperationException("Production orders are not configured"); }
+    default ProductionOrderReceipt releaseProductionOrder(long tenantId,String no,long actor) { throw new UnsupportedOperationException("Production orders are not configured"); }
+    default ProductionOrderReceipt findProductionOrder(long tenantId,String no) { throw new UnsupportedOperationException("Production orders are not configured"); }
+    default MasterPage<ProductionOrderReceipt> searchProductionOrders(long tenantId,String keyword,String status,int pageNum,int pageSize) { throw new UnsupportedOperationException("Production order search is not configured"); }
+    default WorkOrderReceipt createWorkOrder(long tenantId,String productionOrderNo,String workOrderNo,java.math.BigDecimal quantity,String lotNo,String team,String remark) { throw new UnsupportedOperationException("Work orders are not configured"); }
+    default WorkOrderReceipt releaseWorkOrder(long tenantId,String no) { throw new UnsupportedOperationException("Work orders are not configured"); }
+    default WorkOrderReceipt findWorkOrder(long tenantId,String no) { throw new UnsupportedOperationException("Work orders are not configured"); }
+    default void dispatchOperation(long tenantId,String workOrderNo,int operationNo) { throw new UnsupportedOperationException("Work order dispatch is not configured"); }
+    default WorkReportReceipt reportWork(WorkReportCommand command) { throw new UnsupportedOperationException("Work reporting is not configured"); }
+
     default SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { throw new UnsupportedOperationException("Sales orders are not configured"); }
     default SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
     default SalesOrderReceipt releaseSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
