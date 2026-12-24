@@ -34,7 +34,7 @@ echo "Installing the pinned SnailJob 2.0.2 client required by the RuoYi schedule
 (cd .ci/snail-job && run_maven -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -pl snail-job-client-starter -am -DskipTests install)
 
 echo "Installing RuoYi modules required by MOM runtime integration..."
-(cd framework/ruoyi-vue-plus && MAVEN_CMD=./mvnw run_maven -Djava.version=17 -pl ruoyi-common/ruoyi-common-satoken,ruoyi-common/ruoyi-common-mybatis,ruoyi-modules/ruoyi-system,ruoyi-modules/ruoyi-job,ruoyi-modules/ruoyi-workflow -am -DskipTests install)
+(cd framework/ruoyi-vue-plus && MAVEN_CMD=./mvnw run_maven -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-common/ruoyi-common-satoken,ruoyi-common/ruoyi-common-mybatis,ruoyi-modules/ruoyi-system,ruoyi-modules/ruoyi-job,ruoyi-modules/ruoyi-workflow -am -DskipTests install)
 
 echo "Installing complete MOM runtime integration reactor..."
 run_maven -f mom-extensions/pom.xml -Pruoyi-integration -DskipTests install
