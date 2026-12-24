@@ -201,8 +201,8 @@ public final class JdbcInventoryReservationService {
 
     private static void validateKey(long tenantId, String reservationNo, int lineNo) {
         if (tenantId <= 0) throw new IllegalArgumentException("tenantId must be positive");
-        if (reservationNo == null || reservationNo.isBlank() || reservationNo.length() > 96)
-            throw new IllegalArgumentException("reservationNo is required and must not exceed 96 characters");
+        if (reservationNo == null || reservationNo.isBlank() || reservationNo.length() > 79)
+            throw new IllegalArgumentException("reservationNo is required and must not exceed 79 characters");
         if (lineNo <= 0) throw new IllegalArgumentException("lineNo must be positive");
     }
 

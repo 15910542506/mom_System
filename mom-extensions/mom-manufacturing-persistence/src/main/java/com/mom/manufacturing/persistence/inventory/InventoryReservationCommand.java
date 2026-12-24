@@ -15,7 +15,7 @@ public record InventoryReservationCommand(
         BigDecimal quantity) {
     public InventoryReservationCommand {
         if (tenantId <= 0) throw new IllegalArgumentException("tenantId must be positive");
-        reservationNo = required(reservationNo, "reservationNo", 96);
+        reservationNo = required(reservationNo, "reservationNo", 79);
         sourceDocumentType = required(sourceDocumentType, "sourceDocumentType", 32);
         sourceDocumentNo = required(sourceDocumentNo, "sourceDocumentNo", 96);
         materialCode = required(materialCode, "materialCode", 64);
