@@ -97,7 +97,8 @@ public final class JdbcSalesOrderService {
             jdbc.query("""
                 SELECT material_code,unit_code FROM mom_sales_order_line
                  WHERE tenant_id=? AND sales_order_id=? ORDER BY line_no FOR UPDATE
-                """,rs -> assertMaterialEnabled(tenantId,rs.getString("material_code"),rs.getString("unit_code")),
+                """,(org.springframework.jdbc.core.RowCallbackHandler) rs ->
+                    assertMaterialEnabled(tenantId,rs.getString("material_code"),rs.getString("unit_code")),
                 tenantId,h.id);
             jdbc.update("UPDATE mom_sales_order SET order_status=? WHERE tenant_id=? AND id=? AND order_status=? AND deleted=0",
                     to,tenantId,h.id,from);
