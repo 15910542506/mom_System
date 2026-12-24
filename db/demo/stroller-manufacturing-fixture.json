@@ -1,0 +1,535 @@
+{
+  "schemaVersion": "mom-demo-fixture/1.0",
+  "tenantCode": "DEMO_STROLLER_001",
+  "company": "童悦童车制造有限公司（纯虚构演示企业）",
+  "currency": "CNY",
+  "units": [
+    "件",
+    "套",
+    "kg",
+    "m",
+    "台",
+    "小时"
+  ],
+  "partners": {
+    "customers": [
+      {
+        "code": "CUS-001",
+        "name": "阳光母婴连锁",
+        "region": "华东",
+        "creditDays": 30
+      },
+      {
+        "code": "CUS-002",
+        "name": "优童用品贸易",
+        "region": "华南",
+        "creditDays": 45
+      }
+    ],
+    "suppliers": [
+      {
+        "code": "SUP-001",
+        "name": "华东铝材供应商",
+        "materials": [
+          "MAT-AL-001"
+        ]
+      },
+      {
+        "code": "SUP-002",
+        "name": "安全织物供应商",
+        "materials": [
+          "MAT-TX-001"
+        ]
+      },
+      {
+        "code": "SUP-003",
+        "name": "童车轮组供应商",
+        "materials": [
+          "MAT-WH-001"
+        ]
+      }
+    ]
+  },
+  "materials": [
+    {
+      "code": "MAT-AL-001",
+      "name": "6061铝合金管",
+      "category": "RAW",
+      "unit": "kg",
+      "lotControlled": true,
+      "safetyStock": 500
+    },
+    {
+      "code": "MAT-TX-001",
+      "name": "婴儿座椅环保面料",
+      "category": "RAW",
+      "unit": "m",
+      "lotControlled": true,
+      "safetyStock": 300
+    },
+    {
+      "code": "MAT-WH-001",
+      "name": "静音万向轮组件",
+      "category": "PURCHASED",
+      "unit": "套",
+      "lotControlled": true,
+      "safetyStock": 200
+    },
+    {
+      "code": "MAT-BK-001",
+      "name": "刹车总成",
+      "category": "PURCHASED",
+      "unit": "套",
+      "lotControlled": true,
+      "safetyStock": 150
+    },
+    {
+      "code": "MAT-PK-001",
+      "name": "彩盒包装组件",
+      "category": "PACKAGING",
+      "unit": "套",
+      "lotControlled": true,
+      "safetyStock": 100
+    }
+  ],
+  "products": [
+    {
+      "code": "FG-ST-001",
+      "name": "悦行轻便婴儿推车",
+      "model": "YX-01",
+      "category": "婴儿推车",
+      "unit": "件",
+      "standardCost": 680,
+      "serialControlled": true
+    },
+    {
+      "code": "FG-ST-002",
+      "name": "悦享高景观婴儿推车",
+      "model": "YX-02",
+      "category": "婴儿推车",
+      "unit": "件",
+      "standardCost": 980,
+      "serialControlled": true
+    }
+  ],
+  "bom": [
+    {
+      "product": "FG-ST-001",
+      "version": "A",
+      "items": [
+        {
+          "material": "MAT-AL-001",
+          "qty": 4.2,
+          "unit": "kg"
+        },
+        {
+          "material": "MAT-TX-001",
+          "qty": 1.8,
+          "unit": "m"
+        },
+        {
+          "material": "MAT-WH-001",
+          "qty": 1,
+          "unit": "套"
+        },
+        {
+          "material": "MAT-BK-001",
+          "qty": 1,
+          "unit": "套"
+        },
+        {
+          "material": "MAT-PK-001",
+          "qty": 1,
+          "unit": "套"
+        }
+      ]
+    },
+    {
+      "product": "FG-ST-002",
+      "version": "A",
+      "items": [
+        {
+          "material": "MAT-AL-001",
+          "qty": 5.6,
+          "unit": "kg"
+        },
+        {
+          "material": "MAT-TX-001",
+          "qty": 2.4,
+          "unit": "m"
+        },
+        {
+          "material": "MAT-WH-001",
+          "qty": 1,
+          "unit": "套"
+        },
+        {
+          "material": "MAT-BK-001",
+          "qty": 1,
+          "unit": "套"
+        },
+        {
+          "material": "MAT-PK-001",
+          "qty": 1,
+          "unit": "套"
+        }
+      ]
+    }
+  ],
+  "routings": [
+    {
+      "code": "RT-ST-01",
+      "product": "FG-ST-001",
+      "version": "A",
+      "operations": [
+        {
+          "seq": 10,
+          "name": "管材下料",
+          "workCenter": "WC_CUT_01",
+          "standardMinutes": 4
+        },
+        {
+          "seq": 20,
+          "name": "车架焊接",
+          "workCenter": "WC_WELD_01",
+          "standardMinutes": 12
+        },
+        {
+          "seq": 30,
+          "name": "表面处理",
+          "workCenter": "OUTSOURCE-PAINT",
+          "standardMinutes": 8
+        },
+        {
+          "seq": 40,
+          "name": "整车装配",
+          "workCenter": "LINE_ASSEMBLY",
+          "standardMinutes": 18
+        },
+        {
+          "seq": 50,
+          "name": "成品检验",
+          "workCenter": "WS_QA",
+          "standardMinutes": 6
+        },
+        {
+          "seq": 60,
+          "name": "包装入库",
+          "workCenter": "LINE_PACK",
+          "standardMinutes": 5
+        }
+      ]
+    },
+    {
+      "code": "RT-ST-02",
+      "product": "FG-ST-002",
+      "version": "A",
+      "operations": [
+        {
+          "seq": 10,
+          "name": "管材下料",
+          "workCenter": "WC_CUT_01",
+          "standardMinutes": 5
+        },
+        {
+          "seq": 20,
+          "name": "车架焊接",
+          "workCenter": "WC_WELD_01",
+          "standardMinutes": 15
+        },
+        {
+          "seq": 30,
+          "name": "表面处理",
+          "workCenter": "OUTSOURCE-PAINT",
+          "standardMinutes": 10
+        },
+        {
+          "seq": 40,
+          "name": "整车装配",
+          "workCenter": "LINE_ASSEMBLY",
+          "standardMinutes": 25
+        },
+        {
+          "seq": 50,
+          "name": "成品检验",
+          "workCenter": "WS_QA",
+          "standardMinutes": 8
+        },
+        {
+          "seq": 60,
+          "name": "包装入库",
+          "workCenter": "LINE_PACK",
+          "standardMinutes": 6
+        }
+      ]
+    }
+  ],
+  "inventory": [
+    {
+      "material": "MAT-AL-001",
+      "warehouse": "WH-RAW",
+      "lot": "AL-20261201-01",
+      "qty": 1200
+    },
+    {
+      "material": "MAT-TX-001",
+      "warehouse": "WH-RAW",
+      "lot": "TX-20261203-01",
+      "qty": 600
+    },
+    {
+      "material": "MAT-WH-001",
+      "warehouse": "WH-PART",
+      "lot": "WH-20261202-01",
+      "qty": 320
+    },
+    {
+      "material": "MAT-BK-001",
+      "warehouse": "WH-PART",
+      "lot": "BK-20261202-01",
+      "qty": 260
+    },
+    {
+      "material": "MAT-PK-001",
+      "warehouse": "WH-PACK",
+      "lot": "PK-20261205-01",
+      "qty": 180
+    }
+  ],
+  "equipment": [
+    {
+      "code": "EQ-CUT-001",
+      "name": "数控切管机",
+      "workCenter": "WC_CUT_01",
+      "status": "RUNNING",
+      "criticality": "A",
+      "nextMaintenance": "2027-01-05"
+    },
+    {
+      "code": "EQ-WELD-001",
+      "name": "车架焊接机器人",
+      "workCenter": "WC_WELD_01",
+      "status": "RUNNING",
+      "criticality": "A",
+      "nextMaintenance": "2027-01-03"
+    },
+    {
+      "code": "EQ-ASM-001",
+      "name": "总装扭矩检测台",
+      "workCenter": "LINE_ASSEMBLY",
+      "status": "RUNNING",
+      "criticality": "B",
+      "nextMaintenance": "2027-01-10"
+    }
+  ],
+  "productionOrders": [
+    {
+      "code": "SO-202612-001",
+      "customer": "CUS-001",
+      "product": "FG-ST-001",
+      "qty": 300,
+      "dueDate": "2027-01-15",
+      "status": "RELEASED"
+    },
+    {
+      "code": "SO-202612-002",
+      "customer": "CUS-002",
+      "product": "FG-ST-002",
+      "qty": 120,
+      "dueDate": "2027-01-20",
+      "status": "CONFIRMED"
+    }
+  ],
+  "workOrders": [
+    {
+      "code": "WO-20261224-001",
+      "salesOrder": "SO-202612-001",
+      "product": "FG-ST-001",
+      "plannedQty": 100,
+      "completedQty": 42,
+      "scrapQty": 2,
+      "status": "IN_PROGRESS",
+      "lot": "LOT-ST-001"
+    },
+    {
+      "code": "WO-20261224-002",
+      "salesOrder": "SO-202612-002",
+      "product": "FG-ST-002",
+      "plannedQty": 60,
+      "completedQty": 0,
+      "scrapQty": 0,
+      "status": "RELEASED",
+      "lot": "LOT-ST-002"
+    }
+  ],
+  "reporting": [
+    {
+      "workOrder": "WO-20261224-001",
+      "operation": 10,
+      "goodQty": 100,
+      "scrapQty": 1,
+      "operator": "demo.operator.01",
+      "shift": "DAY"
+    },
+    {
+      "workOrder": "WO-20261224-001",
+      "operation": 20,
+      "goodQty": 98,
+      "scrapQty": 1,
+      "operator": "demo.operator.02",
+      "shift": "DAY"
+    },
+    {
+      "workOrder": "WO-20261224-001",
+      "operation": 40,
+      "goodQty": 42,
+      "scrapQty": 0,
+      "operator": "demo.operator.03",
+      "shift": "DAY"
+    }
+  ],
+  "quality": [
+    {
+      "inspection": "IQC-202612-001",
+      "type": "INCOMING",
+      "lot": "AL-20261201-01",
+      "sampleQty": 32,
+      "passed": 31,
+      "failed": 1,
+      "defect": "表面划伤"
+    },
+    {
+      "inspection": "IPQC-202612-001",
+      "type": "PROCESS",
+      "workOrder": "WO-20261224-001",
+      "operation": 20,
+      "sampleQty": 20,
+      "passed": 19,
+      "failed": 1,
+      "defect": "焊缝外观不合格"
+    },
+    {
+      "inspection": "FQC-202612-001",
+      "type": "FINAL",
+      "workOrder": "WO-20261224-001",
+      "sampleQty": 10,
+      "passed": 9,
+      "failed": 1,
+      "defect": "刹车回弹力超差"
+    }
+  ],
+  "nonconformance": [
+    {
+      "code": "NCR-202612-001",
+      "source": "FQC-202612-001",
+      "disposition": "REWORK",
+      "status": "OPEN",
+      "owner": "quality.lead"
+    },
+    {
+      "code": "NCR-202612-002",
+      "source": "IQC-202612-001",
+      "disposition": "RETURN_TO_SUPPLIER",
+      "status": "CLOSED",
+      "owner": "purchasing.lead"
+    }
+  ],
+  "maintenance": [
+    {
+      "code": "PM-202701-001",
+      "equipment": "EQ-WELD-001",
+      "type": "PREVENTIVE",
+      "plannedDate": "2027-01-03",
+      "checklist": [
+        "安全防护检查",
+        "焊枪清洁",
+        "冷却系统检查",
+        "精度校验"
+      ],
+      "status": "PLANNED"
+    },
+    {
+      "code": "CM-202612-001",
+      "equipment": "EQ-ASM-001",
+      "type": "CORRECTIVE",
+      "fault": "扭矩传感器漂移",
+      "priority": "HIGH",
+      "status": "CLOSED"
+    }
+  ],
+  "traceability": {
+    "finishedSerial": "ST-YX01-20261224-000042",
+    "workOrder": "WO-20261224-001",
+    "materialLots": [
+      "AL-20261201-01",
+      "TX-20261203-01",
+      "WH-20261202-01",
+      "BK-20261202-01",
+      "PK-20261205-01"
+    ],
+    "equipment": [
+      "EQ-CUT-001",
+      "EQ-WELD-001",
+      "EQ-ASM-001"
+    ],
+    "qualityRecords": [
+      "IPQC-202612-001",
+      "FQC-202612-001"
+    ]
+  },
+  "workflowScenarios": [
+    {
+      "code": "WF-PROD-RELEASE",
+      "name": "生产工单下达审批",
+      "steps": [
+        "班组长提交",
+        "生产主管审批",
+        "计划员确认"
+      ],
+      "expected": "APPROVED"
+    },
+    {
+      "code": "WF-NCR-REWORK",
+      "name": "不合格品返工审批",
+      "steps": [
+        "检验员发起",
+        "质量主管审批",
+        "生产主管接收"
+      ],
+      "expected": "APPROVED"
+    },
+    {
+      "code": "WF-EQUIP-REPAIR",
+      "name": "设备维修申请",
+      "steps": [
+        "操作员报修",
+        "设备主管派工",
+        "维修员完工",
+        "生产确认"
+      ],
+      "expected": "COMPLETED"
+    }
+  ],
+  "biExpected": {
+    "orderQty": 420,
+    "workOrderPlannedQty": 160,
+    "reportedGoodQty": 240,
+    "reportedScrapQty": 2,
+    "qualitySampleQty": 62,
+    "qualityPassedQty": 59,
+    "qualityFailedQty": 3,
+    "equipmentCount": 3,
+    "openNcrCount": 1
+  },
+  "validationCases": [
+    "租户隔离：第二租户不得读取本租户任何主数据、工单、质量或追溯数据",
+    "组织权限：总装A班用户不能查看车架加工车间非授权数据",
+    "物料齐套：根据BOM和库存计算两种产品的齐套情况",
+    "工单执行：下料→焊接→表面处理→装配→检验→包装，校验工序前后置与数量平衡",
+    "质量闭环：来料/过程/完工检验，不合格评审、返工与复检",
+    "设备闭环：点检、预防保养、故障报修、维修验收",
+    "追溯：成品序列号反查工单、材料批次、人员、设备和检验记录",
+    "工作流：审批、转办、委托、加签、驳回、撤销和审计",
+    "BI：订单交付、工单进度、一次合格率、报废率、设备可用率"
+  ]
+}
