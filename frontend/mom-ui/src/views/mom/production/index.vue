@@ -115,7 +115,7 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { calculateMomMrp, createMomProductionOrder, createMomWorkOrder, dispatchMomOperation, findMomSalesOrder, getMomWorkOrderProgress, listMomEffectiveBoms, listMomEffectiveRoutings, listMomProductionOrders, listMomSalesOrders, listMomWorkOrders, releaseMomProductionOrder, releaseMomWorkOrder, reportMomWork } from '@/api/mom/master';
+import { createMomProductionOrder, createMomWorkOrder, dispatchMomOperation, findMomSalesOrder, getMomWorkOrderProgress, listMomEffectiveBoms, listMomEffectiveRoutings, listMomProductionOrders, listMomSalesOrders, listMomWorkOrders, releaseMomProductionOrder, releaseMomWorkOrder, reportMomWork } from '@/api/mom/master';
 const loading=ref(false),saving=ref(false),salesLoading=ref(false),workLoading=ref(false);
 const orders=ref<Record<string,any>[]>([]),salesOrders=ref<Record<string,any>[]>([]),salesLines=ref<Record<string,any>[]>([]),boms=ref<Record<string,any>[]>([]),routings=ref<Record<string,any>[]>([]);
 const workOrders=ref<Record<string,any>[]>([]),progress=ref<Record<string,any>|null>(null);
