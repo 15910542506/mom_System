@@ -17,6 +17,26 @@
 
 ## 获取完整源码
 
+> **重要：不要使用 GitHub 页面上的 `Code → Download ZIP` 获取完整项目。** 该 ZIP 不包含 Git Submodule 的实际源码，前端 `frontend/plus-ui` 和后端框架 `framework/ruoyi-vue-plus` 会缺失，下载后无法完整构建。
+
+推荐方式（需要安装 Git）：
+
+```bash
+git clone --branch develop --recurse-submodules https://github.com/15910542506/mom_System.git
+cd mom_System
+git submodule status --recursive
+```
+
+如果希望下载 ZIP，请使用本仓库 Actions 自动生成的 **Complete Source Bundle**，它会将固定版本的两个子模块源码一并打包：
+
+1. 打开 GitHub 仓库的 **Actions → MOM Complete Source Bundle**。
+2. 选择最新成功的运行记录（对应 `develop` 提交）。
+3. 在页面底部 **Artifacts** 下载 `mom-System-complete-source-<commit>`。
+4. 解压后即可看到完整的前端、后端、数据库和文档源码。
+
+该完整源码包由 `develop` 分支的 CI 自动生成，保留本次提交固定的子模块内容；普通 GitHub 自动生成的 Source code ZIP 不具备此能力。
+
+
 本项目通过 Git Submodule 固定上游源码版本，保留上游独立历史和许可证。首次克隆请使用：
 
 ```bash
