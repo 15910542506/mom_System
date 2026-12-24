@@ -2,7 +2,27 @@
 
 ## Scope
 
-The `mom-manufacturing-api` module exposes a narrow Spring MVC application boundary for inventory reservation and manufacturing routing. It is deliberately separate from the persistence and security cores and targets Java 17.
+The `mom-manufacturing-api` module exposes a narrow Spring MVC application boundary for inventory reservation and manufacturing routing. It targets Java 17 and is enabled only through explicit host configuration.
+
+## Explicit host wiring
+
+Import both configurations from the host application:
+
+```java
+@Import({
+    com.mom.platform.ruoyi.MomRuoYiIntegrationConfiguration.class,
+    com.mom.manufacturing.api.ManufacturingApiConfiguration.class
+})
+```
+
+Before enabling the manufacturing API configuration, the host must provide:
+
+- The production `DataSource` used by the V009 manufacturing schema.
+- A bean named `momManufacturingIdSupplier` of type `LongSupplier`, backed by the host's durable, collision-safe ID strategy. Do not use an in-memory counter.
+- A `Clock` bean (normally UTC).
+- The RuoYi integration supplies `ManufacturingPermissionChecker` through `StpUtil.checkPermission`; do not replace it with an allow-all implementation.
+
+There is deliberately no fallback ID generator, default DataSource, or permissive permission checker. Missing dependencies prevent application startup rather than silently weakening persistence or authorization. Ensure component scanning does not register duplicate controller instances.
 
 ## Endpoints
 
@@ -15,12 +35,10 @@ The `mom-manufacturing-api` module exposes a narrow Spring MVC application bound
 
 ## Security contract
 
-Each endpoint also calls a mandatory `ManufacturingPermissionChecker` before reaching persistence. The RuoYi adapter supplies this through `StpUtil.checkPermission`; permission keys are `mom:inventory:reservation:add`, `mom:inventory:reservation:release`, `mom:inventory:reservation:consume`, `mom:routing:add`, `mom:routing:release`, and `mom:routing:query`. The host IAM must assign these permissions deliberately; missing permissions deny access.
+Each endpoint calls a mandatory `ManufacturingPermissionChecker` before persistence. The RuoYi adapter uses `StpUtil.checkPermission`; permission keys are `mom:inventory:reservation:add`, `mom:inventory:reservation:release`, `mom:inventory:reservation:consume`, `mom:routing:add`, `mom:routing:release`, and `mom:routing:query`. The host IAM must assign these permissions deliberately.
 
-The application service never accepts tenant ID or actor user ID from request DTOs. It derives tenant and actor identity exclusively from the authenticated `TenantContext`. Calls without a context fail closed with a 403-class exception. The RuoYi integration module supplies the Sa-Token permission adapter and registers `TenantContextInterceptor` on `/mom/**` and `/workflow/**` after authentication and membership validation.
-
-The persistence adapter requires a host-supplied durable ID generator and `DataSource`; it does not invent IDs or silently select an in-memory generator. The host must instantiate `JdbcManufacturingPersistenceAdapter` and wire it as `ManufacturingPersistencePort`, then wire `ManufacturingApiService`. This module does not claim to be auto-registered by the upstream RuoYi application.
+Tenant ID and actor user ID are never accepted from request DTOs. They are derived exclusively from authenticated `TenantContext`. Calls without context fail closed. RuoYi registers `TenantContextInterceptor` on `/mom/**` and `/workflow/**`.
 
 ## Limitations
 
-This first API slice covers single-line, single-warehouse reservations and routing revision lifecycle only. It does not yet expose BOM authoring, substitute management, material master, warehouse, inventory receipt/issue/transfer/counting, batch reservation, work-order dispatch, or organization-scoped plant/work-center authorization. Do not expose these endpoints in production until the host application has imported the RuoYi integration configuration, supplied a durable ID generator, provisioned the listed permissions, and run authenticated MockMvc/MySQL integration tests.
+This API slice covers single-line, single-warehouse reservations and routing revision lifecycle only. It does not expose BOM authoring, substitute management, material master, warehouse, inventory receipt/issue/transfer/counting, batch reservation, work-order dispatch, or organization-scoped plant/work-center authorization. Do not expose these endpoints in production until permissions are provisioned and authenticated MockMvc/MySQL integration tests pass.
