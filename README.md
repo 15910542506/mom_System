@@ -96,6 +96,7 @@ git submodule status --recursive
 ## 文档
 
 - [前后端分离部署、启动与打包指南](docs/deployment-frontend-backend.md)
+- [源码完整性审计与待补齐清单](docs/completeness-audit.md)
 - [总体架构](docs/architecture.md)
 - [开发路线图与验收标准](docs/roadmap.md)
 - [工程基线与上游接入记录](docs/engineering-baseline.md)
