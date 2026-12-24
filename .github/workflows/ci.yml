@@ -286,6 +286,22 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM (SELECT b.material_code,b.warehouse_code FROM mom_inventory_balance b LEFT JOIN mom_inventory_lot_balance l ON l.tenant_id=b.tenant_id AND l.material_code=b.material_code AND l.warehouse_code=b.warehouse_code WHERE b.tenant_id=990000000000000001 AND b.material_code IN ('MAT-AL-001','MAT-TX-001','MAT-WH-001','MAT-BK-001','MAT-PK-001','FG-ST-001') GROUP BY b.material_code,b.warehouse_code,b.on_hand_quantity HAVING COALESCE(SUM(l.on_hand_quantity),0)<>b.on_hand_quantity) mismatched")" = "0"
           echo "RuoYi base schema, Warm-Flow, MOM V001-V006 and V009-V023 manufacturing, inventory, purchasing, production, quality, finished-goods and shipment schemas plus V024-V025 stroller lot and closed-loop fixtures, protected API docs menu and stroller demo tenant applied successfully on MySQL 8"
           
+  mom-reactor:
+    name: MOM backend reactor build (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: mom-extensions/**/pom.xml
+      - name: Build all standalone MOM modules in one Maven reactor
+        run: mvn -B -U -f mom-extensions/pom.xml test
+
   manufacturing-core:
     name: Manufacturing BOM and routing domain tests (JDK 17)
     runs-on: ubuntu-latest
