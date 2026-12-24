@@ -1,19 +1,16 @@
-param(
-    [int]$MaxAttempts = 4
-)
 $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "../..")).Path
 Set-Location $repoRoot
 
 function Invoke-Maven([string[]]$Arguments) {
-    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
         & mvn @Arguments
         if ($LASTEXITCODE -eq 0) { return }
-        if ($attempt -eq $MaxAttempts) {
-            throw "Maven failed after $MaxAttempts attempts: mvn $($Arguments -join ' ')"
+        if ($attempt -eq 5) {
+            throw "Maven failed after $attempt attempts: mvn $($Arguments -join ' ')"
         }
         $delay = 10 * $attempt
-        Write-Warning "Maven failed (often transient repository throttling). Retrying in $delay seconds, attempt $attempt/$MaxAttempts."
+        Write-Warning "Maven failed; retrying in $delay seconds (attempt $attempt/5). Check the first failure for non-network errors."
         Start-Sleep -Seconds $delay
     }
 }
@@ -21,23 +18,15 @@ function Invoke-Maven([string[]]$Arguments) {
 $java = (java -version 2>&1 | Select-Object -First 1).ToString()
 if ($java -notmatch '17\.') { throw "JDK 17 is required. Current Java: $java" }
 
-$modules = @(
-    @{ Pom = "mom-extensions/mom-license/pom.xml"; Goal = "test" },
-    @{ Pom = "mom-extensions/mom-platform-security/pom.xml"; Goal = "test" },
-    @{ Pom = "mom-extensions/mom-manufacturing-core/pom.xml"; Goal = "test" },
-    @{ Pom = "mom-extensions/mom-manufacturing-core/pom.xml"; Goal = "-DskipTests install" },
-    @{ Pom = "mom-extensions/mom-manufacturing-persistence/pom.xml"; Goal = "test" },
-    @{ Pom = "mom-extensions/mom-platform-security/pom.xml"; Goal = "-DskipTests install" },
-    @{ Pom = "mom-extensions/mom-manufacturing-persistence/pom.xml"; Goal = "-DskipTests install" },
-    @{ Pom = "mom-extensions/mom-manufacturing-api/pom.xml"; Goal = "test" },
-    @{ Pom = "mom-extensions/mom-manufacturing-api/pom.xml"; Goal = "-DskipTests install" }
-)
-
-foreach ($module in $modules) {
-    Write-Host "Building $($module.Pom) $($module.Goal)" -ForegroundColor Cyan
-    $args = @("-B", "-U", "-Dmaven.wagon.http.retryHandler.count=5", "-f", $module.Pom) + ($module.Goal -split ' ')
-    Invoke-Maven $args
+if (-not (Test-Path "mom-extensions/pom.xml")) {
+    throw "MOM Maven reactor pom.xml is missing. Ensure you have the latest develop source."
 }
 
-Write-Host "MOM standalone modules compiled and tested." -ForegroundColor Green
-Write-Warning "This does NOT build the complete RuoYi Admin executable JAR or prove backend startup/login. The full host remains a separate Java 17 release gate."
+Write-Host "Testing MOM backend modules in a single Maven reactor..." -ForegroundColor Cyan
+Invoke-Maven @("-B", "-U", "-Dmaven.wagon.http.retryHandler.count=5", "-f", "mom-extensions/pom.xml", "test")
+
+Write-Host "Packaging MOM backend modules..." -ForegroundColor Cyan
+Invoke-Maven @("-B", "-U", "-Dmaven.wagon.http.retryHandler.count=5", "-f", "mom-extensions/pom.xml", "-DskipTests", "package")
+
+Write-Host "MOM standalone module reactor tests and package succeeded." -ForegroundColor Green
+Write-Warning "This does NOT build the complete RuoYi Admin executable JAR or prove backend startup/login. RuoYi integration modules require the pinned host dependencies and are built separately after the host reactor is installed."
