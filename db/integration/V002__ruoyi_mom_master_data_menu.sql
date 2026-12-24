@@ -47,7 +47,10 @@ VALUES
 (990000000000000314,'库存流水查询',990000000000000305,1,'','','','N','0','F','0','0','mom:inventory:transaction:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存流水查询权限'),
 (990000000000000316,'新增采购订单',990000000000000315,1,'','','','N','0','F','0','0','mom:purchase-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单新增权限'),
 (990000000000000317,'发布采购订单',990000000000000315,2,'','','','N','0','F','0','0','mom:purchase-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购订单发布权限'),
-(990000000000000319,'采购收货过账',990000000000000318,1,'','','','N','0','F','0','0','mom:purchase-receipt:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货过账权限')
+(990000000000000319,'采购收货过账',990000000000000318,1,'','','','N','0','F','0','0','mom:purchase-receipt:post','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货过账权限'),
+(990000000000000320,'库存领用',990000000000000305,2,'','','','N','0','F','0','0','mom:inventory:issue:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM手工库存领用权限'),
+(990000000000000321,'库存退回',990000000000000305,3,'','','','N','0','F','0','0','mom:inventory:return:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM手工库存退回权限'),
+(990000000000000322,'库存调整',990000000000000305,4,'','','','N','0','F','0','0','mom:inventory:adjustment:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM库存盘点调整权限')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
  menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
