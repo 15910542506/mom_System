@@ -180,6 +180,26 @@ class ManufacturingApiServiceTest {
         assertEquals(77L, captured.get().actorUserId());
         assertEquals("mom:inventory:receipt:add", permission.get());
     }
+    @Test void lotAwareInventoryMovementPassesLotAndAuthenticatedIdentity() {
+        AtomicReference<InventoryMovementCommand> captured=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) {
+                captured.set(command);
+                return null;
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(501,601,0))) {
+            var request=new ManufacturingApiService.InventoryMovementRequest("LOT-RCV-1","LOT-IDEM-1","FRAME","WH1",
+                InventoryMovementCommand.Type.RECEIPT,BigDecimal.TEN,"PURCHASE_RECEIPT","PR-LOT-1","lot receipt","LOT-A");
+            new ManufacturingApiService(port,permission::set).postInventoryMovement(request);
+        }
+        assertEquals("LOT-A",captured.get().lotNo());
+        assertEquals(501L,captured.get().tenantId());
+        assertEquals(601L,captured.get().actorUserId());
+        assertEquals("mom:inventory:receipt:add",permission.get());
+    }
+
     @Test void inventoryMovementFailsClosedWithoutTenantContext() {
         var request = new ManufacturingApiService.InventoryMovementRequest("RCV-API-2", "IDEMP-API-2",
                 "STROLLER-FRAME", "WH-MAIN", InventoryMovementCommand.Type.RECEIPT,
@@ -528,6 +548,29 @@ class ManufacturingApiServiceTest {
         }
         assertEquals(703L,tenant.get());
         assertEquals("mom:customer:add",permission.get());
+    }
+
+    @Test void workOrderMaterialRequestUsesAuthenticatedActorTenantAndDedicatedPermission() {
+        AtomicReference<com.mom.manufacturing.persistence.inventory.WorkOrderMaterialRequestCommand> captured=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt
+                    createWorkOrderMaterialRequest(com.mom.manufacturing.persistence.inventory.WorkOrderMaterialRequestCommand command) {
+                captured.set(command);
+                return new com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt(command.requestNo(),"DRAFT",command.lines().size());
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(701,702,0))) {
+            var request=new ManufacturingApiService.WorkOrderMaterialRequest("MR-API-1",
+                com.mom.manufacturing.persistence.inventory.WorkOrderMaterialRequestCommand.RequestType.ISSUE,
+                "WO-API-1",20,List.of(new ManufacturingApiService.MaterialRequestLine(10,"FRAME","WH1","LOT-A",BigDecimal.ONE,null)),null);
+            var receipt=new ManufacturingApiService(port,permission::set).createWorkOrderMaterialRequest(request);
+            assertEquals("MR-API-1",receipt.requestNo());
+        }
+        assertEquals(701L,captured.get().tenantId());
+        assertEquals(702L,captured.get().requestedBy());
+        assertEquals("LOT-A",captured.get().lines().get(0).lotNo());
+        assertEquals("mom:work-order-material:add",permission.get());
     }
 
     private static class StubPort implements ManufacturingPersistencePort {
