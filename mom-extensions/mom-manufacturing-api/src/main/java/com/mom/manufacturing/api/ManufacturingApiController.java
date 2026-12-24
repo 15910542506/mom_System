@@ -116,6 +116,17 @@ public final class ManufacturingApiController {
     @GetMapping("/purchase-orders/{purchaseOrderNo}")
     public com.mom.manufacturing.persistence.purchasing.PurchaseOrderReceipt findPurchaseOrder(
             @PathVariable("purchaseOrderNo") String no) { return service.findPurchaseOrder(no); }
+    @GetMapping("/purchase-receipts")
+    public MasterPage<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt> searchPurchaseReceipts(
+            @RequestParam(value="purchaseOrderNo",required=false) String purchaseOrderNo,
+            @RequestParam(value="status",required=false) String status,
+            @RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) java.time.Instant from,
+            @RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE_TIME) java.time.Instant to,
+            @RequestParam(value="pageNum",defaultValue="1") int pageNum,
+            @RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchPurchaseReceipts(purchaseOrderNo,status,from,to,pageNum,pageSize);
+    }
+
     @PostMapping("/purchase-receipts")
     public com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt postPurchaseReceipt(
             @RequestBody ManufacturingApiService.PurchaseReceiptRequest request) {

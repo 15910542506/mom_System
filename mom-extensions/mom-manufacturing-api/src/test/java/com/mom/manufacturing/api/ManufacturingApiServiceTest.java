@@ -376,6 +376,26 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:purchase-order:query",permission.get());
     }
 
+    @Test void purchaseReceiptSearchUsesAuthenticatedTenantAndQueryPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public MasterPage<com.mom.manufacturing.persistence.purchasing.PurchaseReceiptReceipt> searchPurchaseReceipts(
+                    long tenantId,String purchaseOrderNo,String status,java.time.Instant from,java.time.Instant to,int pageNum,int pageSize) {
+                tenant.set(tenantId);
+                assertEquals("PO-RECEIPT",purchaseOrderNo);
+                assertEquals("POSTED",status);
+                return new MasterPage<>(List.of(),0,pageNum,pageSize);
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(991,992,0))) {
+            new ManufacturingApiService(port,permission::set).searchPurchaseReceipts("PO-RECEIPT","POSTED",
+                    java.time.Instant.parse("2026-12-24T00:00:00Z"),null,1,20);
+        }
+        assertEquals(991L,tenant.get());
+        assertEquals("mom:purchase-receipt:query",permission.get());
+    }
+
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
