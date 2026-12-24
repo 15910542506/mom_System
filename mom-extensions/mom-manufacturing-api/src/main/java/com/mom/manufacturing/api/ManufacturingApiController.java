@@ -74,6 +74,22 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @GetMapping("/quality/plans")
+    public List<com.mom.manufacturing.persistence.quality.QualityPlanReceipt> searchQualityPlans(
+            @RequestParam(value="keyword",required=false) String keyword,
+            @RequestParam(value="status",required=false) String status,
+            @RequestParam(value="limit",defaultValue="100") int limit) {
+        return service.searchQualityPlans(keyword,status,limit);
+    }
+    @PostMapping("/quality/plans/drafts")
+    public com.mom.manufacturing.persistence.quality.QualityPlanReceipt createQualityPlanDraft(
+            @RequestBody ManufacturingApiService.QualityPlanDraftRequest request) {
+        return service.createQualityPlanDraft(request);
+    }
+    @PostMapping("/quality/plans/{planId}/release")
+    public com.mom.manufacturing.persistence.quality.QualityPlanReceipt releaseQualityPlan(
+            @PathVariable("planId") long planId) { return service.releaseQualityPlan(planId); }
+
     @PostMapping("/quality/inspection-lots")
     public com.mom.manufacturing.persistence.quality.InspectionLotReceipt createInspectionLot(
             @RequestBody ManufacturingApiService.InspectionLotRequest request) { return service.createInspectionLot(request); }
