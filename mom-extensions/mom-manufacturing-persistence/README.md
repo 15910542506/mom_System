@@ -9,7 +9,7 @@ JDBC persistence adapter for V009 manufacturing/inventory and V011 purchasing sc
 - \`mom_purchase_receipt\` / \`mom_purchase_receipt_line\`: receiving evidence, accepted/rejected split, tenant-scoped idempotency key, and optional unique link to the immutable inventory transaction.
 - Accepted receiving quantity is designed to post a \`RECEIPT\` inventory movement in the same host transaction. The schema does not post stock itself. Production APIs must lock order and line rows, validate remaining quantity, post inventory movement, and update receipt/order statuses atomically.
 
-`JdbcSupplierMasterService` implements tenant-scoped supplier lookup, create/update, enable/disable and escaped keyword pagination. Its H2 suite covers tenant isolation, deleted rows, validation and pagination. Purchase-order lifecycle persistence and public API wiring remain separate work items.
+`JdbcSupplierMasterService` implements tenant-scoped supplier lookup, create/update, enable/disable and escaped keyword pagination. Its H2 suite covers tenant isolation, deleted rows, validation and pagination. `JdbcPurchaseOrderService` now creates tenant-scoped drafts with validated supplier/material/warehouse references, calculates line/header totals, releases only non-empty drafts, locks the order row, and records approver/time. H2 tests cover totals, state transitions, disabled master data, tenant scoping and invalid inputs. Purchase receiving, purchase-order update/cancel/list endpoints, and host API wiring remain separate work items.
 
 ## Demo data (V012)
 
