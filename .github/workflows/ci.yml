@@ -141,6 +141,46 @@ jobs:
         working-directory: frontend/plus-ui
         run: pnpm build
 
+  migration-smoke:
+    name: MySQL 8 migration smoke test
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4.4
+        env:
+          MYSQL_DATABASE: mom_migration_it
+          MYSQL_ROOT_PASSWORD: root-migration-test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot-migration-test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout pinned submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install MySQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mysql-client
+      - name: Apply pinned Warm-Flow and MOM migrations
+        env:
+          MYSQL_PWD: root-migration-test
+        run: |
+          mysql --host=127.0.0.1 --user=root mom_migration_it < framework/ruoyi-vue-plus/script/sql/ry_workflow.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V001__mom_platform_base.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V002__warm_flow_tenant_extension.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V003__warm_flow_global_catalogs.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V004__workflow_action_audit.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V005__workflow_instance_action_audit.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V006__workflow_start_action_audit.sql
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('mom_tenant','mom_org','mom_user_tenant','flow_definition','flow_task','flow_instance','flow_instance_biz_ext','flow_category','flow_spel','mom_wf_action_log','mom_wf_start_action_log')")" = "11"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mom_wf_action_log' AND column_name IN ('task_id','instance_id','tenant_id','trace_id')")" = "4"
+          echo "Pinned Warm-Flow schema and MOM V001-V006 migrations applied successfully on MySQL 8"
+          
   license:
     name: Offline License verification tests (JDK 17)
     runs-on: ubuntu-latest
