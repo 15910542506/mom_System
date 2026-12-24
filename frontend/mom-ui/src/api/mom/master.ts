@@ -82,3 +82,32 @@ export const releaseMomRouting = (routingId: number) =>
 
 export const calculateMomMrp = (data: { parentMaterialCode: string; productionQuantity: number; productionDate: string; scale: number }) =>
   request({ url: `${base}/mrp/material-requirements/calculate`, method: 'post', data });
+
+export const listMomSalesOrders = (params: { keyword?: string; status?: string; pageNum: number; pageSize: number }) =>
+  request({ url: `${base}/sales-orders`, method: 'get', params });
+export const findMomSalesOrder = (salesOrderNo: string) =>
+  request({ url: `${base}/sales-orders/${encodeURIComponent(salesOrderNo)}`, method: 'get' });
+
+export const listMomProductionOrders = (params: { keyword?: string; status?: string; pageNum: number; pageSize: number }) =>
+  request({ url: `${base}/production-orders`, method: 'get', params });
+export const createMomProductionOrder = (data: Record<string, any>) =>
+  request({ url: `${base}/production-orders`, method: 'post', data });
+export const releaseMomProductionOrder = (productionOrderNo: string) =>
+  request({ url: `${base}/production-orders/${encodeURIComponent(productionOrderNo)}/release`, method: 'post' });
+
+export const listMomWorkOrders = (params: { keyword?: string; status?: string; productionOrderNo?: string; pageNum: number; pageSize: number }) =>
+  request({ url: `${base}/work-orders`, method: 'get', params });
+export const createMomWorkOrder = (data: Record<string, any>) =>
+  request({ url: `${base}/work-orders`, method: 'post', data });
+export const releaseMomWorkOrder = (workOrderNo: string) =>
+  request({ url: `${base}/work-orders/${encodeURIComponent(workOrderNo)}/release`, method: 'post' });
+export const dispatchMomOperation = (workOrderNo: string, operationNo: number) =>
+  request({ url: `${base}/work-orders/${encodeURIComponent(workOrderNo)}/operations/${operationNo}/dispatch`, method: 'post' });
+export const getMomWorkOrderProgress = (workOrderNo: string) =>
+  request({ url: `${base}/work-orders/${encodeURIComponent(workOrderNo)}/progress`, method: 'get' });
+export const listMomWorkReports = (workOrderNo: string, params: { operationNo?: number; limit?: number } = {}) =>
+  request({ url: `${base}/work-orders/${encodeURIComponent(workOrderNo)}/reports`, method: 'get', params });
+export const reportMomWork = (data: Record<string, any>) =>
+  request({ url: `${base}/work-reports`, method: 'post', data });
+export const listMomProductionTrace = (workOrderNo: string, limit = 50) =>
+  request({ url: `${base}/production-trace/work-orders/${encodeURIComponent(workOrderNo)}`, method: 'get', params: { limit } });
