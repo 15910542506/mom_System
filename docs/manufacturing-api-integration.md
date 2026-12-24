@@ -71,7 +71,7 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - Trace query permission: `mom:production-trace:query`. Trace event actor identity is taken from the authenticated user; tenant and source references are checked by tenant-composite foreign keys.
 - Query permissions: `mom:work-report:query` for report history and `mom:work-order:query` for progress. Both derive tenant identity from the authenticated request; no tenant ID is accepted from query parameters.
 - Permissions: `mom:production-order:add|query|release`, `mom:work-order:add|query|release|dispatch`, `mom:work-report:add`.
-- Scope note: quality inspection, material issue/backflush, WIP transfer between operations, work-center capacity scheduling and production completion inventory posting remain separate implementation tasks. Reports currently represent final-operation good/scrap quantities for completed production totals.
+- Scope note: work-order material issue/return/supplement and WIP transfer endpoints are now exposed below. Quality rework automation, finished-goods receipt, sales shipment posting, work-center capacity scheduling and host-level authenticated end-to-end verification remain separate release gates.
 
 
 ## Material requirements planning (MRP)
@@ -92,3 +92,21 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - `GET /mom/api/v1/quality/nonconformances/{ncrNo}`, `POST /quality/nonconformances/{ncrNo}/disposition`, `POST /quality/nonconformances/{ncrNo}/close`: query, record disposition and close NCR with append-only disposition history.
 - Permissions: `mom:quality:lot:add|query`, `mom:quality:result:add`, `mom:quality:ncr:query|disposition|close`.
 - Important boundary: disposition is recorded and audited, but REWORK/REJECT/RETURN_TO_SUPPLIER does not yet automatically post inventory movements, supplier returns or rework work orders. Quality records do not silently change stock balances.
+
+
+## Work-order material issue, return and supplement
+
+- `POST /mom/api/v1/work-order-material-requests`: create a request with `requestNo`, `requestType` (`ISSUE`, `RETURN`, `SUPPLEMENT`), `workOrderNo`, `operationNo`, and `lines[]` containing `lineNo`, `materialCode`, `warehouseCode`, `lotNo`, positive `quantity` and optional `remark`. Tenant and requester identity are always taken from the authenticated context.
+- `POST /mom/api/v1/work-order-material-requests/{requestNo}/approve-supplement`: approve the complete supplement request with a mandatory reason. Approval identity is server-derived.
+- `POST /mom/api/v1/work-order-material-requests/{requestNo}/post`: atomically post all lines. ISSUE/SUPPLEMENT decrease aggregate and lot stock and append ISSUE ledger rows; RETURN increases both and appends RETURN ledger rows. Any line failure rolls back the entire request.
+- ISSUE quantity is checked against the work order's BOM allowance and available stock after reservations/safety stock. SUPPLEMENT cannot post before approval. RETURN cannot exceed the net quantity issued for the same work order/material/warehouse/lot. Requests bind to a tenant-owned work order and operation; each ledger row records lot, work order and operation.
+- Request line idempotency is tenant-scoped and derived from request number plus line number. A work-order row lock serializes material posting for that order, while inventory balance and lot rows are locked before mutation.
+- Permissions: `mom:work-order-material:add`, `mom:work-order-material:supplement:approve`, `mom:work-order-material:post`.
+- Prerequisite: lot balance must be initialized from a lot-aware receipt/opening balance before material can be issued or returned. Existing aggregate-only movements do not implicitly invent a lot.
+
+## WIP transfer between operations
+
+- `POST /mom/api/v1/wip-transfers`: accepts `transferNo`, `idempotencyKey`, `workOrderNo`, `fromOperationNo`, `toOperationNo`, positive `quantity` and optional `remark`. Actor and tenant are server-derived.
+- Transfers must move forward in routing sequence, cannot exceed untransferred good quantity reported at the source operation, and cannot exceed the target operation's remaining planned receipt capacity. The tenant-scoped transfer ledger is immutable and idempotent.
+- Downstream operation reports are capped by WIP received from preceding operations; the first routing operation is not subject to an inbound-WIP gate.
+- Permission: `mom:wip:transfer`.
