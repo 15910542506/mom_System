@@ -43,6 +43,8 @@ public interface ManufacturingPersistencePort {
     default MasterPage<WorkOrderReceipt> searchWorkOrders(long tenantId,String keyword,String status,String productionOrderNo,int pageNum,int pageSize) { throw new UnsupportedOperationException("Work order search is not configured"); }
     default void dispatchOperation(long tenantId,String workOrderNo,int operationNo) { throw new UnsupportedOperationException("Work order dispatch is not configured"); }
     default WorkReportReceipt reportWork(WorkReportCommand command) { throw new UnsupportedOperationException("Work reporting is not configured"); }
+    default List<WorkReportReceipt> findWorkReports(long tenantId,String workOrderNo,Integer operationNo,int limit) { throw new UnsupportedOperationException("Work report query is not configured"); }
+    default WorkOrderProgressReceipt findWorkOrderProgress(long tenantId,String workOrderNo) { throw new UnsupportedOperationException("Work order progress is not configured"); }
 
     default SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { throw new UnsupportedOperationException("Sales orders are not configured"); }
     default SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
