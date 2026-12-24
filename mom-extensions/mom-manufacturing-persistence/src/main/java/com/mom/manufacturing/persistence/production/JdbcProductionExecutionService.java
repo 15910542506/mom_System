@@ -78,7 +78,7 @@ public final class JdbcProductionExecutionService {
             if(!Set.of("CONFIRMED","RELEASED").contains(sales.orderStatus)||!h.productCode.equals(sales.materialCode))
                 throw new IllegalStateException("Source sales order is no longer eligible for production release");
             assertEffectiveRevision("mom_bom","bom_status",tenantId,source.bomId,h.productCode,source.productionDate);
-            assertEffectiveRevision("mom_routing","routing_status",tenantId,source.routingId,h.productCode,source.dueDate);
+            assertEffectiveRevision("mom_routing","routing_status",tenantId,source.routingId,h.productCode,source.productionDate);
             Integer operations=jdbc.queryForObject("SELECT COUNT(*) FROM mom_routing_operation WHERE tenant_id=? AND routing_id=?",
                     Integer.class,tenantId,h.routingId);
             if(operations==null||operations==0)throw new IllegalStateException("Released routing must contain operations");
