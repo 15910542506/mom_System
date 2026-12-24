@@ -86,7 +86,7 @@
           <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" v-hasPermi="['mom:work-report:add']" link type="success" @click="openReport(row)">报工</el-button>
         </template></el-table-column>
       </el-table>
-      <div class="mt-3 flex justify-end"><el-button v-hasPermi="['mom:work-order-material:add']" type="primary" @click="openMaterialRequest(activeProduction)">工单物料领退料</el-button></div>
+      <div class="mt-3 flex justify-end gap-2"><el-button v-hasPermi="['mom:work-order-material:add']" type="primary" @click="openMaterialRequest(activeProduction)">工单物料领退料</el-button><el-button v-hasPermi="['mom:wip:transfer']" type="success" @click="openWipTransfer(activeProduction)">工序WIP流转</el-button></div>
     </el-drawer>
 
     <el-dialog v-model="materialVisible" title="工单专用物料领用/退回/补料" width="760px" append-to-body>
@@ -113,6 +113,19 @@
         <el-button v-if="materialRequestReceipt?.status==='PENDING_APPROVAL'" v-hasPermi="['mom:work-order-material:supplement:approve']" type="warning" :loading="saving" @click="approveSupplement">审批补料</el-button>
         <el-button v-if="['DRAFT','APPROVED'].includes(materialRequestReceipt?.status)" v-hasPermi="['mom:work-order-material:post']" type="success" :loading="saving" @click="postMaterialRequest">过账</el-button>
       </template>
+    </el-dialog>
+
+    <el-dialog v-model="wipVisible" title="工序在制品流转" width="650px" append-to-body>
+      <el-alert title="只能从紧邻的前序工序向后序工序流转，数量不能超过前序合格未转出数量或后序剩余产能；每笔流转使用幂等键。" type="info" :closable="false" class="mb-3" />
+      <el-form :model="wipForm" label-width="120px">
+        <el-form-item label="工单号"><el-input :model-value="wipForm.workOrderNo" disabled /></el-form-item>
+        <el-form-item label="流转单号" required><el-input v-model="wipForm.transferNo" maxlength="64" /></el-form-item>
+        <el-form-item label="来源工序" required><el-select v-model="wipForm.fromOperationNo" class="w-full"><el-option v-for="x in materialOperations" :key="x.operationNo" :label="`${x.operationNo} / ${x.operationName} / ${x.operationStatus}`" :value="x.operationNo" /></el-select></el-form-item>
+        <el-form-item label="目标工序" required><el-select v-model="wipForm.toOperationNo" class="w-full"><el-option v-for="x in materialOperations" :key="x.operationNo" :label="`${x.operationNo} / ${x.operationName}`" :value="x.operationNo" /></el-select></el-form-item>
+        <el-form-item label="流转数量" required><el-input-number v-model="wipForm.quantity" :min="0.000001" :precision="6" class="w-full" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="wipForm.remark" maxlength="500" /></el-form-item>
+      </el-form>
+      <template #footer><el-button @click="wipVisible=false">取消</el-button><el-button v-hasPermi="['mom:wip:transfer']" type="primary" :loading="saving" @click="submitWipTransfer">确认流转</el-button></template>
     </el-dialog>
 
     <el-dialog v-model="progressVisible" title="工单工序进度" width="900px" append-to-body>
@@ -142,11 +155,12 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { approveMomWorkOrderSupplement, createMomProductionOrder, createMomWorkOrder, createMomWorkOrderMaterialRequest, dispatchMomOperation, findMomSalesOrder, getMomWorkOrderProgress, listMomEffectiveBoms, listMomEffectiveRoutings, listMomProductionOrders, listMomSalesOrders, listMomWorkOrders, releaseMomProductionOrder, releaseMomWorkOrder, reportMomWork, postMomWorkOrderMaterialRequest } from '@/api/mom/master';
+import { approveMomWorkOrderSupplement, createMomProductionOrder, createMomWorkOrder, createMomWorkOrderMaterialRequest, dispatchMomOperation, findMomSalesOrder, getMomWorkOrderProgress, listMomEffectiveBoms, listMomEffectiveRoutings, listMomProductionOrders, listMomSalesOrders, listMomWorkOrders, releaseMomProductionOrder, releaseMomWorkOrder, reportMomWork, postMomWorkOrderMaterialRequest, postMomWipTransfer } from '@/api/mom/master';
 const loading=ref(false),saving=ref(false),salesLoading=ref(false),workLoading=ref(false);
 const orders=ref<Record<string,any>[]>([]),salesOrders=ref<Record<string,any>[]>([]),salesLines=ref<Record<string,any>[]>([]),boms=ref<Record<string,any>[]>([]),routings=ref<Record<string,any>[]>([]);
 const workOrders=ref<Record<string,any>[]>([]),progress=ref<Record<string,any>|null>(null);
 const materialVisible=ref(false),materialRequestReceipt=ref<Record<string,any>|null>(null);
+const wipVisible=ref(false);
 const total=ref(0),productionVisible=ref(false),workVisible=ref(false),workDrawer=ref(false),progressVisible=ref(false),reportVisible=ref(false);
 const activeProduction=ref<Record<string,any>|null>(null),activeWork=ref<Record<string,any>|null>(null);
 const query=reactive({keyword:'',status:'',pageNum:1,pageSize:10});
@@ -154,6 +168,7 @@ const productionForm=reactive({salesOrderNo:'',salesOrderId:0,salesOrderLineId:0
 const workForm=reactive({productionOrderNo:'',workOrderNo:'',plannedQuantity:1,remainingQuantity:1,lotNo:'',assignedTeamCode:'',remark:''});
 const reportForm=reactive({workOrderNo:'',operationNo:0,reportNo:'',idempotencyKey:'',goodQuantity:1,scrapQuantity:0,shiftCode:'DAY',reportedAt:'',remark:''});
 const materialForm=reactive({workOrderNo:'',requestNo:'',requestType:'ISSUE',operationNo:0,materialCode:'',warehouseCode:'',lotNo:'',quantity:1,remark:''});
+const wipForm=reactive({workOrderNo:'',transferNo:'',idempotencyKey:'',fromOperationNo:0,toOperationNo:0,quantity:1,remark:''});
 const selectedSalesLine=computed(()=>salesLines.value.find(x=>x.id===productionForm.salesOrderLineId));
 const reportOperations=computed(()=>progress.value?.operations?.filter((x:any)=>['DISPATCHED','IN_PROGRESS'].includes(x.operationStatus))??[]);
 const materialOperations=computed(()=>progress.value?.operations??[]);
@@ -184,6 +199,8 @@ async function loadWorkOrders(no:string){workLoading.value=true;try{const r=awai
 async function releaseWork(row:Record<string,any>){await ElMessageBox.confirm('发布工单后可进行工序派工和报工，确认发布？','发布工单',{type:'warning'});await releaseMomWorkOrder(row.workOrderNo);ElMessage.success('工单已发布');if(activeProduction.value)await loadWorkOrders(activeProduction.value.productionOrderNo);}
 async function openProgress(row:Record<string,any>){activeWork.value=row;const r=await getMomWorkOrderProgress(row.workOrderNo);progress.value=r.data;progressVisible.value=true;}
 async function dispatch(row:Record<string,any>){await ElMessageBox.confirm(`确认派工工序 ${row.operationNo} - ${row.operationName}？`,'工序派工',{type:'warning'});await dispatchMomOperation(activeWork.value!.workOrderNo,row.operationNo);ElMessage.success('工序派工成功');await openProgress(activeWork.value!);}
+async function openWipTransfer(row:Record<string,any>|null){if(!row)return;activeWork.value=row;const r=await getMomWorkOrderProgress(row.workOrderNo);progress.value=r.data;const ops=materialOperations.value;Object.assign(wipForm,{workOrderNo:row.workOrderNo,transferNo:'',idempotencyKey:'',fromOperationNo:ops[0]?.operationNo??0,toOperationNo:ops[1]?.operationNo??0,quantity:1,remark:''});wipVisible.value=true;}
+async function submitWipTransfer(){if(!wipForm.transferNo.trim()||!wipForm.fromOperationNo||!wipForm.toOperationNo||wipForm.fromOperationNo===wipForm.toOperationNo||wipForm.quantity<=0){ElMessage.warning('请填写流转单号、不同的前后工序及有效数量');return;}if(!wipForm.idempotencyKey)wipForm.idempotencyKey=makeKey();saving.value=true;try{await postMomWipTransfer({...wipForm});ElMessage.success('工序WIP流转过账成功');wipVisible.value=false;}finally{saving.value=false;}}
 async function openMaterialRequest(row:Record<string,any>|null){if(!row)return;activeWork.value=row;const r=await getMomWorkOrderProgress(row.workOrderNo);progress.value=r.data;materialRequestReceipt.value=null;Object.assign(materialForm,{workOrderNo:row.workOrderNo,requestNo:'',requestType:'ISSUE',operationNo:materialOperations.value[0]?.operationNo??0,materialCode:'',warehouseCode:'',lotNo:row.lotNo??'',quantity:1,remark:''});materialVisible.value=true;}
 async function submitMaterialRequest(){if(!materialForm.requestNo.trim()||!materialForm.operationNo||!materialForm.materialCode.trim()||!materialForm.warehouseCode.trim()||!materialForm.lotNo.trim()||materialForm.quantity<=0){ElMessage.warning('请填写请求单号、工序、物料、仓库、批次和有效数量');return;}saving.value=true;try{const r=await createMomWorkOrderMaterialRequest({...materialForm,lines:[{lineNo:1,materialCode:materialForm.materialCode,warehouseCode:materialForm.warehouseCode,lotNo:materialForm.lotNo,quantity:materialForm.quantity,remark:materialForm.remark}]});materialRequestReceipt.value=r.data;ElMessage.success('工单物料请求已创建');}finally{saving.value=false;}}
 async function approveSupplement(){if(!materialRequestReceipt.value)return;const reason=await ElMessageBox.prompt('请输入补料审批原因','审批补料',{inputType:'textarea',inputValidator:(v:string)=>!!v?.trim()||'审批原因不能为空'});saving.value=true;try{const r=await approveMomWorkOrderSupplement(materialRequestReceipt.value.requestNo,reason.value);materialRequestReceipt.value=r.data;ElMessage.success('补料请求已批准');}finally{saving.value=false;}}
