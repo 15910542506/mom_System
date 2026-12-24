@@ -33,12 +33,16 @@ public final class JdbcQualityInspectionService {
     public List<QualityPlanReceipt> searchPlans(long tenantId,String keyword,String status,int limit) {
         requireTenant(tenantId);
         if(limit<1||limit>200)throw new IllegalArgumentException("limit must be between 1 and 200");
-        String pattern=keyword==null||keyword.isBlank()?null:"%"+keyword.trim()+"%";
-        List<Long> ids=jdbc.query("""
-            SELECT id FROM mom_quality_plan WHERE tenant_id=? AND deleted=0
-              AND (? IS NULL OR plan_code LIKE ? OR plan_name LIKE ? OR material_code LIKE ?)
-              AND (? IS NULL OR plan_status=?) ORDER BY plan_code,revision_no DESC LIMIT ?
-            """,(rs,n)->rs.getLong(1),tenantId,pattern,pattern,pattern,pattern,status,status,limit);
+        StringBuilder sql=new StringBuilder("SELECT id FROM mom_quality_plan WHERE tenant_id=? AND deleted=0");
+        List<Object> args=new ArrayList<>();args.add(tenantId);
+        if(keyword!=null&&!keyword.isBlank()) {
+            String pattern="%"+keyword.trim()+"%";
+            sql.append(" AND (plan_code LIKE ? OR plan_name LIKE ? OR material_code LIKE ?)");
+            args.add(pattern);args.add(pattern);args.add(pattern);
+        }
+        if(status!=null&&!status.isBlank()) { sql.append(" AND plan_status=?");args.add(status); }
+        sql.append(" ORDER BY plan_code,revision_no DESC LIMIT ?");args.add(limit);
+        List<Long> ids=jdbc.query(sql.toString(),(rs,n)->rs.getLong(1),args.toArray());
         return ids.stream().map(id->findPlan(tenantId,id)).toList();
     }
 
