@@ -573,6 +573,48 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:work-order-material:add",permission.get());
     }
 
+    @Test void finishedGoodsReceiptUsesAuthenticatedActorTenantAndPermission() {
+        AtomicReference<com.mom.manufacturing.persistence.production.FinishedGoodsReceiptCommand> captured=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.production.JdbcFinishedGoodsReceiptService.FinishedGoodsReceiptReceipt
+                    postFinishedGoodsReceipt(com.mom.manufacturing.persistence.production.FinishedGoodsReceiptCommand command) {
+                captured.set(command);
+                return null;
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(801,802,0))) {
+            new ManufacturingApiService(port,permission::set).postFinishedGoodsReceipt(
+                new ManufacturingApiService.FinishedGoodsReceiptRequest("FG-R-1","FG-K-1","WO-1","WH-FG","LOT-1",
+                    BigDecimal.ONE,java.time.Instant.parse("2026-12-24T08:00:00Z"),"test"));
+        }
+        assertEquals(801L,captured.get().tenantId());
+        assertEquals(802L,captured.get().actorUserId());
+        assertEquals("mom:finished-goods:receipt:add",permission.get());
+    }
+
+    @Test void salesShipmentUsesAuthenticatedActorTenantAndPermission() {
+        AtomicReference<com.mom.manufacturing.persistence.sales.SalesShipmentCommand> captured=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.sales.JdbcSalesShipmentService.SalesShipmentReceipt
+                    postSalesShipment(com.mom.manufacturing.persistence.sales.SalesShipmentCommand command) {
+                captured.set(command);
+                return null;
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(803,804,0))) {
+            new ManufacturingApiService(port,permission::set).postSalesShipment(
+                new ManufacturingApiService.SalesShipmentRequest("SH-1","SH-K-1","SO-1",
+                    java.time.Instant.parse("2026-12-24T08:00:00Z"),"test",
+                    List.of(new ManufacturingApiService.SalesShipmentLineRequest(10,99,"WH-FG","LOT-1",BigDecimal.ONE,null))));
+        }
+        assertEquals(803L,captured.get().tenantId());
+        assertEquals(804L,captured.get().shippedBy());
+        assertEquals(99L,captured.get().lines().get(0).salesOrderLineId());
+        assertEquals("mom:sales-shipment:add",permission.get());
+    }
+
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
