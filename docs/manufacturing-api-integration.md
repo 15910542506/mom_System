@@ -2,7 +2,7 @@
 
 ## Scope
 
-The Java 17 Spring MVC API exposes authenticated tenant-scoped material and warehouse master lookup, inventory receipts/issues/returns/adjustments and reservations, routing lifecycle, BOM authoring/release, and BOM substitute rules. Enable it only through explicit host configuration.
+The Java 17 Spring MVC API exposes authenticated tenant-scoped material and warehouse master lookup, inventory receipts/issues/returns/adjustments and reservations, routing lifecycle, BOM authoring/release, and BOM substitute rules. Inventory movement idempotency serialization is provisioned by `db/migration/V010__inventory_idempotency_lock.sql` and must be applied after V009. Enable it only through explicit host configuration.
 
 ## Explicit host wiring
 

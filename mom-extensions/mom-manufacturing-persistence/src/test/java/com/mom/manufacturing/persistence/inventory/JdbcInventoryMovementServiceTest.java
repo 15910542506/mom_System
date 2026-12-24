@@ -29,6 +29,11 @@ class JdbcInventoryMovementServiceTest {
                   row_version BIGINT NOT NULL, UNIQUE(tenant_id,material_code,warehouse_code))
                 """);
         jdbc.execute("""
+                CREATE TABLE IF NOT EXISTS mom_inventory_idempotency_lock (
+                  id BIGINT PRIMARY KEY, tenant_id BIGINT NOT NULL, idempotency_key VARCHAR(128) NOT NULL,
+                  UNIQUE(tenant_id,idempotency_key))
+                """);
+        jdbc.execute("""
                 CREATE TABLE IF NOT EXISTS mom_inventory_transaction (
                   id BIGINT PRIMARY KEY, tenant_id BIGINT NOT NULL, transaction_no VARCHAR(96) NOT NULL,
                   idempotency_key VARCHAR(128) NOT NULL, material_code VARCHAR(64) NOT NULL,

@@ -37,6 +37,7 @@ class JdbcInventoryMovementMySqlTest {
         jdbc = new JdbcTemplate(dataSource);
         try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
             sql.execute("DROP TABLE IF EXISTS mom_inventory_transaction");
+            sql.execute("DROP TABLE IF EXISTS mom_inventory_idempotency_lock");
             sql.execute("DROP TABLE IF EXISTS mom_inventory_balance");
             sql.execute("""
                     CREATE TABLE mom_inventory_balance (
@@ -45,6 +46,13 @@ class JdbcInventoryMovementMySqlTest {
                       on_hand_quantity DECIMAL(20,6) NOT NULL, reserved_quantity DECIMAL(20,6) NOT NULL,
                       safety_stock_quantity DECIMAL(20,6) NOT NULL, row_version BIGINT NOT NULL,
                       UNIQUE KEY uk_balance (tenant_id, material_code, warehouse_code)
+                    ) ENGINE=InnoDB
+                    """);
+            sql.execute("""
+                    CREATE TABLE mom_inventory_idempotency_lock (
+                      id BIGINT NOT NULL PRIMARY KEY, tenant_id BIGINT NOT NULL,
+                      idempotency_key VARCHAR(128) NOT NULL,
+                      UNIQUE KEY uk_inventory_idempotency_lock (tenant_id, idempotency_key)
                     ) ENGINE=InnoDB
                     """);
             sql.execute("""

@@ -32,6 +32,7 @@ public final class JdbcInventoryMovementService {
         Objects.requireNonNull(command, "command");
         try {
             return transaction.execute(status -> {
+            lockIdempotencyKey(command);
             InventoryMovementReceipt prior = findByIdempotency(command);
             if (prior != null) return replay(command, prior);
 
@@ -85,6 +86,19 @@ public final class JdbcInventoryMovementService {
             if (prior == null) throw collision;
             return replay(command, prior);
         }
+    }
+
+    private void lockIdempotencyKey(InventoryMovementCommand command) {
+        jdbc.update("""
+                INSERT INTO mom_inventory_idempotency_lock (id, tenant_id, idempotency_key)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE id = id
+                """, nextId(), command.tenantId(), command.idempotencyKey());
+        jdbc.queryForObject("""
+                SELECT id FROM mom_inventory_idempotency_lock
+                 WHERE tenant_id = ? AND idempotency_key = ?
+                 FOR UPDATE
+                """, Long.class, command.tenantId(), command.idempotencyKey());
     }
 
     private InventoryMovementReceipt replay(InventoryMovementCommand command, InventoryMovementReceipt prior) {

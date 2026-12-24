@@ -39,6 +39,7 @@ class JdbcInventoryReservationMySqlTest {
         jdbc = new JdbcTemplate(dataSource);
         try (Connection connection = dataSource.getConnection(); Statement sql = connection.createStatement()) {
             sql.execute("DROP TABLE IF EXISTS mom_inventory_transaction");
+            sql.execute("DROP TABLE IF EXISTS mom_inventory_idempotency_lock");
             sql.execute("DROP TABLE IF EXISTS mom_inventory_reservation");
             sql.execute("DROP TABLE IF EXISTS mom_inventory_balance");
             sql.execute("""
@@ -62,6 +63,13 @@ class JdbcInventoryReservationMySqlTest {
                       reservation_status VARCHAR(20) NOT NULL, row_version BIGINT NOT NULL,
                       UNIQUE KEY uk_reservation (tenant_id, reservation_no, reservation_line_no),
                       CHECK (requested_quantity > 0 AND reserved_quantity >= 0 AND reserved_quantity <= requested_quantity)
+                    ) ENGINE=InnoDB
+                    """);
+            sql.execute("""
+                    CREATE TABLE mom_inventory_idempotency_lock (
+                      id BIGINT NOT NULL PRIMARY KEY, tenant_id BIGINT NOT NULL,
+                      idempotency_key VARCHAR(128) NOT NULL,
+                      UNIQUE KEY uk_inventory_idempotency_lock (tenant_id, idempotency_key)
                     ) ENGINE=InnoDB
                     """);
             sql.execute("""
