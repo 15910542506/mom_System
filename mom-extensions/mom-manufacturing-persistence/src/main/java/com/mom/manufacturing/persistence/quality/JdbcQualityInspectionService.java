@@ -177,6 +177,7 @@ public final class JdbcQualityInspectionService {
                 INSERT INTO mom_quality_disposition_history(id,tenant_id,nonconformance_id,previous_disposition,
                   new_disposition,actor_user_id,action_at,reason) VALUES (?,?,?,?,?,?,?,?)
                 """,nextId(),tenantId,n.id,n.disposition,disposition,actor,Timestamp.from(clock.instant()),reason);
+            if("REWORK".equals(disposition)) createReworkWorkOrder(tenantId,n.id);
             return findNcr(tenantId,ncrNo);
         });
     }
@@ -198,14 +199,68 @@ public final class JdbcQualityInspectionService {
         requireTenant(tenantId);requireText(ncrNo,64,"ncrNo");
         try{return jdbc.queryForObject("""
             SELECT n.id,n.tenant_id,n.ncr_no,l.lot_no,n.defect_code,n.severity,n.defect_quantity,n.disposition,
-              n.ncr_status,n.opened_at,n.disposition_at,n.closed_at,n.remark
+              n.ncr_status,n.opened_at,n.disposition_at,n.closed_at,n.remark,rw.work_order_no
              FROM mom_nonconformance n JOIN mom_inspection_lot l ON l.tenant_id=n.tenant_id AND l.id=n.inspection_lot_id
+             LEFT JOIN mom_work_order rw ON rw.tenant_id=n.tenant_id AND rw.rework_source_ncr_id=n.id
              WHERE n.tenant_id=? AND n.ncr_no=?
             """,(rs,n)->new NonconformanceReceipt(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),
                 rs.getString(5),rs.getString(6),rs.getBigDecimal(7),rs.getString(8),rs.getString(9),
                 rs.getTimestamp(10).toLocalDateTime(),rs.getTimestamp(11)==null?null:rs.getTimestamp(11).toLocalDateTime(),
-                rs.getTimestamp(12)==null?null:rs.getTimestamp(12).toLocalDateTime(),rs.getString(13)),tenantId,ncrNo);}
+                rs.getTimestamp(12)==null?null:rs.getTimestamp(12).toLocalDateTime(),rs.getString(13),rs.getString(14)),tenantId,ncrNo);}
         catch(EmptyResultDataAccessException ex){return null;}
+    }
+
+    private void createReworkWorkOrder(long tenant,long ncrId) {
+        Integer existing=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM mom_work_order WHERE tenant_id=? AND rework_source_ncr_id=?
+            """,Integer.class,tenant,ncrId);
+        if(existing!=null&&existing>0)return;
+        ReworkSource source=jdbc.queryForObject("""
+            SELECT n.defect_quantity,l.source_document_no,l.source_document_line_id,
+                   COALESCE(l.batch_no,w.lot_no),w.id,w.production_order_id,w.product_material_code,
+                   w.assigned_team_code,w.remark,o.operation_no,w.work_order_status
+              FROM mom_nonconformance n
+              JOIN mom_inspection_lot l ON l.tenant_id=n.tenant_id AND l.id=n.inspection_lot_id
+              JOIN mom_work_order w ON w.tenant_id=l.tenant_id AND w.work_order_no=l.source_document_no
+              JOIN mom_work_order_operation o ON o.tenant_id=l.tenant_id AND o.work_order_id=w.id
+                   AND o.id=l.source_document_line_id
+             WHERE n.tenant_id=? AND n.id=? FOR UPDATE
+            """,(rs,n)->new ReworkSource(rs.getBigDecimal(1),rs.getString(2),rs.getLong(3),
+                rs.getString(4),rs.getLong(5),rs.getLong(6),rs.getString(7),rs.getString(8),
+                rs.getString(9),rs.getInt(10),rs.getString(11)),tenant,ncrId);
+        if("CANCELLED".equals(source.parentStatus))
+            throw new IllegalStateException("Cannot create rework for a cancelled source work order");
+        List<ReworkOperation> operations=jdbc.query("""
+            SELECT routing_operation_id,operation_no,operation_code,operation_name,work_center_code,
+                   standard_setup_minutes,standard_run_minutes
+              FROM mom_work_order_operation
+             WHERE tenant_id=? AND work_order_id=? AND operation_no>=?
+             ORDER BY operation_no
+            """,(rs,n)->new ReworkOperation((Long)rs.getObject(1),rs.getInt(2),rs.getString(3),
+                rs.getString(4),rs.getString(5),rs.getBigDecimal(6),rs.getBigDecimal(7)),
+            tenant,source.parentWorkOrderId,source.failedOperationNo);
+        if(operations.isEmpty())throw new IllegalStateException("Source work order has no reworkable routing operations");
+        long reworkId=nextId();
+        String reworkNo="RW-"+ncrId;
+        jdbc.update("""
+            INSERT INTO mom_work_order
+              (id,tenant_id,work_order_no,work_order_type,production_order_id,parent_work_order_id,
+               rework_source_ncr_id,product_material_code,planned_quantity,completed_quantity,scrapped_quantity,
+               work_order_status,lot_no,planned_start_at,assigned_team_code,remark,deleted)
+            VALUES (?,?,?,'REWORK',?,?,?, ?,?,0,0,'CREATED',?,?,?, ?,0)
+            """,reworkId,tenant,reworkNo,source.productionOrderId,source.parentWorkOrderId,ncrId,
+                source.productCode,source.defectQuantity,source.lotNo,Timestamp.from(clock.instant()),
+                source.assignedTeam,"NCR "+ncrId+" rework: "+source.parentRemark);
+        for(ReworkOperation op:operations) {
+            jdbc.update("""
+                INSERT INTO mom_work_order_operation
+                  (id,tenant_id,work_order_id,routing_operation_id,operation_no,operation_code,operation_name,
+                   work_center_code,standard_setup_minutes,standard_run_minutes,planned_quantity,
+                   completed_quantity,scrapped_quantity,operation_status)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,'PENDING')
+                """,nextId(),tenant,reworkId,op.routingOperationId,op.operationNo,op.operationCode,
+                    op.operationName,op.workCenterCode,op.setupMinutes,op.runMinutes,source.defectQuantity);
+        }
     }
 
     private void validateWorkOrderSource(InspectionLotCommand c) {
@@ -248,4 +303,9 @@ public final class JdbcQualityInspectionService {
         String materialCode,String batchNo,BigDecimal quantity,int inspected,BigDecimal passed,BigDecimal failed,String status,
         java.time.LocalDateTime openedAt){}
     private record NcrHeader(long id,String disposition,String status){}
+    private record ReworkSource(BigDecimal defectQuantity,String sourceWorkOrderNo,long sourceOperationId,
+        String lotNo,long parentWorkOrderId,long productionOrderId,String productCode,String assignedTeam,
+        String parentRemark,int failedOperationNo,String parentStatus){}
+    private record ReworkOperation(Long routingOperationId,int operationNo,String operationCode,
+        String operationName,String workCenterCode,BigDecimal setupMinutes,BigDecimal runMinutes){}
 }
