@@ -43,7 +43,7 @@ public final class ManufacturingApiService {
         TenantIdentity actor = authorized(movementPermission(request.type()));
         return persistence.postInventoryMovement(new InventoryMovementCommand(actor.tenantId(), request.transactionNo(),
                 request.idempotencyKey(), request.materialCode(), request.warehouseCode(), request.type(),
-                request.quantityDelta(), request.sourceDocumentType(), request.sourceDocumentNo(), actor.userId(), request.remark()));
+                request.quantityDelta(), request.sourceDocumentType(), request.sourceDocumentNo(), actor.userId(), request.remark(), request.lotNo()));
     }
     private String movementPermission(InventoryMovementCommand.Type type) {
         return switch (type) {
@@ -421,7 +421,13 @@ public final class ManufacturingApiService {
     public record StatusRequest(String status) { }
     public record InventoryMovementRequest(String transactionNo, String idempotencyKey, String materialCode,
             String warehouseCode, InventoryMovementCommand.Type type, java.math.BigDecimal quantityDelta,
-            String sourceDocumentType, String sourceDocumentNo, String remark) { }
+            String sourceDocumentType, String sourceDocumentNo, String remark, String lotNo) {
+        public InventoryMovementRequest(String transactionNo,String idempotencyKey,String materialCode,
+                String warehouseCode,InventoryMovementCommand.Type type,java.math.BigDecimal quantityDelta,
+                String sourceDocumentType,String sourceDocumentNo,String remark) {
+            this(transactionNo,idempotencyKey,materialCode,warehouseCode,type,quantityDelta,sourceDocumentType,sourceDocumentNo,remark,null);
+        }
+    }
     public record ReserveRequest(String reservationNo, int lineNo, String sourceDocumentType, String sourceDocumentNo,
                                  String materialCode, String warehouseCode, java.math.BigDecimal quantity) { }
     public record RoutingDraftRequest(String routingCode, String parentMaterialCode, int revisionNo, LocalDate effectiveFrom,
