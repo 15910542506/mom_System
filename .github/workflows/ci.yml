@@ -201,7 +201,7 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -pl ruoyi-modules/ruoyi-workflow -am -DskipTests install
+          ./mvnw -B -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
 
   ruoyi-integration:
     name: RuoYi MOM integration compile (JDK 17)
@@ -235,7 +235,7 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -pl ruoyi-modules/ruoyi-workflow -am -DskipTests install
+          ./mvnw -B -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
       - name: Install MOM security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
       - name: Test MOM RuoYi adapter
