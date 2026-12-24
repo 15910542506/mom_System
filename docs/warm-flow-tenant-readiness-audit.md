@@ -28,7 +28,7 @@
 
 ### 2.2 引擎核心表不在当前租户拦截表范围内
 
-现有 MomTenantLineHandler 只处理 mom_* 表（mom_tenant 除外）。上游工作流实体和 Mapper 使用 flow_* 表名；例如 FlowInstanceBizExt 映射 flow_instance_biz_ext。因此现有租户拦截器不会自动给这些表添加 tenant_id 谓词。
+现有 MomTenantLineHandler 只处理 mom_* 表（mom_tenant 除外）。上游 MySQL DDL 中 flow_definition、flow_node、flow_skip、flow_instance、flow_task、flow_his_task、flow_user、flow_event_wait 等引擎核心表已有 tenant_id（varchar(40)），但因为表名为 flow_*，现有拦截器不会自动给这些表添加租户谓词。另有 flow_category、flow_spel、flow_instance_biz_ext 等辅助/扩展表没有 tenant_id；test_leave 是演示表，也没有 tenant_id。故不能把“DDL 中存在 tenant_id”误判为已启用租户隔离。
 
 ### 2.3 JOIN 必须逐表验证
 
@@ -45,8 +45,8 @@
 ## 3. POC 必须完成的工作
 
 1. 获取并固定 Warm-Flow starter 版本及其完整依赖树、许可证和官方租户扩展点。
-2. 导出并审查引擎核心表 DDL，确认定义、实例、任务、历史、用户关联、变量、抄送、监听事件表的表名和主外键。
-3. 明确共享表 tenant_id 或租户独立 schema/database 方案。若采用共享表，所有核心表必须有 tenant_id、索引和唯一约束；所有查询/更新/删除均强制租户条件。
+2. 已初步检查上游 script/sql/ry_workflow.sql：8 张引擎核心表已有 tenant_id varchar(40)，但现有 MOM 拦截器未覆盖 flow_*；flow_category、flow_spel、flow_instance_biz_ext、test_leave 未声明 tenant_id。POC 仍需逐表审查主外键、索引、引擎内部 Mapper 和实际版本 DDL。
+3. 明确共享表 tenant_id 或租户独立 schema/database 方案。若采用共享表，先为需租户隔离的 flow_category、flow_spel、flow_instance_biz_ext 等表补 tenant_id 和索引；核心表已有的 tenant_id 类型为 varchar(40)，需与 MOM 当前 long tenantId 做显式、可测试的类型映射。所有查询/更新/删除均强制租户条件。
 4. 适配 /workflow/** 的租户请求上下文，保证在 Sa-Token 登录认证之后运行。
 5. 服务层以当前 TenantContext 为唯一租户来源；请求体、路径参数、流程变量均不得覆盖 tenant_id。
 6. 审计 JOIN、子查询、分页 count、批量操作、流程启动、任务完成、撤回、转办、历史轨迹和附件下载。
@@ -62,3 +62,13 @@
 - 目前尚无完成上述核心表改造、服务层归属校验和 MySQL 8 双租户测试的证据。
 - 因此，**不能把当前上游工作流模块描述为已实现 MOM 多租户安全，也不能在生产环境直接开放工作流业务接口**。
 - 不直接修改上游 Git 子模块；所有适配与增强在 MOM 自有模块中实现。
+
+
+## 5. DDL 复核补充
+
+对固定上游 script/sql/ry_workflow.sql 的复核结果：
+- 已有 tenant_id varchar(40)：flow_definition、flow_node、flow_skip、flow_instance、flow_task、flow_his_task、flow_user、flow_event_wait。
+- 尚无 tenant_id：flow_category、flow_spel、flow_instance_biz_ext、test_leave。
+- 这只是上游 SQL 脚本的静态审查；实际安装版本、升级脚本、starter 内部 SQL 仍须对照。
+- Warm-Flow 核心表 tenant_id 是字符串，而 MOM 当前 TenantIdentity 使用 long。必须定义唯一的字符串化规则（例如十进制租户 ID），并对空值、前导零、超长、伪造值进行测试；不得依赖数据库隐式类型转换作为安全边界。
+- 流程分类、表达式定义是否全局共享需形成产品决策；若为租户私有配置必须增加 tenant_id 并强制过滤。flow_instance_biz_ext 关联实例，应增加 tenant_id 或在每次读写时通过带租户谓词的实例关联约束归属。演示 test_leave 不得作为正式 MOM 业务数据模型。
