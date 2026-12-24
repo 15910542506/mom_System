@@ -22,11 +22,11 @@ class JdbcQualityInspectionServiceTest {
         jdbc=new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),deleted TINYINT)");
         jdbc.execute("CREATE TABLE mom_warehouse(tenant_id BIGINT,warehouse_code VARCHAR(64),warehouse_status VARCHAR(20),deleted TINYINT)");
-        jdbc.execute("CREATE TABLE mom_quality_plan(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),inspection_type VARCHAR(24),plan_status VARCHAR(20),effective_from DATE,effective_to DATE,deleted TINYINT)");
+        jdbc.execute("CREATE TABLE mom_quality_plan(id BIGINT,tenant_id BIGINT,plan_code VARCHAR(64),plan_name VARCHAR(160),material_code VARCHAR(64),inspection_type VARCHAR(24),revision_no INT,plan_status VARCHAR(20),effective_from DATE,effective_to DATE,sampling_method VARCHAR(32),remark VARCHAR(500),deleted TINYINT)");
         jdbc.execute("""
           CREATE TABLE mom_quality_plan_characteristic(id BIGINT,tenant_id BIGINT,quality_plan_id BIGINT,
-          characteristic_code VARCHAR(64),characteristic_name VARCHAR(160),characteristic_type VARCHAR(20),
-          lower_spec DECIMAL(20,6),upper_spec DECIMAL(20,6),sample_size INT,acceptance_number INT,sequence_no INT,required_flag TINYINT)
+          characteristic_code VARCHAR(64),characteristic_name VARCHAR(160),characteristic_type VARCHAR(20),unit_code VARCHAR(16),
+          lower_spec DECIMAL(20,6),upper_spec DECIMAL(20,6),sample_size INT,acceptance_number INT,sequence_no INT,inspection_method VARCHAR(160),required_flag TINYINT,remark VARCHAR(500))
           """);
         jdbc.execute("CREATE TABLE mom_work_order(id BIGINT,tenant_id BIGINT,work_order_no VARCHAR(64),work_order_type VARCHAR(16),production_order_id BIGINT,parent_work_order_id BIGINT,rework_source_ncr_id BIGINT,product_material_code VARCHAR(64),planned_quantity DECIMAL(20,6),completed_quantity DECIMAL(20,6),scrapped_quantity DECIMAL(20,6),work_order_status VARCHAR(24),lot_no VARCHAR(64),planned_start_at TIMESTAMP,assigned_team_code VARCHAR(64),remark VARCHAR(500),deleted TINYINT)");
         jdbc.execute("CREATE TABLE mom_work_order_operation(id BIGINT,tenant_id BIGINT,work_order_id BIGINT,routing_operation_id BIGINT,operation_no INT,operation_code VARCHAR(64),operation_name VARCHAR(160),work_center_code VARCHAR(64),standard_setup_minutes DECIMAL(12,3),standard_run_minutes DECIMAL(12,3),planned_quantity DECIMAL(20,6),completed_quantity DECIMAL(20,6),scrapped_quantity DECIMAL(20,6),operation_status VARCHAR(24))");
@@ -55,12 +55,14 @@ class JdbcQualityInspectionServiceTest {
           previous_disposition VARCHAR(24),new_disposition VARCHAR(24),actor_user_id BIGINT,action_at TIMESTAMP,reason VARCHAR(500))
           """);
         jdbc.update("INSERT INTO mom_material VALUES(1,77,'FG-001','ENABLED',0),(2,78,'FG-001','ENABLED',0)");
-        jdbc.update("INSERT INTO mom_quality_plan VALUES(10,77,'FG-001','FINAL','RELEASED','2026-01-01',NULL,0),(20,78,'FG-001','FINAL','RELEASED','2026-01-01',NULL,0)");
+        jdbc.update("INSERT INTO mom_quality_plan VALUES(10,77,'QP-001','计划一','FG-001','FINAL',1,'RELEASED','2026-01-01',NULL,'FIXED_SAMPLE',NULL,0),(20,78,'QP-001','计划一','FG-001','FINAL',1,'RELEASED','2026-01-01',NULL,'FIXED_SAMPLE',NULL,0)");
         jdbc.update("""
-          INSERT INTO mom_quality_plan_characteristic VALUES
-          (11,77,10,'WIDTH','宽度','VARIABLE',10,20,2,0,10,1),
-          (12,77,10,'LOCK','锁止','ATTRIBUTE',NULL,NULL,2,0,20,1),
-          (21,78,20,'WIDTH','宽度','VARIABLE',10,20,2,0,10,1)
+          INSERT INTO mom_quality_plan_characteristic
+          (id,tenant_id,quality_plan_id,characteristic_code,characteristic_name,characteristic_type,unit_code,
+           lower_spec,upper_spec,sample_size,acceptance_number,sequence_no,inspection_method,required_flag,remark) VALUES
+          (11,77,10,'WIDTH','宽度','VARIABLE','mm',10,20,2,0,10,'卡尺',1,NULL),
+          (12,77,10,'LOCK','锁止','ATTRIBUTE',NULL,NULL,NULL,2,0,20,'目视',1,NULL),
+          (21,78,20,'WIDTH','宽度','VARIABLE','mm',10,20,2,0,10,'卡尺',1,NULL)
           """);
         jdbc.update("""
           INSERT INTO mom_work_order(id,tenant_id,work_order_no,work_order_type,production_order_id,
@@ -84,6 +86,23 @@ class JdbcQualityInspectionServiceTest {
     private InspectionLotCommand lot(long tenant,String lotNo,long plan,long line,long actor) {
         return new InspectionLotCommand(tenant,lotNo,plan,"FINAL","WORK_ORDER_OPERATION","WO-001",line,
             "FG-001",null,"LOT-001",new BigDecimal("5"),actor,"test");
+    }
+
+    @Test void maintainsTenantScopedQualityPlanDraftsAndRelease() {
+        var draft=service.createPlanDraft(new QualityPlanCommand(77,"QP-NEW","新检验计划","FG-001","FINAL",1,
+            java.time.LocalDate.parse("2026-12-24"),null,"FIXED_SAMPLE","计划测试",java.util.List.of(
+                new QualityPlanCommand.Characteristic("WIDTH","车架宽度","VARIABLE","mm",
+                    new BigDecimal("10"),new BigDecimal("20"),5,0,10,"卡尺",true,null),
+                new QualityPlanCommand.Characteristic("LOCK","安全锁止","ATTRIBUTE",null,
+                    null,null,5,0,20,"功能检查",true,null))));
+        assertEquals("DRAFT",draft.planStatus());
+        assertEquals(2,draft.characteristics().size());
+        assertEquals(1,service.searchPlans(77,"QP-NEW","DRAFT",20).size());
+        var released=service.releasePlan(77,draft.id());
+        assertEquals("RELEASED",released.planStatus());
+        assertEquals("FG-001",released.materialCode());
+        assertThrows(Exception.class,()->service.findPlan(78,draft.id()));
+        assertThrows(IllegalStateException.class,()->service.releasePlan(77,draft.id()));
     }
 
     @Test void evaluatesSamplesCreatesNcrAndRecordsDispositionHistory() {
