@@ -192,6 +192,7 @@ jobs:
         env:
           MYSQL_PWD: root-migration-test
         run: |
+          set -euxo pipefail
           mysql --host=127.0.0.1 --user=root mom_migration_it < framework/ruoyi-vue-plus/script/sql/ry_vue.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < framework/ruoyi-vue-plus/script/sql/ry_workflow.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V001__mom_platform_base.sql
