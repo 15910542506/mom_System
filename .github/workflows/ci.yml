@@ -203,6 +203,8 @@ jobs:
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V011__supplier_purchase_order_receiving.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V015__sales_production_work_execution.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V017__quality_inspection_and_nonconformance.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V019__manufacturing_execution_trace.sql
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='mom_production_trace_event'")" = "1"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('mom_tenant','mom_org','mom_user_tenant','flow_definition','flow_task','flow_instance','flow_instance_biz_ext','flow_category','flow_spel','mom_wf_action_log','mom_wf_start_action_log')")" = "11"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mom_wf_action_log' AND column_name IN ('task_id','instance_id','tenant_id','trace_id')")" = "4"
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V007__demo_api_docs_menu.sql
