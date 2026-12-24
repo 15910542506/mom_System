@@ -40,5 +40,5 @@ import { reactive, ref } from 'vue';
 import { calculateMomMrp } from '@/api/mom/master';
 const loading=ref(false),result=ref<Record<string,any>|null>(null);
 const form=reactive({parentMaterialCode:'',productionQuantity:1,productionDate:new Date().toISOString().slice(0,10),scale:3});
-async function calculate(){if(!form.parentMaterialCode.trim()||form.productionQuantity<=0||!form.productionDate){ElMessage.warning('请填写成品物料、正数生产数量和计划日期');return;}loading.value=true;try{const r=await calculateMomMrp({...form,parentMaterialCode:form.parentMaterialCode.trim()});result=r.data??null;ElMessage.success('MRP计算完成');}finally{loading.value=false;}}
+async function calculate(){if(!form.parentMaterialCode.trim()||form.productionQuantity<=0||!form.productionDate){ElMessage.warning('请填写成品物料、正数生产数量和计划日期');return;}loading.value=true;try{const r=await calculateMomMrp({...form,parentMaterialCode:form.parentMaterialCode.trim()});result.value=r.data??null;ElMessage.success('MRP计算完成');}finally{loading.value=false;}}
 </script>
