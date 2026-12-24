@@ -152,6 +152,24 @@ public final class ManufacturingApiService {
         return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
     }
 
+    public List<QualityPlanReceipt> searchQualityPlans(String keyword,String status,int limit) {
+        TenantIdentity a=authorized("mom:quality:plan:query");
+        return persistence.searchQualityPlans(a.tenantId(),keyword,status,limit);
+    }
+    public QualityPlanReceipt createQualityPlanDraft(QualityPlanDraftRequest r) {
+        TenantIdentity a=authorized("mom:quality:plan:add");
+        List<QualityPlanCommand.Characteristic> chars=r.characteristics().stream().map(x->
+            new QualityPlanCommand.Characteristic(x.code(),x.name(),x.type(),x.unitCode(),x.lowerSpec(),
+                x.upperSpec(),x.sampleSize(),x.acceptanceNumber(),x.sequenceNo(),x.inspectionMethod(),x.required(),x.remark())).toList();
+        return persistence.createQualityPlanDraft(new QualityPlanCommand(a.tenantId(),r.planCode(),r.planName(),
+            r.materialCode(),r.inspectionType(),r.revisionNo(),r.effectiveFrom(),r.effectiveTo(),
+            r.samplingMethod(),r.remark(),chars));
+    }
+    public QualityPlanReceipt releaseQualityPlan(long planId) {
+        TenantIdentity a=authorized("mom:quality:plan:release");
+        return persistence.releaseQualityPlan(a.tenantId(),planId);
+    }
+
     public InspectionLotReceipt createInspectionLot(InspectionLotRequest r) {
         TenantIdentity a=authorized("mom:quality:lot:add");
         return persistence.createInspectionLot(new InspectionLotCommand(a.tenantId(),r.lotNo(),r.qualityPlanId(),
@@ -389,6 +407,14 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record QualityPlanDraftRequest(String planCode,String planName,String materialCode,String inspectionType,
+            int revisionNo,LocalDate effectiveFrom,LocalDate effectiveTo,String samplingMethod,String remark,
+            List<QualityPlanCharacteristicRequest> characteristics) {
+        public QualityPlanDraftRequest { characteristics=List.copyOf(Objects.requireNonNull(characteristics,"characteristics")); }
+    }
+    public record QualityPlanCharacteristicRequest(String code,String name,String type,String unitCode,
+            java.math.BigDecimal lowerSpec,java.math.BigDecimal upperSpec,int sampleSize,int acceptanceNumber,
+            int sequenceNo,String inspectionMethod,boolean required,String remark) { }
     public record InspectionLotRequest(String lotNo,long qualityPlanId,String inspectionType,String sourceDocumentType,
             String sourceDocumentNo,long sourceDocumentLineId,String materialCode,String warehouseCode,String batchNo,
             java.math.BigDecimal inspectionQuantity,String remark) { }
