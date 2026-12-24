@@ -153,16 +153,14 @@ public final class JdbcProductionExecutionService {
             jdbc.query("""
                 SELECT id,operation_no,operation_code,operation_name,work_center_code,standard_setup_minutes,standard_run_minutes
                   FROM mom_routing_operation WHERE tenant_id=? AND routing_id=? ORDER BY operation_no
-                """,(org.springframework.jdbc.core.RowCallbackHandler) rs -> {
-                    while(rs.next()) jdbc.update("""
+                """,(org.springframework.jdbc.core.RowCallbackHandler) rs -> jdbc.update("""
                         INSERT INTO mom_work_order_operation(id,tenant_id,work_order_id,routing_operation_id,
                           operation_no,operation_code,operation_name,work_center_code,standard_setup_minutes,
                           standard_run_minutes,planned_quantity,completed_quantity,scrapped_quantity,operation_status)
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,'PENDING')
                         """,nextId(),tenantId,id,rs.getLong("id"),rs.getInt("operation_no"),rs.getString("operation_code"),
                         rs.getString("operation_name"),rs.getString("work_center_code"),rs.getBigDecimal("standard_setup_minutes"),
-                        rs.getBigDecimal("standard_run_minutes"),quantity);
-                },tenantId,p.routingId);
+                        rs.getBigDecimal("standard_run_minutes"),quantity),tenantId,p.routingId);
             Integer count=jdbc.queryForObject("SELECT COUNT(*) FROM mom_work_order_operation WHERE tenant_id=? AND work_order_id=?",Integer.class,tenantId,id);
             if(count==null||count==0)throw new IllegalStateException("Routing snapshot contains no operations");
             return findWorkOrder(tenantId,workOrderNo);
