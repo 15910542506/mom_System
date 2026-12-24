@@ -2,6 +2,7 @@ package com.mom.manufacturing.api;
 
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.*;
+import com.mom.manufacturing.persistence.material.*;
 import com.mom.manufacturing.persistence.routing.*;
 import javax.sql.DataSource;
 import java.time.Clock;
@@ -15,6 +16,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcRoutingRevisionService routing;
     private final JdbcBomRevisionService bom;
     private final JdbcBomSubstituteService substitutes;
+    private final JdbcMaterialMasterService materials;
 
     public JdbcManufacturingPersistenceAdapter(DataSource dataSource, LongSupplier idSupplier, Clock clock) {
         Objects.requireNonNull(dataSource, "dataSource");
@@ -24,6 +26,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         routing = new JdbcRoutingRevisionService(dataSource, idSupplier);
         bom = new JdbcBomRevisionService(dataSource, idSupplier, clock);
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
+        materials = new JdbcMaterialMasterService(dataSource);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
@@ -40,4 +43,5 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenantId, long lineId, LocalDate date) {
         return substitutes.findEffective(tenantId, lineId, date);
     }
+    @Override public MaterialReceipt findMaterial(long tenantId, String code) { return materials.findByCode(tenantId, code); }
 }

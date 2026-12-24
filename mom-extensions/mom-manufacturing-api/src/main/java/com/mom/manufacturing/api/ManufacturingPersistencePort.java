@@ -3,6 +3,7 @@ package com.mom.manufacturing.api;
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import java.time.LocalDate;
@@ -21,4 +22,5 @@ public interface ManufacturingPersistencePort {
     BomSubstituteReceipt createBomSubstituteDraft(BomSubstituteCommand command);
     BomSubstituteReceipt releaseBomSubstitute(long tenantId, long substituteId);
     List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenantId, long bomLineId, LocalDate productionDate);
+    MaterialReceipt findMaterial(long tenantId, String materialCode);
 }

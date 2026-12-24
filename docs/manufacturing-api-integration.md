@@ -2,7 +2,7 @@
 
 ## Scope
 
-The Java 17 Spring MVC API exposes authenticated tenant-scoped inventory reservations, routing lifecycle, BOM authoring/release, and BOM substitute rules. Enable it only through explicit host configuration.
+The Java 17 Spring MVC API exposes authenticated tenant-scoped material master lookup, inventory reservations, routing lifecycle, BOM authoring/release, and BOM substitute rules. Enable it only through explicit host configuration.
 
 ## Explicit host wiring
 
@@ -19,6 +19,7 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Endpoints
 
+- GET `/mom/api/v1/materials/{materialCode}` — tenant-scoped material master detail.
 - POST `/mom/api/v1/inventory/reservations`; release/consume at `/{reservationNo}/{lineNo}/release|consume`.
 - POST `/mom/api/v1/routings/drafts`; POST `/routings/{routingId}/release`; GET `/routings/effective`.
 - POST `/mom/api/v1/boms/drafts`; POST `/boms/{bomId}/release`; GET `/boms/effective?parentMaterialCode=...&productionDate=YYYY-MM-DD`.
@@ -26,8 +27,8 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Security contract
 
-Every endpoint checks a dedicated permission before persistence. Keys: `mom:inventory:reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
+Every endpoint checks a dedicated permission before persistence. Keys: `mom:material:query`, `mom:inventory:reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
 
 ## Limitations
 
-Material/warehouse master APIs, multi-line atomic reservations, receipts/issues/transfers/counting, work orders, dispatch/reporting, and plant/work-center scoped authorization are not exposed. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.
+Material create/update APIs, warehouse master APIs, multi-line atomic reservations, receipts/issues/transfers/counting, work orders, dispatch/reporting, and plant/work-center scoped authorization are not exposed. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.

@@ -3,6 +3,7 @@ package com.mom.manufacturing.api;
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import com.mom.platform.security.TenantContext;
@@ -109,6 +110,27 @@ class ManufacturingApiServiceTest {
         assertThrows(ManufacturingAccessDeniedException.class,
                 () -> service.findEffectiveBoms("STROLLER-FRAME", LocalDate.parse("2026-06-01")));
     }
+    @Test void materialLookupUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public MaterialReceipt findMaterial(long tenantId, String code) {
+                tenant.set(tenantId);
+                assertEquals("STROLLER-FRAME", code);
+                return new MaterialReceipt(1, tenantId, code, "童车车架", "SEMI_FINISHED", "EA", "ENABLED", null);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(901, 77, 0))) {
+            MaterialReceipt result = new ManufacturingApiService(port, permission::set).findMaterial("STROLLER-FRAME");
+            assertEquals("童车车架", result.materialName());
+        }
+        assertEquals(901L, tenant.get());
+        assertEquals("mom:material:query", permission.get());
+    }
+    @Test void materialLookupFailsClosedWithoutTenantContext() {
+        ManufacturingApiService service = new ManufacturingApiService(new StubPort(), permission -> { });
+        assertThrows(ManufacturingAccessDeniedException.class, () -> service.findMaterial("STROLLER-FRAME"));
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
@@ -122,5 +144,6 @@ class ManufacturingApiServiceTest {
         @Override public BomSubstituteReceipt createBomSubstituteDraft(BomSubstituteCommand command) { return null; }
         @Override public BomSubstituteReceipt releaseBomSubstitute(long tenant, long id) { return null; }
         @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenant, long lineId, LocalDate date) { return List.of(); }
+        @Override public MaterialReceipt findMaterial(long tenant, String code) { return null; }
     }
 }

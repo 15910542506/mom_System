@@ -3,6 +3,7 @@ package com.mom.manufacturing.api;
 import com.mom.manufacturing.persistence.bom.BomRevisionReceipt;
 import com.mom.manufacturing.persistence.bom.BomSubstituteReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
@@ -43,4 +44,9 @@ public final class ManufacturingApiController {
     @GetMapping("/boms/lines/{bomLineId}/substitutes/effective")
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
+
+    @GetMapping("/materials/{materialCode}")
+    public MaterialReceipt findMaterial(@PathVariable("materialCode") String materialCode) {
+        return service.findMaterial(materialCode);
+    }
 }

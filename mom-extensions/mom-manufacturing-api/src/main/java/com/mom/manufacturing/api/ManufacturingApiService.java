@@ -2,6 +2,7 @@ package com.mom.manufacturing.api;
 
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.*;
+import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.routing.*;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
@@ -76,6 +77,10 @@ public final class ManufacturingApiService {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long lineId, LocalDate date) {
         TenantIdentity actor = authorized("mom:bom:substitute:query");
         return persistence.findEffectiveBomSubstitutes(actor.tenantId(), lineId, date);
+    }
+    public MaterialReceipt findMaterial(String materialCode) {
+        TenantIdentity actor = authorized("mom:material:query");
+        return persistence.findMaterial(actor.tenantId(), materialCode);
     }
 
     private TenantIdentity authorized(String permission) {
