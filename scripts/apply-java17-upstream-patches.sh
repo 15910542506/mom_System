@@ -15,6 +15,7 @@ json_test_file = root / "ruoyi-common/ruoyi-common-json/src/test/java/org/dromar
 mybatis_permission_file = root / "ruoyi-common/ruoyi-common-mybatis/src/main/java/org/dromara/common/mybatis/handler/PlusDataPermissionHandler.java"
 oss_client_file = root / "ruoyi-common/ruoyi-common-oss/src/main/java/org/dromara/common/oss/client/DefaultOssClientImpl.java"
 abstract_oss_file = root / "ruoyi-common/ruoyi-common-oss/src/main/java/org/dromara/common/oss/client/AbstractOssClientImpl.java"
+mybatis_test_file = root / "ruoyi-common/ruoyi-common-mybatis/src/test/java/org/dromara/common/mybatis/core/mapper/MybatisPlusH2IntegrationTest.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
@@ -23,6 +24,7 @@ json_test = json_test_file.read_text(encoding="utf-8")
 mybatis_permission = mybatis_permission_file.read_text(encoding="utf-8")
 oss_client = oss_client_file.read_text(encoding="utf-8")
 abstract_oss = abstract_oss_file.read_text(encoding="utf-8")
+mybatis_test = mybatis_test_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -125,6 +127,13 @@ if old_test in json_test:
 elif new_test not in json_test:
     raise SystemExit("Unexpected JsonUtilsTest source; refusing a partial patch")
 
+old_mybatis_test = "page.getRecords().getFirst()"
+new_mybatis_test = "page.getRecords().get(0)"
+if old_mybatis_test in mybatis_test:
+    mybatis_test = mybatis_test.replace(old_mybatis_test, new_mybatis_test, 1)
+elif new_mybatis_test not in mybatis_test:
+    raise SystemExit("Unexpected MybatisPlusH2IntegrationTest source; refusing a partial patch")
+
 old_accessor = "context.getPropertyAccessors().getFirst()"
 new_accessor = "context.getPropertyAccessors().get(0)"
 if old_accessor in mybatis_permission:
@@ -150,6 +159,7 @@ thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
 json_test_file.write_text(json_test, encoding="utf-8")
+mybatis_test_file.write_text(mybatis_test, encoding="utf-8")
 mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
 oss_client_file.write_text(oss_client, encoding="utf-8")
 abstract_oss_file.write_text(abstract_oss, encoding="utf-8")
