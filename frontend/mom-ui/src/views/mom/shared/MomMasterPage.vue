@@ -109,13 +109,13 @@ function reset() { query.keyword = ''; query.pageNum = 1; query.pageSize = 10; v
 function openCreate() {
   editing.value = false;
   Object.keys(form).forEach(key => delete form[key]);
-  config.fields.forEach(field => { form[field.key] = field.kind === 'number' ? 0 : ''; });
+  config.fields.forEach(field => { form[field.key] = field.kind === 'number' ? undefined : ''; });
   dialogVisible.value = true;
 }
 function openEdit(row: Record<string, any>) {
   editing.value = true;
   Object.keys(form).forEach(key => delete form[key]);
-  config.fields.forEach(field => { form[field.key] = row[field.key] ?? (field.kind === 'number' ? 0 : ''); });
+  config.fields.forEach(field => { form[field.key] = row[field.key] ?? (field.kind === 'number' ? undefined : ''); });
   dialogVisible.value = true;
 }
 async function save() {
