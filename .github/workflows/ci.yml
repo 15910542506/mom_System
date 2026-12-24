@@ -80,6 +80,25 @@ jobs:
   platform-security:
     name: Platform security context tests (JDK 21)
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4.4
+        env:
+          MYSQL_DATABASE: mom_it
+          MYSQL_USER: mom
+          MYSQL_PASSWORD: mom-test-password
+          MYSQL_ROOT_PASSWORD: root-test-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -umom -pmom-test-password"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      MYSQL_TEST_URL: jdbc:mysql://127.0.0.1:3306/mom_it?useSSL=false&allowPublicKeyRetrieval=true
+      MYSQL_TEST_USER: mom
+      MYSQL_TEST_PASSWORD: mom-test-password
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -89,8 +108,6 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Verify Docker is available for MySQL integration tests
-        run: docker info
       - name: Run platform security tests
         working-directory: mom-extensions/mom-platform-security
         run: mvn -B test

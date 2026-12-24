@@ -14,31 +14,28 @@ import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.apache.ibatis.transaction.jdbc.JdbcTransactionFactory;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.MySQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import javax.sql.DataSource;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-@Testcontainers
 class MySqlTenantIsolationIntegrationTest {
 
-    @Container
-    static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4.4")
-        .withDatabaseName("mom_it")
-        .withUsername("mom")
-        .withPassword("mom-test-password");
-
+    private static DataSource dataSource;
     private static SqlSessionFactory sessionFactory;
 
     @BeforeAll
     static void prepareDatabase() throws Exception {
-        DataSource dataSource = new DriverManagerDataSource(
-            MYSQL.getJdbcUrl(), MYSQL.getUsername(), MYSQL.getPassword());
+        String jdbcUrl = System.getenv("MYSQL_TEST_URL");
+        String username = System.getenv("MYSQL_TEST_USER");
+        String password = System.getenv("MYSQL_TEST_PASSWORD");
+        if (jdbcUrl == null || username == null || password == null) {
+            throw new IllegalStateException("MySQL integration environment variables are required");
+        }
+        dataSource = new DriverManagerDataSource(jdbcUrl, username, password);
         try (var connection = dataSource.getConnection();
              var statement = connection.createStatement()) {
             statement.execute("""
@@ -69,6 +66,15 @@ class MySqlTenantIsolationIntegrationTest {
         configuration.addInterceptor(interceptor);
 
         sessionFactory = new MybatisSqlSessionFactoryBuilder().build(configuration);
+    }
+
+    @BeforeEach
+    void clearRows() throws Exception {
+        try (var connection = dataSource.getConnection();
+             var statement = connection.createStatement()) {
+            statement.execute("TRUNCATE TABLE mom_work_order");
+            statement.execute("TRUNCATE TABLE flow_task");
+        }
     }
 
     @Test
