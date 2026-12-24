@@ -433,7 +433,7 @@ jobs:
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -U -Dmaven.wagon.http.retryHandler.count=5 -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
+          ./mvnw -B -U -Dmaven.wagon.http.retryHandler.count=5 -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-common/ruoyi-common-mybatis,ruoyi-modules/ruoyi-workflow -am -DskipTests install
 
   ruoyi-integration:
     name: RuoYi MOM integration compile (JDK 17)
