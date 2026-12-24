@@ -25,8 +25,8 @@ overlay 将 MOM API 封装复制到 `frontend/plus-ui/src/api/mom`，将页面�
 
 ## 菜单与权限
 
-在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及七个业务页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予脚本创建的 add/edit 按钮权限；库存页面还需要 `mom:inventory:transaction:query`。采购订单还需按岗位授予 `mom:purchase-order:add` 和 `mom:purchase-order:release`；采购收货过账需单独授予 `mom:purchase-receipt:post`。当前 UI 尚未提供状态启停操作，因此不要提前授予 status 权限，也不要把 MOM 权限授予所有角色。
+在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及七个业务页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予脚本创建的 add/edit 按钮权限；库存页面还需要 `mom:inventory:transaction:query`。采购订单还需按岗位授予 `mom:purchase-order:add` 和 `mom:purchase-order:release`；采购收货过账需单独授予 `mom:purchase-receipt:post`；手工库存领用、退回和调整分别授予 `mom:inventory:issue:add`、`mom:inventory:return:add`、`mom:inventory:adjustment:add`。采购收货和生产工单领退料不应绕过各自业务流程使用手工库存事务。当前 UI 尚未提供状态启停操作，因此不要提前授予 status 权限，也不要把 MOM 权限授予所有角色。
 
 ## 当前范围与验收限制
 
-当前前端页面覆盖物料、仓库、供应商和客户的列表、新增、编辑，库存余额和事务流水查询，采购订单查询/草稿创建/发布，以及采购收货多明细过账。采购订单草稿页面目前录入单条采购明细；采购收货页面可选择已发布或部分收货订单，按订单行登记本次收货、合格和不合格数量，并调用后端过账接口。尚未覆盖主数据状态启停交互、多明细采购订单、库存调整/领退料、BOM/工艺、生产、质量、完工入库和销售页面。页面构建成功只证明 Vue/TypeScript 可编译；仍需在完整 RuoYi Admin 宿主启动后验证动态菜单、权限、登录态、API base path 与真实 MySQL 数据。
+当前前端页面覆盖物料、仓库、供应商和客户的列表、新增、编辑，库存余额和事务流水查询，采购订单查询/草稿创建/发布，以及采购收货多明细过账、手工库存领用/退回/盘点调整。采购订单草稿页面目前录入单条采购明细；采购收货页面可选择已发布或部分收货订单，按订单行登记本次收货、合格和不合格数量，并调用后端过账接口。尚未覆盖主数据状态启停交互、多明细采购订单、生产工单物料申请的专用交互、BOM/工艺、生产、质量、完工入库和销售页面。页面构建成功只证明 Vue/TypeScript 可编译；仍需在完整 RuoYi Admin 宿主启动后验证动态菜单、权限、登录态、API base path 与真实 MySQL 数据。
