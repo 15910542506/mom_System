@@ -78,6 +78,14 @@ class MomTenantInsertGuardInterceptorTest {
     }
 
     @Test
+    void failsClosedWhenGlobalWorkflowMutationSqlCannotBeParsed() {
+        try (var scope = TenantContext.open(new TenantIdentity(42, 7, 0))) {
+            assertThrows(IllegalStateException.class, () ->
+                guard.validateInsertSql("UPDATE flow_category SET category_name ="));
+        }
+    }
+
+    @Test
     void doesNotApplyToGlobalTenantDirectoryOrNonMomTablesOutsideTenantContext() {
         assertDoesNotThrow(() -> guard.validateInsertSql(
             "INSERT INTO mom_tenant (id, tenant_name) VALUES (1, 'tenant')"));
