@@ -97,7 +97,7 @@ class JdbcPurchaseReceiptMySqlTest {
             sql.execute("""
                     CREATE TABLE mom_inventory_transaction(
                       id BIGINT NOT NULL PRIMARY KEY,tenant_id BIGINT NOT NULL,transaction_no VARCHAR(96) NOT NULL,
-                      idempotency_key VARCHAR(128) NOT NULL,material_code VARCHAR(64) NOT NULL,warehouse_code VARCHAR(64) NOT NULL,
+                      idempotency_key VARCHAR(128) NOT NULL,material_code VARCHAR(64) NOT NULL,warehouse_code VARCHAR(64) NOT NULL,lot_no VARCHAR(64),
                       transaction_type VARCHAR(24) NOT NULL,quantity_delta DECIMAL(20,6) NOT NULL,
                       source_document_type VARCHAR(32),source_document_no VARCHAR(96),occurred_at DATETIME NOT NULL,
                       actor_user_id BIGINT,remark VARCHAR(500),UNIQUE KEY uk_txn_no(tenant_id,transaction_no),
