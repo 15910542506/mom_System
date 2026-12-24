@@ -23,7 +23,7 @@ overlay 将 MOM API 封装复制到 `frontend/plus-ui/src/api/mom`，将页面�
 
 ## 菜单与权限
 
-在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及四个页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予 add/edit/status 功能权限。不要把 MOM 权限授予所有角色。
+在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及四个页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予脚本创建的 add/edit 按钮权限；库存页面还需要 `mom:inventory:transaction:query`。当前 UI 尚未提供状态启停操作，因此不要提前授予 status 权限，也不要把 MOM 权限授予所有角色。
 
 ## 当前范围与验收限制
 
