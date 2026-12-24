@@ -7,6 +7,7 @@ import com.mom.manufacturing.persistence.inventory.InventoryBalanceReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryTransactionReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
+import com.mom.manufacturing.persistence.material.MasterPage;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import org.springframework.web.bind.annotation.*;
@@ -69,6 +70,24 @@ public final class ManufacturingApiController {
     @GetMapping("/boms/lines/{bomLineId}/substitutes/effective")
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
+
+    @GetMapping("/materials")
+    public MasterPage<MaterialReceipt> searchMaterials(
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "type", required = false) String type,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "20") int pageSize) {
+        return service.searchMaterials(keyword, type, status, pageNum, pageSize);
+    }
+    @GetMapping("/warehouses")
+    public MasterPage<WarehouseReceipt> searchWarehouses(
+            @RequestParam(value = "keyword", required = false) String keyword,
+            @RequestParam(value = "status", required = false) String status,
+            @RequestParam(value = "pageNum", defaultValue = "1") int pageNum,
+            @RequestParam(value = "pageSize", defaultValue = "20") int pageSize) {
+        return service.searchWarehouses(keyword, status, pageNum, pageSize);
+    }
 
     @PostMapping("/materials")
     public MaterialReceipt createMaterial(@RequestBody ManufacturingApiService.MaterialCreateRequest request) { return service.createMaterial(request); }

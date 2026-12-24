@@ -61,6 +61,8 @@ class JdbcWarehouseMasterMySqlTest {
 
         WarehouseReceipt otherTenant = service.create(78, "WH-MAIN", "其他租户仓库", 7002L);
         assertEquals(78, otherTenant.tenantId());
+        assertEquals(1, service.search(77, "WH-MAIN", "DISABLED", 1, 10).total());
+        assertEquals(1, service.search(78, "WH-MAIN", null, 1, 10).total());
         assertNull(service.findByCode(79, "WH-MAIN"));
         assertThrows(DataIntegrityViolationException.class,
                 () -> service.update(77, "WH-MAIN", "越权组织", 7002L));

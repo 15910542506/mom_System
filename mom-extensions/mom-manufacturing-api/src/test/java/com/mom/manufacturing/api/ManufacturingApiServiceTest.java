@@ -8,6 +8,7 @@ import com.mom.manufacturing.persistence.inventory.InventoryMovementCommand;
 import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
+import com.mom.manufacturing.persistence.material.MasterPage;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
@@ -258,6 +259,35 @@ class ManufacturingApiServiceTest {
         assertEquals(89L, tenant.get());
         assertEquals("mom:inventory:transaction:query", permission.get());
     }
+    @Test void materialAndWarehouseSearchUseAuthenticatedTenantAndReadPermissions() {
+        AtomicReference<Long> materialTenant = new AtomicReference<>();
+        AtomicReference<Long> warehouseTenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public MasterPage<MaterialReceipt> searchMaterials(long tenantId, String keyword, String type,
+                    String status, int pageNum, int pageSize) {
+                materialTenant.set(tenantId);
+                assertEquals("FRAME", keyword);
+                assertEquals(2, pageNum);
+                return new MasterPage<>(List.of(), 3, pageNum, pageSize);
+            }
+            @Override public MasterPage<WarehouseReceipt> searchWarehouses(long tenantId, String keyword,
+                    String status, int pageNum, int pageSize) {
+                warehouseTenant.set(tenantId);
+                assertEquals("WH", keyword);
+                return new MasterPage<>(List.of(), 1, pageNum, pageSize);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(91, 905, 0))) {
+            var service = new ManufacturingApiService(port, permission::set);
+            assertEquals(3, service.searchMaterials("FRAME", null, "ENABLED", 2, 10).total());
+            assertEquals("mom:material:query", permission.get());
+            assertEquals(1, service.searchWarehouses("WH", "ENABLED", 1, 10).total());
+            assertEquals("mom:warehouse:query", permission.get());
+        }
+        assertEquals(91L, materialTenant.get());
+        assertEquals(91L, warehouseTenant.get());
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
@@ -275,10 +305,12 @@ class ManufacturingApiServiceTest {
         @Override public BomSubstituteReceipt releaseBomSubstitute(long tenant, long id) { return null; }
         @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenant, long lineId, LocalDate date) { return List.of(); }
         @Override public MaterialReceipt findMaterial(long tenant, String code) { return null; }
+        @Override public MasterPage<MaterialReceipt> searchMaterials(long tenant, String keyword, String type, String status, int pageNum, int pageSize) { return new MasterPage<>(List.of(), 0, pageNum, pageSize); }
         @Override public MaterialReceipt createMaterial(long tenant, String code, String name, String type, String unit, String spec) { return null; }
         @Override public MaterialReceipt updateMaterial(long tenant, String code, String name, String type, String unit, String spec) { return null; }
         @Override public MaterialReceipt setMaterialStatus(long tenant, String code, String status) { return null; }
         @Override public WarehouseReceipt findWarehouse(long tenant, String code) { return null; }
+        @Override public MasterPage<WarehouseReceipt> searchWarehouses(long tenant, String keyword, String status, int pageNum, int pageSize) { return new MasterPage<>(List.of(), 0, pageNum, pageSize); }
         @Override public WarehouseReceipt createWarehouse(long tenant, String code, String name, Long orgId) { return null; }
         @Override public WarehouseReceipt updateWarehouse(long tenant, String code, String name, Long orgId) { return null; }
         @Override public WarehouseReceipt setWarehouseStatus(long tenant, String code, String status) { return null; }

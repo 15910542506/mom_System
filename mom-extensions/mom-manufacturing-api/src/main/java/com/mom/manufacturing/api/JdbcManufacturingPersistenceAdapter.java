@@ -58,6 +58,9 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         return substitutes.findEffective(tenantId, lineId, date);
     }
     @Override public MaterialReceipt findMaterial(long tenantId, String code) { return materials.findByCode(tenantId, code); }
+    @Override public MasterPage<MaterialReceipt> searchMaterials(long tenantId, String keyword, String type, String status, int pageNum, int pageSize) {
+        return materials.search(tenantId, keyword, type, status, pageNum, pageSize);
+    }
     @Override public MaterialReceipt createMaterial(long tenantId, String code, String name, String type, String unit, String spec) {
         return materials.create(tenantId, code, name, type, unit, spec);
     }
@@ -68,6 +71,9 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         return materials.setStatus(tenantId, code, status);
     }
     @Override public WarehouseReceipt findWarehouse(long tenantId, String code) { return warehouses.findByCode(tenantId, code); }
+    @Override public MasterPage<WarehouseReceipt> searchWarehouses(long tenantId, String keyword, String status, int pageNum, int pageSize) {
+        return warehouses.search(tenantId, keyword, status, pageNum, pageSize);
+    }
     @Override public WarehouseReceipt createWarehouse(long tenantId, String code, String name, Long orgId) {
         return warehouses.create(tenantId, code, name, orgId);
     }

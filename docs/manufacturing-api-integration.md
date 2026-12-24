@@ -19,8 +19,8 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Endpoints
 
-- GET `/mom/api/v1/materials/{materialCode}`, POST `/mom/api/v1/materials`, PUT `/mom/api/v1/materials/{materialCode}`, PATCH `/mom/api/v1/materials/{materialCode}/status` — tenant-scoped material query/create/update/enable-disable.
-- GET `/mom/api/v1/warehouses/{warehouseCode}`, POST `/mom/api/v1/warehouses`, PUT `/mom/api/v1/warehouses/{warehouseCode}`, PATCH `/mom/api/v1/warehouses/{warehouseCode}/status` — tenant-scoped warehouse query/create/update/enable-disable.
+- GET `/mom/api/v1/materials?keyword=...&type=...&status=...&pageNum=1&pageSize=20` and GET `/mom/api/v1/materials/{materialCode}`, POST `/mom/api/v1/materials`, PUT `/mom/api/v1/materials/{materialCode}`, PATCH `/mom/api/v1/materials/{materialCode}/status` — tenant-scoped material search/detail/create/update/enable-disable.
+- GET `/mom/api/v1/warehouses?keyword=...&status=...&pageNum=1&pageSize=20` and GET `/mom/api/v1/warehouses/{warehouseCode}`, POST `/mom/api/v1/warehouses`, PUT `/mom/api/v1/warehouses/{warehouseCode}`, PATCH `/mom/api/v1/warehouses/{warehouseCode}/status` — tenant-scoped warehouse search/detail/create/update/enable-disable.
 - GET `/mom/api/v1/inventory/balances/{materialCode}/{warehouseCode}` — tenant-scoped on-hand, reserved, safety-stock and available quantities.
 - GET `/mom/api/v1/inventory/transactions?materialCode=...&warehouseCode=...&from=...&to=...&limit=50` — tenant-scoped movement ledger, newest first; limit is 1–200 and time bounds are inclusive.
 - POST `/mom/api/v1/inventory/movements` — signed stock receipt, issue, return, or adjustment; POST `/mom/api/v1/inventory/reservations`; release/consume at `/{reservationNo}/{lineNo}/release|consume`.

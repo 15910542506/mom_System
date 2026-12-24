@@ -25,6 +25,7 @@ class JdbcMaterialMasterServiceTest {
         jdbc.update("""
                 INSERT INTO mom_material(id,tenant_id,material_code,material_name,material_type,base_unit,material_status,specification,deleted)
                 VALUES (1,77,'STROLLER-FRAME','童车车架','SEMI_FINISHED','EA','ENABLED','铝合金',0),
+                       (4,77,'STROLLER-WHEEL','童车车轮','SEMI_FINISHED','EA','ENABLED',NULL,0),
                        (2,78,'STROLLER-FRAME','其他租户车架','SEMI_FINISHED','EA','ENABLED',NULL,0),
                        (3,77,'OLD-MAT','已删除物料','RAW','KG','DISABLED',NULL,1)
                 """);
@@ -40,6 +41,19 @@ class JdbcMaterialMasterServiceTest {
         assertEquals("DISABLED", service.setStatus(77, "NEW-MAT", "DISABLED").materialStatus());
         assertThrows(IllegalArgumentException.class, () -> service.update(78, "NEW-MAT", "跨租户", "RAW", "KG", null));
         assertThrows(IllegalArgumentException.class, () -> service.create(77, "BAD", "坏类型", "UNKNOWN", "EA", null));
+    }
+
+    @Test void searchesMaterialsWithTenantFiltersAndStablePagination() {
+        MasterPage<MaterialReceipt> first = service.search(77, "童车", "SEMI_FINISHED", "ENABLED", 1, 1);
+        assertEquals(2, first.total());
+        assertEquals(1, first.records().size());
+        assertEquals(1, first.pageNum());
+        MasterPage<MaterialReceipt> second = service.search(77, "童车", "SEMI_FINISHED", "ENABLED", 2, 1);
+        assertEquals(2, second.total());
+        assertNotEquals(first.records().get(0).materialCode(), second.records().get(0).materialCode());
+        assertEquals(1, service.search(78, "其他租户", null, null, 1, 20).total());
+        assertThrows(IllegalArgumentException.class, () -> service.search(77, null, null, null, 0, 20));
+        assertThrows(IllegalArgumentException.class, () -> service.search(77, null, null, null, 1, 201));
     }
 
     @Test void findsOnlyMaterialOwnedByRequestedTenant() {

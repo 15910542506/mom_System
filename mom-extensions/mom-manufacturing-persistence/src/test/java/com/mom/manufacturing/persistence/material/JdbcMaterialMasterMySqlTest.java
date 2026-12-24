@@ -51,6 +51,8 @@ class JdbcMaterialMasterMySqlTest {
         assertEquals(78, otherTenant.tenantId());
         assertEquals("车架", service.findByCode(77, "FRAME").materialName());
         assertEquals("另一租户车架", service.findByCode(78, "FRAME").materialName());
+        assertEquals(1, service.search(77, "FRAME", null, "ENABLED", 1, 10).total());
+        assertEquals(1, service.search(78, "FRAME", null, null, 1, 10).total());
 
         MaterialReceipt updated = service.update(77, "FRAME", "车架总成", "FINISHED", "EA", "焊接总成");
         assertEquals("车架总成", updated.materialName());

@@ -24,6 +24,7 @@ class JdbcWarehouseMasterServiceTest {
         jdbc.update("""
                 INSERT INTO mom_warehouse(id,tenant_id,warehouse_code,warehouse_name,warehouse_status,org_id,deleted)
                 VALUES (1,77,'WH-MAIN','主仓库','ENABLED',7001,0),
+                       (4,77,'WH-SECOND','备用仓库','ENABLED',NULL,0),
                        (2,78,'WH-MAIN','其他租户仓库','ENABLED',NULL,0),
                        (3,77,'WH-OLD','已删除仓库','DISABLED',NULL,1)
                 """);
@@ -39,6 +40,18 @@ class JdbcWarehouseMasterServiceTest {
         assertEquals("DISABLED", service.setStatus(77, "WH-NEW", "DISABLED").warehouseStatus());
         assertThrows(IllegalArgumentException.class, () -> service.update(78, "WH-NEW", "跨租户", null));
         assertThrows(IllegalArgumentException.class, () -> service.create(77, "BAD", "坏仓库", 0L));
+    }
+
+    @Test void searchesWarehousesWithTenantFiltersAndStablePagination() {
+        MasterPage<WarehouseReceipt> first = service.search(77, "仓库", "ENABLED", 1, 1);
+        assertEquals(2, first.total());
+        assertEquals(1, first.records().size());
+        MasterPage<WarehouseReceipt> second = service.search(77, "仓库", "ENABLED", 2, 1);
+        assertEquals(2, second.total());
+        assertNotEquals(first.records().get(0).warehouseCode(), second.records().get(0).warehouseCode());
+        assertEquals(1, service.search(78, "其他租户", null, 1, 20).total());
+        assertThrows(IllegalArgumentException.class, () -> service.search(77, null, null, 0, 20));
+        assertThrows(IllegalArgumentException.class, () -> service.search(77, null, null, 1, 201));
     }
 
     @Test void findsOnlyWarehouseOwnedByRequestedTenant() {
