@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Enforces trusted tenant ownership for MOM INSERT and UPDATE statements.
+ * Enforces trusted tenant ownership for tenant-scoped INSERT and UPDATE statements.
  *
  * <p>INSERT must omit tenant_id so TenantLineInnerInterceptor can inject it.
  * UPDATE must not assign tenant_id. Both operations require a trusted tenant context.
@@ -31,7 +31,9 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         try {
             statement = CCJSqlParserUtil.parse(sql);
         } catch (Exception ex) {
-            if (TenantTablePolicy.looksLikeTenantScopedTable(sql)\n                && (sql.toLowerCase(Locale.ROOT).contains("insert")\n                    || sql.toLowerCase(Locale.ROOT).contains("update"))) {
+            if (TenantTablePolicy.looksLikeTenantScopedTable(sql)
+                && (sql.toLowerCase(Locale.ROOT).contains("insert")
+                    || sql.toLowerCase(Locale.ROOT).contains("update"))) {
                 throw new IllegalStateException("Unable to validate tenant-scoped write ownership", ex);
             }
             return;
@@ -45,8 +47,8 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
     }
 
     private void validateInsert(Insert insert) {
-        String tableName = normalizeTableName(insert.getTable().getName());
-        if (!isTenantScopedTable(tableName)) {
+        String tableName = TenantTablePolicy.normalize(insert.getTable().getName());
+        if (!TenantTablePolicy.isTenantScoped(tableName)) {
             return;
         }
 
@@ -67,8 +69,8 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
     }
 
     private void validateUpdate(Update update) {
-        String tableName = normalizeTableName(update.getTable().getName());
-        if (!isTenantScopedTable(tableName)) {
+        String tableName = TenantTablePolicy.normalize(update.getTable().getName());
+        if (!TenantTablePolicy.isTenantScoped(tableName)) {
             return;
         }
 
@@ -87,22 +89,7 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         }
     }
 
-    private boolean isTenantScopedTable(String tableName) {
-        return TenantTablePolicy.isTenantScoped(tableName);
-    }
-
-    private String normalizeTableName(String tableName) {
-        if (tableName == null) {
-            return "";
-        }
-        String normalized = tableName.replace("`", "").trim().toLowerCase(Locale.ROOT);
-        int dot = normalized.lastIndexOf('.');
-        return dot >= 0 ? normalized.substring(dot + 1) : normalized;
-    }
-
     private String normalizeIdentifier(String identifier) {
-        return identifier == null
-            ? ""
-            : identifier.replace("`", "").trim().toLowerCase(Locale.ROOT);
+        return identifier == null ? "" : identifier.replace("`", "").trim().toLowerCase(Locale.ROOT);
     }
 }
