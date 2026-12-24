@@ -43,7 +43,7 @@
       <el-col :span="24">
         <el-card shadow="never" class="mb-3">
           <template #header><div class="font-bold">检验批创建与检验记录</div></template>
-          <el-alert title="当前后端仅允许来源单据类型 WORK_ORDER_OPERATION；质量计划必须已发布、在有效期内，且物料与检验类型匹配。质量计划ID需由质量计划管理员提供。" type="info" :closable="false" class="mb-3" />
+          <el-alert title="仅允许来源单据类型 WORK_ORDER_OPERATION；请选择已发布、在有效期内且物料与检验类型匹配的质量计划。返工复检应选择返工工单及其最后一道工序，并创建 FINAL 检验批。" type="info" :closable="false" class="mb-3" />
           <el-form :model="lotForm" label-width="120px">
             <el-row :gutter="12">
               <el-col :span="8"><el-form-item label="检验批号" required><el-input v-model="lotForm.lotNo" maxlength="64" /></el-form-item></el-col>
