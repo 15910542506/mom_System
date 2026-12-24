@@ -57,11 +57,15 @@ public final class JdbcFinishedGoodsReceiptService {
                 """,(rs,n)->rs.getBigDecimal(1),c.tenantId(),w.no,op.id,c.lotNo());
             BigDecimal qualified=passedLots.stream().reduce(BigDecimal.ZERO,BigDecimal::add);
             if(qualified.signum()<=0) throw new InventoryReservationException("A PASSED final inspection lot with qualified quantity is required before finished goods receipt");
-            BigDecimal already=jdbc.queryForObject("""
-                SELECT COALESCE(SUM(receipt_quantity),0) FROM mom_finished_goods_receipt
+            // A plain aggregate SELECT would use the transaction's earlier REPEATABLE READ
+            // snapshot (findByKey runs before the work-order lock). Use a locking/current read
+            // so a second concurrent receipt sees the first transaction after it acquires the WO lock.
+            List<BigDecimal> priorReceipts=jdbc.query("""
+                SELECT receipt_quantity FROM mom_finished_goods_receipt
                  WHERE tenant_id=? AND work_order_id=? AND receipt_status='POSTED'
-                """,BigDecimal.class,c.tenantId(),w.id);
-            BigDecimal alreadyReceived=already==null?BigDecimal.ZERO:already;
+                 FOR UPDATE
+                """,(rs,n)->rs.getBigDecimal(1),c.tenantId(),w.id);
+            BigDecimal alreadyReceived=priorReceipts.stream().reduce(BigDecimal.ZERO,BigDecimal::add);
             BigDecimal remaining=w.completed.subtract(alreadyReceived);
             if(c.quantity().compareTo(remaining)>0) throw new InventoryReservationException("Finished goods receipt exceeds unreceived good production quantity");
             BigDecimal remainingQualified=qualified.subtract(alreadyReceived);
