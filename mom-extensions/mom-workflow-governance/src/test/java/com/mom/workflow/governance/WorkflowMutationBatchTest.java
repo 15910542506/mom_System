@@ -101,13 +101,20 @@ class WorkflowMutationBatchTest {
     void auditFailureRollsBackAllBatchMutations() {
         var request = new WorkflowBatchOperationRequest(
             List.of(1111L, 1112L), WorkflowOperation.COMPLETE, List.of());
+        // Force the first audit insert to violate the unique trace constraint after
+        // the business callback has run, proving that both writes share one transaction.
+        jdbc.update("""
+            INSERT INTO mom_wf_action_log
+                (tenant_id, task_id, actor_user_id, action_code, outcome, trace_id, created_at)
+            VALUES (101, 9999, 7, 'EXISTING', 'SUCCESS', 'batch-audit-fail:0', CURRENT_TIMESTAMP)
+            """);
         try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
             assertThrows(RuntimeException.class, () -> boundary.executeBatch(
-                request, "BATCH_COMPLETE", "x".repeat(59),
+                request, "BATCH_COMPLETE", "batch-audit-fail",
                 () -> jdbc.update("INSERT INTO workflow_mutation_probe VALUES (1), (2)")));
         }
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM workflow_mutation_probe", Integer.class));
-        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM mom_wf_action_log", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM mom_wf_action_log", Integer.class));
     }
 
     @Test
