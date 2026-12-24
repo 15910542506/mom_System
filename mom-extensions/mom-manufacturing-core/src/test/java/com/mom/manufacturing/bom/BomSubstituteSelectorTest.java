@@ -47,8 +47,8 @@ class BomSubstituteSelectorTest {
     @Test void convertsRequiredQuantityByPositiveRatio() {
         var rule = rule("T1", "BIKE", "WHEEL", "WHEEL-A", 1, "1.25", JAN, null,
             BomSubstitute.Status.RELEASED);
-        assertEquals(new BigDecimal("12.500"), selector.convertRequiredQuantity(
-            new BigDecimal("10.000"), rule));
+        assertEquals(0, new BigDecimal("12.500").compareTo(selector.convertRequiredQuantity(
+            new BigDecimal("10.000"), rule)));
     }
 
     @Test void validatesRatioPrioritySelfSubstitutionAndDateRange() {

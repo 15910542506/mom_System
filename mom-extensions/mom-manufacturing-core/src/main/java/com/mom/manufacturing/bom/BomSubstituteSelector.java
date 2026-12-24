@@ -32,7 +32,7 @@ public final class BomSubstituteSelector {
         }
         matches.sort(Comparator.comparingInt(BomSubstitute::priority));
         if (matches.isEmpty()) return Optional.empty();
-        int bestPriority = matches.getFirst().priority();
+        int bestPriority = matches.get(0).priority();
         long samePriority = matches.stream().filter(s -> s.priority() == bestPriority).count();
         if (samePriority > 1)
             throw new IllegalStateException("Ambiguous released substitutes at priority " + bestPriority
