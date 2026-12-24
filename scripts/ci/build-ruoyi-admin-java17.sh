@@ -4,9 +4,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
 run_maven() {
-  local attempt=1 status=0
+  local attempt=1 status=0 mvn_cmd="${MAVEN_CMD:-mvn}"
   while [ "$attempt" -le 5 ]; do
-    if mvn -B -U -Dmaven.wagon.http.retryHandler.count=5 "$@" > /tmp/mom-java17-host-maven.log 2>&1; then
+    if "$mvn_cmd" -B -U -Dmaven.wagon.http.retryHandler.count=5 "$@" > /tmp/mom-java17-host-maven.log 2>&1; then
       cat /tmp/mom-java17-host-maven.log
       return 0
     else
@@ -34,13 +34,13 @@ echo "Installing the pinned SnailJob 2.0.2 client required by the RuoYi schedule
 (cd .ci/snail-job && run_maven -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -pl snail-job-client-starter -am -DskipTests install)
 
 echo "Installing RuoYi modules required by MOM runtime integration..."
-(cd framework/ruoyi-vue-plus && run_maven -Djava.version=17 -pl ruoyi-common/ruoyi-common-satoken,ruoyi-common/ruoyi-common-mybatis,ruoyi-modules/ruoyi-system,ruoyi-modules/ruoyi-job,ruoyi-modules/ruoyi-workflow -am -DskipTests install)
+(cd framework/ruoyi-vue-plus && MAVEN_CMD=./mvnw run_maven -Djava.version=17 -pl ruoyi-common/ruoyi-common-satoken,ruoyi-common/ruoyi-common-mybatis,ruoyi-modules/ruoyi-system,ruoyi-modules/ruoyi-job,ruoyi-modules/ruoyi-workflow -am -DskipTests install)
 
 echo "Installing complete MOM runtime integration reactor..."
 run_maven -f mom-extensions/pom.xml -Pruoyi-integration -DskipTests install
 
 echo "Packaging full RuoYi Admin executable with Java 17..."
-(cd framework/ruoyi-vue-plus && run_maven -Djava.version=17 -pl ruoyi-admin -am -DskipTests package)
+(cd framework/ruoyi-vue-plus && MAVEN_CMD=./mvnw run_maven -Djava.version=17 -pl ruoyi-admin -am -DskipTests package)
 
 python3 - <<'PY'
 from pathlib import Path
