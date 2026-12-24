@@ -91,7 +91,9 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - Failed lots automatically create a nonconformance record.
 - `GET /mom/api/v1/quality/nonconformances/{ncrNo}`, `POST /quality/nonconformances/{ncrNo}/disposition`, `POST /quality/nonconformances/{ncrNo}/close`: query, record disposition and close NCR with append-only disposition history.
 - Permissions: `mom:quality:lot:add|query`, `mom:quality:result:add`, `mom:quality:ncr:query|disposition|close`.
-- Important boundary: disposition is recorded and audited, but REWORK/REJECT/RETURN_TO_SUPPLIER does not yet automatically post inventory movements, supplier returns or rework work orders. Quality records do not silently change stock balances.
+- REWORK disposition creates a tenant-scoped rework work order in the same transaction as the NCR disposition/history update. The rework order links to the NCR and parent work order, uses the defective quantity, and snapshots the failed operation plus all downstream routing operations. Repeating the same disposition does not create duplicate rework orders.
+- REJECT and RETURN_TO_SUPPLIER remain audited quality dispositions; automated scrap posting and supplier return posting are separate inventory/purchasing workflows and are not implied by changing the NCR disposition.
+- V022 adds `work_order_type`, `parent_work_order_id` and `rework_source_ncr_id` to `mom_work_order`; a unique tenant/NCR key prevents duplicate rework work orders.
 
 
 ## Work-order material issue, return and supplement
