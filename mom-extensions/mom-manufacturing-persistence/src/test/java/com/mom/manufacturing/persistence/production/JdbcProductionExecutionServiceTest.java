@@ -89,6 +89,20 @@ class JdbcProductionExecutionServiceTest {
         assertEquals(new BigDecimal("2.000000"),service.findProductionOrder(77,"MO-001").scrappedQuantity());
     }
 
+    @Test void searchesWorkOrdersByTenantStatusAndProductionOrderWithStablePagination() {
+        service.createProductionOrder(command());
+        service.releaseProductionOrder(77,"MO-001",900);
+        service.createWorkOrder(77,"MO-001","WO-001",new BigDecimal("4"),null,"TEAM-A",null);
+        service.createWorkOrder(77,"MO-001","WO-002",new BigDecimal("6"),null,"TEAM-B",null);
+        var result=service.searchWorkOrders(77,"WO-","CREATED","MO-001",1,1);
+        assertEquals(2,result.total());
+        assertEquals(1,result.records().size());
+        assertEquals("WO-002",result.records().get(0).workOrderNo());
+        assertEquals(0,service.searchWorkOrders(78,null,null,null,1,20).total());
+        assertThrows(IllegalArgumentException.class,()->service.searchWorkOrders(77,null,"UNKNOWN",null,1,20));
+        assertThrows(IllegalArgumentException.class,()->service.searchWorkOrders(77,null,null,null,1,201));
+    }
+
     @Test void preventsOverproductionAndInvalidOperationOrderAndConflictingIdempotency() {
         assertThrows(IllegalArgumentException.class,()->service.createProductionOrder(
             new ProductionOrderCommand(77,"MO-OVER",10,11,"FG-001",new BigDecimal("11"),null,

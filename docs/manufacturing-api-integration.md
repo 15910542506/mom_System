@@ -61,6 +61,7 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - `GET /mom/api/v1/production-orders`, `GET /production-orders/{productionOrderNo}`: tenant-scoped search/detail.
 - `POST /mom/api/v1/production-orders/{productionOrderNo}/release`: release the production order.
 - `POST /mom/api/v1/work-orders`: create a work order; routing operations are snapshotted into work-order operations and allocated quantity cannot exceed remaining production quantity.
+- `GET /mom/api/v1/work-orders?keyword=...&status=...&productionOrderNo=...&pageNum=1&pageSize=20`: tenant-scoped work-order search with status/source production order filters and stable pagination.
 - `GET /mom/api/v1/work-orders/{workOrderNo}`, `POST /work-orders/{workOrderNo}/release`: detail and release.
 - `POST /mom/api/v1/work-orders/{workOrderNo}/operations/{operationNo}/dispatch`: dispatch in routing sequence; prior operations must be completed or skipped.
 - `POST /mom/api/v1/work-reports`: append an immutable report. Operator identity is taken from authenticated context, not request payload. Tenant-scoped idempotency key rejects reuse with different report content. Operation, work-order and production-order quantities are updated transactionally; order completion is driven by final-operation reports.

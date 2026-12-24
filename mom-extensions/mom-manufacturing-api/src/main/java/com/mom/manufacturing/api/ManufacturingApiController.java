@@ -114,6 +114,13 @@ public final class ManufacturingApiController {
     public com.mom.manufacturing.persistence.production.ProductionOrderReceipt findProductionOrder(@PathVariable("productionOrderNo") String no) { return service.findProductionOrder(no); }
     @PostMapping("/production-orders/{productionOrderNo}/release")
     public com.mom.manufacturing.persistence.production.ProductionOrderReceipt releaseProductionOrder(@PathVariable("productionOrderNo") String no) { return service.releaseProductionOrder(no); }
+    @GetMapping("/work-orders")
+    public MasterPage<com.mom.manufacturing.persistence.production.WorkOrderReceipt> searchWorkOrders(
+            @RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,
+            @RequestParam(value="productionOrderNo",required=false) String productionOrderNo,
+            @RequestParam(value="pageNum",defaultValue="1") int pageNum,@RequestParam(value="pageSize",defaultValue="20") int pageSize) {
+        return service.searchWorkOrders(keyword,status,productionOrderNo,pageNum,pageSize);
+    }
     @PostMapping("/work-orders")
     public com.mom.manufacturing.persistence.production.WorkOrderReceipt createWorkOrder(@RequestBody ManufacturingApiService.WorkOrderRequest request) { return service.createWorkOrder(request); }
     @GetMapping("/work-orders/{workOrderNo}")

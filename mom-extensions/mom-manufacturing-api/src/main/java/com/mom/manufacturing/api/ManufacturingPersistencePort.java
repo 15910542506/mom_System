@@ -40,6 +40,7 @@ public interface ManufacturingPersistencePort {
     default WorkOrderReceipt createWorkOrder(long tenantId,String productionOrderNo,String workOrderNo,java.math.BigDecimal quantity,String lotNo,String team,String remark) { throw new UnsupportedOperationException("Work orders are not configured"); }
     default WorkOrderReceipt releaseWorkOrder(long tenantId,String no) { throw new UnsupportedOperationException("Work orders are not configured"); }
     default WorkOrderReceipt findWorkOrder(long tenantId,String no) { throw new UnsupportedOperationException("Work orders are not configured"); }
+    default MasterPage<WorkOrderReceipt> searchWorkOrders(long tenantId,String keyword,String status,String productionOrderNo,int pageNum,int pageSize) { throw new UnsupportedOperationException("Work order search is not configured"); }
     default void dispatchOperation(long tenantId,String workOrderNo,int operationNo) { throw new UnsupportedOperationException("Work order dispatch is not configured"); }
     default WorkReportReceipt reportWork(WorkReportCommand command) { throw new UnsupportedOperationException("Work reporting is not configured"); }
 

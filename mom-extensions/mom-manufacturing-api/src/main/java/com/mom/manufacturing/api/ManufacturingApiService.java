@@ -207,6 +207,10 @@ public final class ManufacturingApiService {
     public WorkOrderReceipt findWorkOrder(String no) {
         TenantIdentity a=authorized("mom:work-order:query");return persistence.findWorkOrder(a.tenantId(),no);
     }
+    public MasterPage<WorkOrderReceipt> searchWorkOrders(String keyword,String status,String productionOrderNo,int pageNum,int pageSize) {
+        TenantIdentity a=authorized("mom:work-order:query");
+        return persistence.searchWorkOrders(a.tenantId(),keyword,status,productionOrderNo,pageNum,pageSize);
+    }
     public void dispatchOperation(String no,int operationNo) {
         TenantIdentity a=authorized("mom:work-order:dispatch");persistence.dispatchOperation(a.tenantId(),no,operationNo);
     }

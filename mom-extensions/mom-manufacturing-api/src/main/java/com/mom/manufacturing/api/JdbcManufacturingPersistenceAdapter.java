@@ -76,6 +76,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public WorkOrderReceipt createWorkOrder(long tenantId,String po,String no,java.math.BigDecimal qty,String lot,String team,String remark) { return production.createWorkOrder(tenantId,po,no,qty,lot,team,remark); }
     @Override public WorkOrderReceipt releaseWorkOrder(long tenantId,String no) { return production.releaseWorkOrder(tenantId,no); }
     @Override public WorkOrderReceipt findWorkOrder(long tenantId,String no) { return production.findWorkOrder(tenantId,no); }
+    @Override public MasterPage<WorkOrderReceipt> searchWorkOrders(long tenantId,String keyword,String status,String productionOrderNo,int pageNum,int pageSize) { return production.searchWorkOrders(tenantId,keyword,status,productionOrderNo,pageNum,pageSize); }
     @Override public void dispatchOperation(long tenantId,String no,int op) { production.dispatchOperation(tenantId,no,op); }
     @Override public WorkReportReceipt reportWork(WorkReportCommand c) { return production.report(c); }
 

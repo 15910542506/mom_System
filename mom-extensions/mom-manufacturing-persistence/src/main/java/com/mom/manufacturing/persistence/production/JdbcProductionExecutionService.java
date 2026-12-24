@@ -182,6 +182,31 @@ public final class JdbcProductionExecutionService {
         });
     }
 
+    public MasterPage<WorkOrderReceipt> searchWorkOrders(long tenantId,String keyword,String status,String productionOrderNo,int pageNum,int pageSize) {
+        requireTenant(tenantId);
+        if(keyword!=null&&keyword.length()>128)throw new IllegalArgumentException("keyword exceeds 128 characters");
+        if(status!=null&&!status.isBlank()&&!Set.of("CREATED","RELEASED","IN_PROGRESS","ON_HOLD","COMPLETED","CANCELLED").contains(status))
+            throw new IllegalArgumentException("Unsupported work order status");
+        if(productionOrderNo!=null&&!productionOrderNo.isBlank())requireText(productionOrderNo,64,"productionOrderNo");
+        if(pageNum<1||pageSize<1||pageSize>200)throw new IllegalArgumentException("Invalid page range");
+        StringBuilder where=new StringBuilder(" WHERE w.tenant_id=? AND w.deleted=0");
+        List<Object> args=new ArrayList<>();args.add(tenantId);
+        if(keyword!=null&&!keyword.isBlank()) {
+            String pattern="%"+keyword.replace("!","!!").replace("%","!%").replace("_","!_")+"%";
+            where.append(" AND (w.work_order_no LIKE ? ESCAPE '!' OR w.product_material_code LIKE ? ESCAPE '!')");
+            args.add(pattern);args.add(pattern);
+        }
+        if(status!=null&&!status.isBlank()){where.append(" AND w.work_order_status=?");args.add(status);}
+        if(productionOrderNo!=null&&!productionOrderNo.isBlank()){where.append(" AND p.production_order_no=?");args.add(productionOrderNo);}
+        String from=" FROM mom_work_order w JOIN mom_production_order p ON p.tenant_id=w.tenant_id AND p.id=w.production_order_id";
+        Long total=jdbc.queryForObject("SELECT COUNT(*)"+from+where,Long.class,args.toArray());
+        List<Object> page=new ArrayList<>(args);page.add(pageSize);page.add((long)(pageNum-1)*pageSize);
+        List<String> nos=jdbc.query("SELECT w.work_order_no"+from+where+
+            " ORDER BY w.id DESC LIMIT ? OFFSET ?",
+            (rs,n)->rs.getString(1),page.toArray());
+        return new MasterPage<>(nos.stream().map(no->findWorkOrder(tenantId,no)).toList(),total==null?0:total,pageNum,pageSize);
+    }
+
     public WorkOrderReceipt findWorkOrder(long tenantId,String no) {
         requireTenant(tenantId);requireText(no,64,"workOrderNo");
         try{return jdbc.queryForObject("""

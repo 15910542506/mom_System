@@ -435,6 +435,29 @@ class ManufacturingApiServiceTest {
         assertEquals(831L,tenant.get());assertEquals("mom:mrp:calculate",permission.get());
     }
 
+    @Test void workOrderSearchUsesAuthenticatedTenantAndQueryPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();
+        AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public MasterPage<com.mom.manufacturing.persistence.production.WorkOrderReceipt> searchWorkOrders(
+                    long tenantId,String keyword,String status,String productionOrderNo,int pageNum,int pageSize) {
+                tenant.set(tenantId);
+                assertEquals("WO-",keyword);assertEquals("RELEASED",status);assertEquals("MO-1",productionOrderNo);
+                return new MasterPage<>(List.of(),4,pageNum,pageSize);
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(851,852,0))) {
+            var result=new ManufacturingApiService(port,permission::set).searchWorkOrders("WO-","RELEASED","MO-1",2,10);
+            assertEquals(4,result.total());
+        }
+        assertEquals(851L,tenant.get());assertEquals("mom:work-order:query",permission.get());
+    }
+
+    @Test void workOrderSearchFailsClosedWithoutTenantContext() {
+        assertThrows(ManufacturingAccessDeniedException.class,
+            ()->new ManufacturingApiService(new StubPort(),p->{ }).searchWorkOrders(null,null,null,1,20));
+    }
+
     @Test void productionOrderCreationUsesAuthenticatedTenantAndPermission() {
         AtomicReference<Long> tenant=new AtomicReference<>();AtomicReference<String> permission=new AtomicReference<>();
         ManufacturingPersistencePort port=new StubPort() {
