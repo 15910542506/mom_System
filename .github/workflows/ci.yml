@@ -310,8 +310,29 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: mom-extensions/**/pom.xml
-      - name: Build all standalone MOM modules in one Maven reactor
-        run: mvn -B -U -f mom-extensions/pom.xml test
+      - name: Build all standalone MOM modules in one Maven reactor with transient repository retries
+        shell: bash
+        run: |
+          set -u
+          for attempt in 1 2 3 4 5; do
+            if mvn -B -U -Dmaven.wagon.http.retryHandler.count=5 -f mom-extensions/pom.xml test > /tmp/mom-reactor-maven.log 2>&1; then
+              cat /tmp/mom-reactor-maven.log
+              exit 0
+            else
+              status=$?
+            fi
+            cat /tmp/mom-reactor-maven.log
+            if ! grep -Eiq 'status code: 429|HTTP 5[0-9][0-9]|timed out|Connection reset|Temporary failure in name resolution' /tmp/mom-reactor-maven.log; then
+              exit "$status"
+            fi
+            if [ "$attempt" -eq 5 ]; then
+              echo "Maven repository/network unavailable after $attempt attempts" >&2
+              exit "$status"
+            fi
+            delay=$((attempt * 15))
+            echo "Transient Maven repository failure; retrying in ${delay}s (attempt $attempt/5)" >&2
+            sleep "$delay"
+          done
 
   ruoyi-admin-java17:
     name: Full RuoYi Admin package and login smoke test (JDK 17; Snail AI excluded)
