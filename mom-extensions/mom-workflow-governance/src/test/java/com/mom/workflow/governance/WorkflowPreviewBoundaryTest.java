@@ -32,6 +32,8 @@ class WorkflowPreviewBoundaryTest {
         jdbc.update("INSERT INTO flow_definition VALUES (11, '101', '0')");
         jdbc.update("INSERT INTO flow_instance VALUES (111, 11, '101', '0')");
         jdbc.update("INSERT INTO flow_task VALUES (1111, 111, 11, '101', '0')");
+        jdbc.update("INSERT INTO flow_user VALUES (1, 1111, 1, 7)");
+        jdbc.update("INSERT INTO flow_his_task VALUES (2, '101', 7)");
         ownership = new WorkflowOwnershipGuard(jdbc);
     }
 
@@ -133,11 +135,11 @@ class WorkflowPreviewBoundaryTest {
         WorkflowPreviewBoundary successful = new WorkflowPreviewBoundary(
             ownership, (actor, taskId) -> {},
             (taskId, variables) -> List.of(new WorkflowPreviewNode("approve", "审批", "7")));
-        Map<String, Long> before = workflowRowCounts();
+        Map<String, List<Map<String, Object>>> before = workflowRowSnapshot();
         try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
             assertEquals(1, successful.preview(1111, Map.of()).size());
         }
-        assertEquals(before, workflowRowCounts(), "successful preview must not write workflow rows");
+        assertEquals(before, workflowRowSnapshot(), "successful preview must not change workflow row contents");
 
         WorkflowPreviewBoundary failing = new WorkflowPreviewBoundary(
             ownership, (actor, taskId) -> {},
@@ -145,15 +147,16 @@ class WorkflowPreviewBoundaryTest {
         try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
             assertThrows(IllegalStateException.class, () -> failing.preview(1111, Map.of()));
         }
-        assertEquals(before, workflowRowCounts(), "failed preview must not write workflow rows");
+        assertEquals(before, workflowRowSnapshot(), "failed preview must not change workflow row contents");
     }
 
-    private Map<String, Long> workflowRowCounts() {
+    private Map<String, List<Map<String, Object>>> workflowRowSnapshot() {
+        // Compare complete rows, not only counts: an UPDATE can preserve row counts.
         return Map.of(
-            "flow_task", jdbc.queryForObject("SELECT COUNT(*) FROM flow_task", Long.class),
-            "flow_user", jdbc.queryForObject("SELECT COUNT(*) FROM flow_user", Long.class),
-            "flow_his_task", jdbc.queryForObject("SELECT COUNT(*) FROM flow_his_task", Long.class),
-            "flow_instance", jdbc.queryForObject("SELECT COUNT(*) FROM flow_instance", Long.class)
+            "flow_task", jdbc.queryForList("SELECT * FROM flow_task ORDER BY id"),
+            "flow_user", jdbc.queryForList("SELECT * FROM flow_user ORDER BY id"),
+            "flow_his_task", jdbc.queryForList("SELECT * FROM flow_his_task ORDER BY id"),
+            "flow_instance", jdbc.queryForList("SELECT * FROM flow_instance ORDER BY id")
         );
     }
 }
