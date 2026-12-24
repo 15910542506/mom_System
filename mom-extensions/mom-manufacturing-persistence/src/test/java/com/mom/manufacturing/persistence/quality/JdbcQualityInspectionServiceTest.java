@@ -54,6 +54,7 @@ class JdbcQualityInspectionServiceTest {
           CREATE TABLE mom_quality_disposition_history(id BIGINT,tenant_id BIGINT,nonconformance_id BIGINT,
           previous_disposition VARCHAR(24),new_disposition VARCHAR(24),actor_user_id BIGINT,action_at TIMESTAMP,reason VARCHAR(500))
           """);
+        jdbc.execute("CREATE TABLE mom_production_trace_event(id BIGINT,tenant_id BIGINT,event_no VARCHAR(64),event_type VARCHAR(32),work_order_id BIGINT,work_order_operation_id BIGINT,work_report_id BIGINT,actor_user_id BIGINT,event_at TIMESTAMP,event_summary VARCHAR(500))");
         jdbc.update("INSERT INTO mom_material VALUES(1,77,'FG-001','ENABLED',0),(2,78,'FG-001','ENABLED',0)");
         jdbc.update("INSERT INTO mom_quality_plan VALUES(10,77,'QP-001','计划一','FG-001','FINAL',1,'RELEASED','2026-01-01',NULL,'FIXED_SAMPLE',NULL,0),(20,78,'QP-001','计划一','FG-001','FINAL',1,'RELEASED','2026-01-01',NULL,'FIXED_SAMPLE',NULL,0)");
         jdbc.update("""
@@ -140,6 +141,7 @@ class JdbcQualityInspectionServiceTest {
             """,ncr.reworkWorkOrderNo(),reworkOperationId);
         assertEquals("CLOSED",service.closeNcr(77,ncrNo,902).status());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_quality_disposition_history WHERE tenant_id=77",Integer.class));
+        assertEquals(7,jdbc.queryForObject("SELECT COUNT(*) FROM mom_production_trace_event WHERE tenant_id=77",Integer.class));
     }
 
     @Test void enforcesTenantPlanSourceAndSampleRules() {
