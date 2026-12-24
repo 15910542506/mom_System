@@ -52,6 +52,24 @@ public final class JdbcInventoryMovementService {
             BigDecimal newOnHand = balance.onHand.add(command.quantityDelta());
             if (newOnHand.signum() < 0 || newOnHand.compareTo(balance.reserved) < 0)
                 throw new InventoryReservationException("Movement would make on-hand stock lower than reserved stock");
+            if (command.lotNo() != null) {
+                jdbc.update("""
+                    INSERT INTO mom_inventory_lot_balance
+                      (id,tenant_id,material_code,warehouse_code,lot_no,on_hand_quantity,row_version)
+                    VALUES (?,?,?,?,?,0,0) ON DUPLICATE KEY UPDATE id=id
+                    """, nextId(), command.tenantId(), command.materialCode(), command.warehouseCode(), command.lotNo());
+                LotBalance lot = jdbc.queryForObject("""
+                    SELECT on_hand_quantity,row_version FROM mom_inventory_lot_balance
+                     WHERE tenant_id=? AND material_code=? AND warehouse_code=? AND lot_no=? FOR UPDATE
+                    """,(rs,n)->new LotBalance(rs.getBigDecimal(1),rs.getLong(2)),
+                    command.tenantId(),command.materialCode(),command.warehouseCode(),command.lotNo());
+                BigDecimal newLot = lot.onHand.add(command.quantityDelta());
+                if (newLot.signum() < 0) throw new InventoryReservationException("Movement exceeds available quantity in lot " + command.lotNo());
+                jdbc.update("""
+                    UPDATE mom_inventory_lot_balance SET on_hand_quantity=?,row_version=row_version+1
+                     WHERE tenant_id=? AND material_code=? AND warehouse_code=? AND lot_no=? AND row_version=?
+                    """,newLot,command.tenantId(),command.materialCode(),command.warehouseCode(),command.lotNo(),lot.rowVersion);
+            }
             if (command.type() == InventoryMovementCommand.Type.ISSUE) {
                 BigDecimal available = balance.onHand.subtract(balance.reserved).subtract(balance.safetyStock)
                         .max(BigDecimal.ZERO);
@@ -154,4 +172,5 @@ public final class JdbcInventoryMovementService {
     }
 
     private record Balance(BigDecimal onHand, BigDecimal reserved, BigDecimal safetyStock, long rowVersion) { }
+    private record LotBalance(BigDecimal onHand,long rowVersion) { }
 }
