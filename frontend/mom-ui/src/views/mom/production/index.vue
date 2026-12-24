@@ -80,7 +80,7 @@
         <el-table-column prop="workOrderNo" label="工单号" min-width="160" /><el-table-column prop="productMaterialCode" label="产品" min-width="120" />
         <el-table-column prop="plannedQuantity" label="计划" width="100" /><el-table-column prop="completedQuantity" label="合格" width="100" /><el-table-column prop="scrappedQuantity" label="报废" width="100" />
         <el-table-column prop="workOrderStatus" label="状态" width="100" />
-        <el-table-column label="操作" min-width="290" fixed="right"><template #default="{row}">
+        <el-table-column label="操作" min-width="460" fixed="right"><template #default="{row}">
           <el-button v-if="row.workOrderStatus==='DRAFT'" v-hasPermi="['mom:work-order:release']" link type="primary" @click="releaseWork(row)">发布</el-button>
           <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" link type="primary" @click="openProgress(row)">工序进度</el-button>
           <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" v-hasPermi="['mom:work-report:add']" link type="success" @click="openReport(row)">报工</el-button>
