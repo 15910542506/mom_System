@@ -79,7 +79,7 @@ class JdbcRoutingRevisionServiceTest {
 
     @Test
     void rejectsCrossTenantMaterialAndDuplicateOperations() {
-        assertThrows(IllegalArgumentException.class, () -> service.createDraft(command(8, "RT-X", 1,
+        assertThrows(IllegalArgumentException.class, () -> service.createDraft(command(9, "RT-X", 1,
                 LocalDate.of(2026, 1, 1), null)));
         assertThrows(IllegalArgumentException.class, () -> new RoutingRevisionDraftCommand(7, "RT-X",
                 "FG-1", 1, LocalDate.of(2026, 1, 1), null,

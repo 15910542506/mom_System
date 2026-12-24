@@ -68,9 +68,10 @@ public final class JdbcRoutingRevisionService {
         return transaction.execute(status -> {
             String parent;
             try {
+                // Read the immutable parent key first, then lock parent before revision.
                 parent = jdbc.queryForObject("""
                         SELECT parent_material_code FROM mom_routing
-                         WHERE tenant_id=? AND id=? FOR UPDATE
+                         WHERE tenant_id=? AND id=?
                         """, String.class, tenantId, routingId);
             } catch (EmptyResultDataAccessException ex) {
                 throw new IllegalArgumentException("Routing revision not found in tenant", ex);
@@ -83,6 +84,17 @@ public final class JdbcRoutingRevisionService {
             } catch (EmptyResultDataAccessException ex) {
                 throw new IllegalStateException("Routing parent material no longer exists in tenant", ex);
             }
+            String lockedParent;
+            try {
+                lockedParent = jdbc.queryForObject("""
+                        SELECT parent_material_code FROM mom_routing
+                         WHERE tenant_id=? AND id=? FOR UPDATE
+                        """, String.class, tenantId, routingId);
+            } catch (EmptyResultDataAccessException ex) {
+                throw new IllegalArgumentException("Routing revision not found in tenant", ex);
+            }
+            if (!parent.equals(lockedParent))
+                throw new IllegalStateException("Routing parent material changed concurrently");
 
             RoutingRevisionReceipt current = receipt(tenantId, routingId);
             if (!"DRAFT".equals(current.status()))
@@ -133,25 +145,33 @@ public final class JdbcRoutingRevisionService {
 
     private RoutingRevisionReceipt receipt(long tenantId, long routingId) {
         try {
-            return jdbc.queryForObject("""
+            RoutingRevisionHeader header = jdbc.queryForObject("""
                     SELECT id, tenant_id, routing_code, parent_material_code, revision_no,
                            routing_status, effective_from, effective_to
                       FROM mom_routing WHERE tenant_id=? AND id=?
-                    """, (rs, n) -> new RoutingRevisionReceipt(rs.getLong("id"), rs.getLong("tenant_id"),
+                    """, (rs, n) -> new RoutingRevisionHeader(rs.getLong("id"), rs.getLong("tenant_id"),
                     rs.getString("routing_code"), rs.getString("parent_material_code"),
                     rs.getInt("revision_no"), rs.getString("routing_status"),
                     rs.getDate("effective_from").toLocalDate(),
-                    rs.getDate("effective_to") == null ? null : rs.getDate("effective_to").toLocalDate(),
-                    jdbc.query("""
-                            SELECT id, operation_no, operation_code, operation_name, work_center_code,
-                                   standard_setup_minutes, standard_run_minutes, outsource_flag
-                              FROM mom_routing_operation
-                             WHERE tenant_id=? AND routing_id=? ORDER BY operation_no, id
-                            """, OPERATION_MAPPER, tenantId, routingId)), tenantId, routingId);
+                    rs.getDate("effective_to") == null ? null : rs.getDate("effective_to").toLocalDate()),
+                    tenantId, routingId);
+            List<RoutingOperationReceipt> operations = jdbc.query("""
+                    SELECT id, operation_no, operation_code, operation_name, work_center_code,
+                           standard_setup_minutes, standard_run_minutes, outsource_flag
+                      FROM mom_routing_operation
+                     WHERE tenant_id=? AND routing_id=? ORDER BY operation_no, id
+                    """, OPERATION_MAPPER, tenantId, routingId);
+            return new RoutingRevisionReceipt(header.id(), header.tenantId(), header.routingCode(),
+                    header.parentMaterialCode(), header.revisionNo(), header.status(),
+                    header.effectiveFrom(), header.effectiveTo(), operations);
         } catch (EmptyResultDataAccessException ex) {
             throw new IllegalArgumentException("Routing revision not found in tenant", ex);
         }
     }
+
+    private record RoutingRevisionHeader(long id, long tenantId, String routingCode,
+                                         String parentMaterialCode, int revisionNo, String status,
+                                         java.time.LocalDate effectiveFrom, java.time.LocalDate effectiveTo) { }
 
     private void requireMaterial(long tenantId, String code) {
         Integer count = jdbc.queryForObject("""
