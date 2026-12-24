@@ -31,7 +31,9 @@
 
 - `FlwTaskServiceImpl.getNextNodeList`：明确调用 `TaskService.addTask`，禁止复用。
 - `TaskService.addTask`：属于任务创建路径，不能在预览里调用，即使随后删除或回滚。
-- `ExpressionUtil.evalVariable`：负责办理人表达式求值；在未逐项审计策略、SpEL、扩展处理器和权限转换器之前，不得假设它是纯函数。
+- `ExpressionUtil.evalVariable`：负责办理人表达式求值；源码注释明确允许 `#{@bean.method(...)}` 形式，可能执行任意 Spring Bean 方法，不得作为安全的预览表达式引擎。
+- `PermissionHandler.convertPermissions`：上游 `ExpressionUtil.evalVariable(List<Task>, FlowParams)` 捕获转换器异常后直接忽略（`catch (Exception ignored)`），随后仍将原权限列表用于后续处理。预览路径不得照搬这种降级行为；租户/组织办理人转换失败必须失败关闭，不能把未经解析的角色、部门或用户标识当作已授权办理人。
+- `nextHandle`：上游办理人求值会合并 `FlowParams.nextHandler`（追加或替换模式）。预览不得接受客户端传入的下一办理人作为授权依据；如需预览模拟输入，必须明确标记为模拟数据，不能作为实际流程授权结果。
 - `PermissionHandler` 及自定义办理人解析器：必须按租户约束用户/角色/岗位/组织解析；不能信任请求变量直接提供的用户 ID，也不能允许任意 bean 方法或脚本执行。
 - `NodeService.getNextNodeList`：虽然其返回候选节点，但需要进一步审查实际 Warm-Flow 2.1.1 实现中的定义加载、条件表达式、网关解析、扩展策略及事件钩子。未通过集成测试前，不应宣称其整体无副作用。
 
@@ -41,7 +43,7 @@
 
 1. **授权读取层**：由 MOM ownership guard 验证 task、instance、definition 均属于当前租户；预览策略校验当前用户的任务读取/预览权限。禁止从客户端接受 tenantId、可信 definitionId 或当前办理人身份。
 2. **流程快照层**：只读加载已发布流程定义、当前节点、连线/网关配置、实例变量；将引擎实体转换为不可变 MOM DTO，不向后续解析层暴露 Mapper、Service 或可变 ORM 实体。
-3. **纯节点计算层**：对已加载的节点/连线快照和变量快照做确定性内存计算。条件表达式采用受限语法/白名单操作符；禁用任意 SpEL bean 调用、脚本执行和可写自定义策略。
+3. **纯节点计算层**：对已加载的节点/连线快照和变量快照做确定性内存计算。条件表达式采用受限语法/白名单操作符；禁用任意 SpEL bean 调用、脚本执行和可写自定义策略。办理人转换器异常必须失败关闭；不沿用上游吞异常后继续的逻辑。
 4. **办理人解析层**：使用独立的只读解析接口；只返回当前租户内有效用户/角色/组织标识。所有外部目录访问须为只读并受租户、组织范围和超时约束。不得调用引擎任务创建服务或写入 flow_user。
 5. **结果层**：仅返回不可变的候选节点和展示用办理人摘要，不返回可被客户端当作授权凭证的原始引擎对象。
 
