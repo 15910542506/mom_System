@@ -71,6 +71,10 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @PostMapping("/mrp/material-requirements/calculate")
+    public com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt calculateMrp(
+            @RequestBody ManufacturingApiService.MrpCalculationRequest request) { return service.calculateMrp(request); }
+
     @GetMapping("/production-orders")
     public MasterPage<com.mom.manufacturing.persistence.production.ProductionOrderReceipt> searchProductionOrders(
             @RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,

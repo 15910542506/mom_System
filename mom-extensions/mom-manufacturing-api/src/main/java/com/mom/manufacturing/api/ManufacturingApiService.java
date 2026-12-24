@@ -7,6 +7,7 @@ import com.mom.manufacturing.persistence.material.MasterPage;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.*;
 import com.mom.manufacturing.persistence.production.*;
+import com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
 import java.time.LocalDate;
@@ -146,6 +147,12 @@ public final class ManufacturingApiService {
     public WarehouseReceipt setWarehouseStatus(String code, StatusRequest request) {
         TenantIdentity actor = authorized("mom:warehouse:status");
         return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
+    }
+
+    public MrpPlanningReceipt calculateMrp(MrpCalculationRequest request) {
+        TenantIdentity actor=authorized("mom:mrp:calculate");
+        return persistence.calculateMrp(actor.tenantId(),request.parentMaterialCode(),request.productionQuantity(),
+            request.productionDate(),request.scale());
     }
 
     public ProductionOrderReceipt createProductionOrder(ProductionOrderRequest r) {
@@ -300,6 +307,8 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record MrpCalculationRequest(String parentMaterialCode,java.math.BigDecimal productionQuantity,
+            LocalDate productionDate,int scale) { }
     public record ProductionOrderRequest(String productionOrderNo,long salesOrderId,long salesOrderLineId,String productMaterialCode,
             java.math.BigDecimal plannedQuantity,LocalDate plannedStartDate,LocalDate dueDate,long bomId,long routingId,
             String lotNo,int priorityNo,String remark) { }

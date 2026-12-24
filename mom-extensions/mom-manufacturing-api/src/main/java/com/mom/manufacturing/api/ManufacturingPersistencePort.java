@@ -14,6 +14,7 @@ import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
 import com.mom.manufacturing.persistence.sales.SalesOrderDraftCommand;
 import com.mom.manufacturing.persistence.sales.SalesOrderReceipt;
 import com.mom.manufacturing.persistence.production.*;
+import com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt;
 
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import java.time.LocalDate;
@@ -21,6 +22,9 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default MrpPlanningReceipt calculateMrp(long tenantId,String parentMaterialCode,java.math.BigDecimal quantity,LocalDate productionDate,int scale) {
+        throw new UnsupportedOperationException("MRP planning is not configured");
+    }
     default ProductionOrderReceipt createProductionOrder(ProductionOrderCommand command) { throw new UnsupportedOperationException("Production orders are not configured"); }
     default ProductionOrderReceipt releaseProductionOrder(long tenantId,String no,long actor) { throw new UnsupportedOperationException("Production orders are not configured"); }
     default ProductionOrderReceipt findProductionOrder(long tenantId,String no) { throw new UnsupportedOperationException("Production orders are not configured"); }

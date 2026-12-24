@@ -277,6 +277,8 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: mom-extensions/mom-manufacturing-persistence/pom.xml
+      - name: Install manufacturing domain core
+        run: mvn -B -f mom-extensions/mom-manufacturing-core/pom.xml -DskipTests install
       - name: Verify transactional inventory persistence
         working-directory: mom-extensions/mom-manufacturing-persistence
         run: mvn -B test
@@ -296,6 +298,8 @@ jobs:
           cache: maven
       - name: Install MOM platform security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+      - name: Install manufacturing domain core
+        run: mvn -B -f mom-extensions/mom-manufacturing-core/pom.xml -DskipTests install
       - name: Install manufacturing persistence core
         run: mvn -B -f mom-extensions/mom-manufacturing-persistence/pom.xml -DskipTests install
       - name: Test manufacturing API boundary
@@ -422,6 +426,8 @@ jobs:
           ./mvnw -B -U -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
       - name: Install MOM security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+      - name: Install manufacturing domain core
+        run: mvn -B -f mom-extensions/mom-manufacturing-core/pom.xml -DskipTests install
       - name: Install manufacturing persistence core
         run: mvn -B -f mom-extensions/mom-manufacturing-persistence/pom.xml -DskipTests install
       - name: Install manufacturing API boundary

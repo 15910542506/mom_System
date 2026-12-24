@@ -36,3 +36,8 @@ Tenant-scoped sales order draft creation, amount calculation, detail/search pagi
 ## Production execution persistence
 
 Production order creation validates source sales demand and released/effective BOM/routing revisions; release, work-order allocation, routing-operation snapshots, sequential dispatch, and immutable idempotent work reports are transactional. Final-operation reports roll up completed/scrapped quantities to work and production orders. Quality, WIP transfer, material consumption/backflush and finished-goods inventory posting are not yet part of this service.
+
+
+## MRP calculation
+
+Tenant-scoped MRP preview now uses released/effective multi-level BOM revisions, applies effective substitute ratios per parent/component, nets on-hand less reservations and safety stock across tenant warehouses, and returns shortages and purchase suggestions without mutating inventory or creating purchase orders.

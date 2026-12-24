@@ -396,6 +396,23 @@ class ManufacturingApiServiceTest {
         assertEquals("mom:purchase-receipt:query",permission.get());
     }
 
+    @Test void mrpCalculationUsesAuthenticatedTenantAndPermission() {
+        AtomicReference<Long> tenant=new AtomicReference<>();AtomicReference<String> permission=new AtomicReference<>();
+        ManufacturingPersistencePort port=new StubPort() {
+            @Override public com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt calculateMrp(long tenantId,String parent,
+                    java.math.BigDecimal quantity,LocalDate date,int scale) {
+                tenant.set(tenantId);
+                return new com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt(tenantId,parent,quantity,date,List.of(),List.of(),List.of(),List.of());
+            }
+        };
+        try(var ignored=TenantContext.open(new TenantIdentity(831,832,0))) {
+            var result=new ManufacturingApiService(port,permission::set).calculateMrp(
+                new ManufacturingApiService.MrpCalculationRequest("FG-001",java.math.BigDecimal.TEN,LocalDate.parse("2026-12-24"),3));
+            assertEquals("FG-001",result.parentMaterialCode());
+        }
+        assertEquals(831L,tenant.get());assertEquals("mom:mrp:calculate",permission.get());
+    }
+
     @Test void productionOrderCreationUsesAuthenticatedTenantAndPermission() {
         AtomicReference<Long> tenant=new AtomicReference<>();AtomicReference<String> permission=new AtomicReference<>();
         ManufacturingPersistencePort port=new StubPort() {

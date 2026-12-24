@@ -66,3 +66,12 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - `POST /mom/api/v1/work-reports`: append an immutable report. Operator identity is taken from authenticated context, not request payload. Tenant-scoped idempotency key rejects reuse with different report content. Operation, work-order and production-order quantities are updated transactionally; order completion is driven by final-operation reports.
 - Permissions: `mom:production-order:add|query|release`, `mom:work-order:add|query|release|dispatch`, `mom:work-report:add`.
 - Scope note: quality inspection, material issue/backflush, WIP transfer between operations, work-center capacity scheduling and production completion inventory posting remain separate implementation tasks. Reports currently represent final-operation good/scrap quantities for completed production totals.
+
+
+## Material requirements planning (MRP)
+
+- `POST /mom/api/v1/mrp/material-requirements/calculate` accepts `parentMaterialCode`, `productionQuantity`, `productionDate`, and `scale`.
+- The calculation selects released/effective BOM revisions, recursively explodes multi-level demand, applies effective per-parent component substitutions and conversion ratios, then nets tenant stock after reservations and safety stock.
+- The response includes gross material requirements, substitution trace, net shortages, and read-only purchase suggestions with required dates.
+- Permission: `mom:mrp:calculate`.
+- This endpoint is a calculation preview only: it does not create purchase orders, reserve stock, or run time-phased lead-time/capacity scheduling.

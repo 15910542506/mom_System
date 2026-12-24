@@ -14,6 +14,11 @@
   </properties>
   <dependencies>
     <dependency>
+      <groupId>com.mom</groupId>
+      <artifactId>mom-manufacturing-core</artifactId>
+      <version>0.1.0-SNAPSHOT</version>
+    </dependency>
+    <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
       <version>${spring.version}</version>
