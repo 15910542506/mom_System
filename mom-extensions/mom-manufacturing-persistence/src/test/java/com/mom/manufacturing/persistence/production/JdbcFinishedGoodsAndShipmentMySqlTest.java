@@ -183,6 +183,43 @@ class JdbcFinishedGoodsAndShipmentMySqlTest {
         } finally { pool.shutdownNow(); }
     }
 
+    @Test void concurrentRetryOfSameFinishedGoodsReceiptIsIdempotent() throws Exception {
+        CountDownLatch start=new CountDownLatch(1);
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> a=pool.submit(()->receiveAfter(start,"FG-MYSQL-REPLAY","FG-MYSQL-REPLAY-KEY"));
+            Future<Boolean> b=pool.submit(()->receiveAfter(start,"FG-MYSQL-REPLAY","FG-MYSQL-REPLAY-KEY"));
+            start.countDown();
+            assertTrue(a.get());
+            assertTrue(b.get(),"the concurrent retry should return the committed receipt");
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_finished_goods_receipt",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction",Integer.class));
+            assertEquals(0,new BigDecimal("7").compareTo(jdbc.queryForObject(
+                "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void concurrentRetryOfSameSalesShipmentIsIdempotent() throws Exception {
+        jdbc.update("UPDATE mom_inventory_balance SET on_hand_quantity=10 WHERE tenant_id=77");
+        jdbc.update("UPDATE mom_inventory_lot_balance SET on_hand_quantity=10 WHERE tenant_id=77");
+        CountDownLatch start=new CountDownLatch(1);
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> a=pool.submit(()->shipAfter(start,"SH-MYSQL-REPLAY","SH-MYSQL-REPLAY-KEY"));
+            Future<Boolean> b=pool.submit(()->shipAfter(start,"SH-MYSQL-REPLAY","SH-MYSQL-REPLAY-KEY"));
+            start.countDown();
+            assertTrue(a.get());
+            assertTrue(b.get(),"the concurrent retry should return the committed shipment");
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_sales_shipment",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_sales_shipment_line",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction",Integer.class));
+            assertEquals(0,new BigDecimal("7").compareTo(jdbc.queryForObject(
+                "SELECT shipped_quantity FROM mom_sales_order_line WHERE tenant_id=77",BigDecimal.class)));
+            assertEquals(0,new BigDecimal("3").compareTo(jdbc.queryForObject(
+                "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
+        } finally { pool.shutdownNow(); }
+    }
+
     private boolean receiveAfter(CountDownLatch start,String no,String key) throws Exception {
         start.await();
         try {
