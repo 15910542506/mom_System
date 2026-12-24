@@ -270,6 +270,19 @@ public final class JdbcProductionExecutionService {
             BigDecimal delta=c.goodQuantity().add(c.scrapQuantity());
             if(op.completed.add(op.scrapped).add(delta).compareTo(op.planned)>0)
                 throw new IllegalArgumentException("Work report exceeds operation planned quantity");
+            Integer firstOperation=jdbc.queryForObject(
+                "SELECT MIN(operation_no) FROM mom_work_order_operation WHERE tenant_id=? AND work_order_id=?",
+                Integer.class,c.tenantId(),w.id);
+            if(firstOperation!=null && c.operationNo()>firstOperation) {
+                BigDecimal receivedWip=jdbc.queryForObject("""
+                    SELECT COALESCE(SUM(transfer_quantity),0) FROM mom_work_order_wip_transfer
+                     WHERE tenant_id=? AND work_order_id=? AND to_operation_id=? AND transfer_status='POSTED'
+                    """,BigDecimal.class,c.tenantId(),w.id,op.id);
+                BigDecimal remainingWip=(receivedWip==null?BigDecimal.ZERO:receivedWip)
+                    .subtract(op.completed).subtract(op.scrapped);
+                if(delta.compareTo(remainingWip)>0)
+                    throw new IllegalArgumentException("Work report exceeds WIP received from prior operation");
+            }
             Integer maxOp=jdbc.queryForObject("SELECT MAX(operation_no) FROM mom_work_order_operation WHERE tenant_id=? AND work_order_id=?",
                     Integer.class,c.tenantId(),w.id);
             boolean finalOperation=maxOp!=null&&maxOp==c.operationNo();
