@@ -4,7 +4,6 @@ import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import static org.junit.jupiter.api.Assertions.*;
 
 class JdbcWarehouseMasterServiceTest {
@@ -28,7 +27,18 @@ class JdbcWarehouseMasterServiceTest {
                        (2,78,'WH-MAIN','其他租户仓库','ENABLED',NULL,0),
                        (3,77,'WH-OLD','已删除仓库','DISABLED',NULL,1)
                 """);
-        service = new JdbcWarehouseMasterService(ds);
+        service = new JdbcWarehouseMasterService(ds, () -> 200L);
+    }
+
+    @Test void createsUpdatesAndDisablesWarehouseWithinTenant() {
+        WarehouseReceipt created = service.create(77, "WH-NEW", "新仓库", null);
+        assertEquals("ENABLED", created.warehouseStatus());
+        WarehouseReceipt updated = service.update(77, "WH-NEW", "新仓库-修订", 7001L);
+        assertEquals("新仓库-修订", updated.warehouseName());
+        assertEquals(7001L, updated.organizationId());
+        assertEquals("DISABLED", service.setStatus(77, "WH-NEW", "DISABLED").warehouseStatus());
+        assertThrows(IllegalArgumentException.class, () -> service.update(78, "WH-NEW", "跨租户", null));
+        assertThrows(IllegalArgumentException.class, () -> service.create(77, "BAD", "坏仓库", 0L));
     }
 
     @Test void findsOnlyWarehouseOwnedByRequestedTenant() {

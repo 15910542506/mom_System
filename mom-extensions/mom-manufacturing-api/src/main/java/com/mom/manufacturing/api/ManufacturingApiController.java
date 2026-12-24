@@ -51,6 +51,23 @@ public final class ManufacturingApiController {
     public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(@PathVariable("bomLineId") long lineId,
             @RequestParam("productionDate") LocalDate date) { return service.findEffectiveBomSubstitutes(lineId, date); }
 
+    @PostMapping("/materials")
+    public MaterialReceipt createMaterial(@RequestBody ManufacturingApiService.MaterialCreateRequest request) { return service.createMaterial(request); }
+    @PutMapping("/materials/{materialCode}")
+    public MaterialReceipt updateMaterial(@PathVariable("materialCode") String code,
+            @RequestBody ManufacturingApiService.MaterialUpdateRequest request) { return service.updateMaterial(code, request); }
+    @PatchMapping("/materials/{materialCode}/status")
+    public MaterialReceipt setMaterialStatus(@PathVariable("materialCode") String code,
+            @RequestBody ManufacturingApiService.StatusRequest request) { return service.setMaterialStatus(code, request); }
+    @PostMapping("/warehouses")
+    public WarehouseReceipt createWarehouse(@RequestBody ManufacturingApiService.WarehouseCreateRequest request) { return service.createWarehouse(request); }
+    @PutMapping("/warehouses/{warehouseCode}")
+    public WarehouseReceipt updateWarehouse(@PathVariable("warehouseCode") String code,
+            @RequestBody ManufacturingApiService.WarehouseUpdateRequest request) { return service.updateWarehouse(code, request); }
+    @PatchMapping("/warehouses/{warehouseCode}/status")
+    public WarehouseReceipt setWarehouseStatus(@PathVariable("warehouseCode") String code,
+            @RequestBody ManufacturingApiService.StatusRequest request) { return service.setWarehouseStatus(code, request); }
+
     @GetMapping("/materials/{materialCode}")
     public MaterialReceipt findMaterial(@PathVariable("materialCode") String materialCode) {
         return service.findMaterial(materialCode);

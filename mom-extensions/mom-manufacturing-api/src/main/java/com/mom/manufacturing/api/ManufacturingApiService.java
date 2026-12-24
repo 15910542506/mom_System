@@ -101,6 +101,32 @@ public final class ManufacturingApiService {
         TenantIdentity actor = authorized("mom:warehouse:query");
         return persistence.findWarehouse(actor.tenantId(), warehouseCode);
     }
+    public MaterialReceipt createMaterial(MaterialCreateRequest request) {
+        TenantIdentity actor = authorized("mom:material:add");
+        return persistence.createMaterial(actor.tenantId(), request.materialCode(), request.materialName(),
+                request.materialType(), request.baseUnit(), request.specification());
+    }
+    public MaterialReceipt updateMaterial(String code, MaterialUpdateRequest request) {
+        TenantIdentity actor = authorized("mom:material:edit");
+        return persistence.updateMaterial(actor.tenantId(), code, request.materialName(),
+                request.materialType(), request.baseUnit(), request.specification());
+    }
+    public MaterialReceipt setMaterialStatus(String code, StatusRequest request) {
+        TenantIdentity actor = authorized("mom:material:status");
+        return persistence.setMaterialStatus(actor.tenantId(), code, request.status());
+    }
+    public WarehouseReceipt createWarehouse(WarehouseCreateRequest request) {
+        TenantIdentity actor = authorized("mom:warehouse:add");
+        return persistence.createWarehouse(actor.tenantId(), request.warehouseCode(), request.warehouseName(), request.organizationId());
+    }
+    public WarehouseReceipt updateWarehouse(String code, WarehouseUpdateRequest request) {
+        TenantIdentity actor = authorized("mom:warehouse:edit");
+        return persistence.updateWarehouse(actor.tenantId(), code, request.warehouseName(), request.organizationId());
+    }
+    public WarehouseReceipt setWarehouseStatus(String code, StatusRequest request) {
+        TenantIdentity actor = authorized("mom:warehouse:status");
+        return persistence.setWarehouseStatus(actor.tenantId(), code, request.status());
+    }
 
     private TenantIdentity authorized(String permission) {
         TenantIdentity actor = TenantContext.current().orElseThrow(
@@ -109,6 +135,11 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record MaterialCreateRequest(String materialCode, String materialName, String materialType, String baseUnit, String specification) { }
+    public record MaterialUpdateRequest(String materialName, String materialType, String baseUnit, String specification) { }
+    public record WarehouseCreateRequest(String warehouseCode, String warehouseName, Long organizationId) { }
+    public record WarehouseUpdateRequest(String warehouseName, Long organizationId) { }
+    public record StatusRequest(String status) { }
     public record InventoryMovementRequest(String transactionNo, String idempotencyKey, String materialCode,
             String warehouseCode, InventoryMovementCommand.Type type, java.math.BigDecimal quantityDelta,
             String sourceDocumentType, String sourceDocumentNo, String remark) { }

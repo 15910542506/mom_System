@@ -2,7 +2,7 @@
 
 ## Scope
 
-The Java 17 Spring MVC API exposes authenticated tenant-scoped material and warehouse master lookup, inventory receipts/issues/returns/adjustments and reservations, routing lifecycle, BOM authoring/release, and BOM substitute rules. Inventory movement idempotency serialization is provisioned by `db/migration/V010__inventory_idempotency_lock.sql` and must be applied after V009. Enable it only through explicit host configuration.
+The Java 17 Spring MVC API exposes authenticated tenant-scoped material and warehouse master CRUD, inventory receipts/issues/returns/adjustments and reservations, routing lifecycle, BOM authoring/release, and BOM substitute rules. Enable it only through explicit host configuration.
 
 ## Explicit host wiring
 
@@ -19,8 +19,8 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Endpoints
 
-- GET `/mom/api/v1/materials/{materialCode}` — tenant-scoped material master detail.
-- GET `/mom/api/v1/warehouses/{warehouseCode}` — tenant-scoped warehouse master detail.
+- GET `/mom/api/v1/materials/{materialCode}`, POST `/mom/api/v1/materials`, PUT `/mom/api/v1/materials/{materialCode}`, PATCH `/mom/api/v1/materials/{materialCode}/status` — tenant-scoped material query/create/update/enable-disable.
+- GET `/mom/api/v1/warehouses/{warehouseCode}`, POST `/mom/api/v1/warehouses`, PUT `/mom/api/v1/warehouses/{warehouseCode}`, PATCH `/mom/api/v1/warehouses/{warehouseCode}/status` — tenant-scoped warehouse query/create/update/enable-disable.
 - POST `/mom/api/v1/inventory/movements` — signed stock receipt, issue, return, or adjustment; POST `/mom/api/v1/inventory/reservations`; release/consume at `/{reservationNo}/{lineNo}/release|consume`.
 - POST `/mom/api/v1/routings/drafts`; POST `/routings/{routingId}/release`; GET `/routings/effective`.
 - POST `/mom/api/v1/boms/drafts`; POST `/boms/{bomId}/release`; GET `/boms/effective?parentMaterialCode=...&productionDate=YYYY-MM-DD`.
@@ -28,8 +28,8 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Security contract
 
-Every endpoint checks a dedicated permission before persistence. Keys: `mom:material:query`, `mom:warehouse:query`, `mom:inventory:receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
+Every endpoint checks a dedicated permission before persistence. Keys: `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
 
 ## Limitations
 
-Material and warehouse create/update APIs, multi-line atomic reservations, transfers/counting, work orders, dispatch/reporting, and plant/work-center scoped authorization are not exposed. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.
+Material and warehouse deletion APIs, multi-line atomic reservations, transfers/counting, work orders, dispatch/reporting, and plant/work-center scoped authorization are not exposed. Production enablement still requires authenticated MockMvc tests against MySQL 8, IAM permission provisioning, and complete host startup verification.

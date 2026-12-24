@@ -183,6 +183,40 @@ class ManufacturingApiServiceTest {
         assertThrows(ManufacturingAccessDeniedException.class,
                 () -> new ManufacturingApiService(new StubPort(), permission -> { }).postInventoryMovement(request));
     }
+    @Test void materialMutationUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public MaterialReceipt createMaterial(long tenantId, String code, String name, String type, String unit, String spec) {
+                tenant.set(tenantId);
+                return new MaterialReceipt(100, tenantId, code, name, type, unit, "ENABLED", spec);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(77, 901, 0))) {
+            MaterialReceipt result = new ManufacturingApiService(port, permission::set).createMaterial(
+                    new ManufacturingApiService.MaterialCreateRequest("MAT-NEW", "新物料", "RAW", "KG", null));
+            assertEquals("MAT-NEW", result.materialCode());
+        }
+        assertEquals(77L, tenant.get());
+        assertEquals("mom:material:add", permission.get());
+    }
+    @Test void warehouseMutationUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public WarehouseReceipt createWarehouse(long tenantId, String code, String name, Long orgId) {
+                tenant.set(tenantId);
+                return new WarehouseReceipt(101, tenantId, code, name, "ENABLED", orgId);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(78, 902, 0))) {
+            WarehouseReceipt result = new ManufacturingApiService(port, permission::set).createWarehouse(
+                    new ManufacturingApiService.WarehouseCreateRequest("WH-NEW", "新仓库", null));
+            assertEquals("WH-NEW", result.warehouseCode());
+        }
+        assertEquals(78L, tenant.get());
+        assertEquals("mom:warehouse:add", permission.get());
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
@@ -198,6 +232,12 @@ class ManufacturingApiServiceTest {
         @Override public BomSubstituteReceipt releaseBomSubstitute(long tenant, long id) { return null; }
         @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenant, long lineId, LocalDate date) { return List.of(); }
         @Override public MaterialReceipt findMaterial(long tenant, String code) { return null; }
+        @Override public MaterialReceipt createMaterial(long tenant, String code, String name, String type, String unit, String spec) { return null; }
+        @Override public MaterialReceipt updateMaterial(long tenant, String code, String name, String type, String unit, String spec) { return null; }
+        @Override public MaterialReceipt setMaterialStatus(long tenant, String code, String status) { return null; }
         @Override public WarehouseReceipt findWarehouse(long tenant, String code) { return null; }
+        @Override public WarehouseReceipt createWarehouse(long tenant, String code, String name, Long orgId) { return null; }
+        @Override public WarehouseReceipt updateWarehouse(long tenant, String code, String name, Long orgId) { return null; }
+        @Override public WarehouseReceipt setWarehouseStatus(long tenant, String code, String status) { return null; }
     }
 }

@@ -29,8 +29,8 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         routing = new JdbcRoutingRevisionService(dataSource, idSupplier);
         bom = new JdbcBomRevisionService(dataSource, idSupplier, clock);
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
-        materials = new JdbcMaterialMasterService(dataSource);
-        warehouses = new JdbcWarehouseMasterService(dataSource);
+        materials = new JdbcMaterialMasterService(dataSource, idSupplier);
+        warehouses = new JdbcWarehouseMasterService(dataSource, idSupplier);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
@@ -49,5 +49,23 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         return substitutes.findEffective(tenantId, lineId, date);
     }
     @Override public MaterialReceipt findMaterial(long tenantId, String code) { return materials.findByCode(tenantId, code); }
+    @Override public MaterialReceipt createMaterial(long tenantId, String code, String name, String type, String unit, String spec) {
+        return materials.create(tenantId, code, name, type, unit, spec);
+    }
+    @Override public MaterialReceipt updateMaterial(long tenantId, String code, String name, String type, String unit, String spec) {
+        return materials.update(tenantId, code, name, type, unit, spec);
+    }
+    @Override public MaterialReceipt setMaterialStatus(long tenantId, String code, String status) {
+        return materials.setStatus(tenantId, code, status);
+    }
     @Override public WarehouseReceipt findWarehouse(long tenantId, String code) { return warehouses.findByCode(tenantId, code); }
+    @Override public WarehouseReceipt createWarehouse(long tenantId, String code, String name, Long orgId) {
+        return warehouses.create(tenantId, code, name, orgId);
+    }
+    @Override public WarehouseReceipt updateWarehouse(long tenantId, String code, String name, Long orgId) {
+        return warehouses.update(tenantId, code, name, orgId);
+    }
+    @Override public WarehouseReceipt setWarehouseStatus(long tenantId, String code, String status) {
+        return warehouses.setStatus(tenantId, code, status);
+    }
 }

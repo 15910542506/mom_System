@@ -27,5 +27,11 @@ public interface ManufacturingPersistencePort {
     BomSubstituteReceipt releaseBomSubstitute(long tenantId, long substituteId);
     List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenantId, long bomLineId, LocalDate productionDate);
     MaterialReceipt findMaterial(long tenantId, String materialCode);
+    MaterialReceipt createMaterial(long tenantId, String code, String name, String type, String unit, String specification);
+    MaterialReceipt updateMaterial(long tenantId, String code, String name, String type, String unit, String specification);
+    MaterialReceipt setMaterialStatus(long tenantId, String code, String status);
     WarehouseReceipt findWarehouse(long tenantId, String warehouseCode);
+    WarehouseReceipt createWarehouse(long tenantId, String code, String name, Long organizationId);
+    WarehouseReceipt updateWarehouse(long tenantId, String code, String name, Long organizationId);
+    WarehouseReceipt setWarehouseStatus(long tenantId, String code, String status);
 }
