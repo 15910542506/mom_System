@@ -27,7 +27,8 @@ VALUES
 (990000000000000318,'采购收货',990000000000000300,7,'purchase-receipt','mom/purchase-receipt/index','','N','0','C','0','0','mom:purchase-receipt:query','truck','','',NULL,NULL,NOW(),NULL,NULL,'MOM采购收货与入库过账'),
 (990000000000000323,'BOM管理',990000000000000300,8,'bom','mom/bom/index','','N','0','C','0','0','mom:bom:query','list','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料清单版本管理'),
 (990000000000000324,'工艺路线',990000000000000300,9,'routing','mom/routing/index','','N','0','C','0','0','mom:routing:query','operation','','',NULL,NULL,NOW(),NULL,NULL,'MOM工艺路线版本管理'),
-(990000000000000325,'MRP计划',990000000000000300,10,'mrp','mom/mrp/index','','N','0','C','0','0','mom:mrp:calculate','trend-charts','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料需求计划计算')
+(990000000000000325,'MRP计划',990000000000000300,10,'mrp','mom/mrp/index','','N','0','C','0','0','mom:mrp:calculate','trend-charts','','',NULL,NULL,NOW(),NULL,NULL,'MOM物料需求计划计算'),
+(990000000000000330,'生产执行',990000000000000300,11,'production','mom/production/index','','N','0','C','0','0','mom:production-order:query','operation','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产订单与车间执行')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),path=VALUES(path),
  component=VALUES(component),menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),
@@ -57,7 +58,14 @@ VALUES
 (990000000000000326,'新增BOM',990000000000000323,1,'','','','N','0','F','0','0','mom:bom:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增BOM草稿权限'),
 (990000000000000327,'发布BOM',990000000000000323,2,'','','','N','0','F','0','0','mom:bom:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布BOM权限'),
 (990000000000000328,'新增工艺路线',990000000000000324,1,'','','','N','0','F','0','0','mom:routing:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增工艺路线草稿权限'),
-(990000000000000329,'发布工艺路线',990000000000000324,2,'','','','N','0','F','0','0','mom:routing:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布工艺路线权限')
+(990000000000000329,'发布工艺路线',990000000000000324,2,'','','','N','0','F','0','0','mom:routing:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM发布工艺路线权限'),
+(990000000000000331,'发布生产订单',990000000000000330,1,'','','','N','0','F','0','0','mom:production-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产订单发布权限'),
+(990000000000000332,'新增生产订单',990000000000000330,2,'','','','N','0','F','0','0','mom:production-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增生产订单权限'),
+(990000000000000333,'查询车间工单',990000000000000330,3,'','','','N','0','F','0','0','mom:work-order:query','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM车间工单查询权限'),
+(990000000000000334,'新增车间工单',990000000000000330,4,'','','','N','0','F','0','0','mom:work-order:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM新增车间工单权限'),
+(990000000000000335,'发布车间工单',990000000000000330,5,'','','','N','0','F','0','0','mom:work-order:release','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM车间工单发布权限'),
+(990000000000000336,'工序派工',990000000000000330,6,'','','','N','0','F','0','0','mom:work-order:dispatch','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM工序派工权限'),
+(990000000000000337,'生产报工',990000000000000330,7,'','','','N','0','F','0','0','mom:work-report:add','#','','',NULL,NULL,NOW(),NULL,NULL,'MOM生产报工权限')
 ON DUPLICATE KEY UPDATE
  menu_name=VALUES(menu_name),parent_id=VALUES(parent_id),order_num=VALUES(order_num),
  menu_type=VALUES(menu_type),visible=VALUES(visible),status=VALUES(status),perms=VALUES(perms),remark=VALUES(remark);
