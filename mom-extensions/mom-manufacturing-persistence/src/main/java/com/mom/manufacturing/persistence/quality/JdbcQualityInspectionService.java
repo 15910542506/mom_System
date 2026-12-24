@@ -189,6 +189,25 @@ public final class JdbcQualityInspectionService {
             NcrHeader n=lockNcr(tenantId,ncrNo);
             if(!"DISPOSITIONED".equals(n.status)||"PENDING".equals(n.disposition))
                 throw new IllegalStateException("Nonconformance must have a disposition before closure");
+            if("REWORK".equals(n.disposition)) {
+                Integer verified=jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM mom_work_order rw
+                     WHERE rw.tenant_id=? AND rw.rework_source_ncr_id=? AND rw.work_order_type='REWORK'
+                       AND rw.work_order_status='COMPLETED'
+                       AND rw.completed_quantity>=rw.planned_quantity
+                       AND EXISTS (
+                         SELECT 1 FROM mom_inspection_lot il
+                          WHERE il.tenant_id=rw.tenant_id
+                            AND il.source_document_type='WORK_ORDER_OPERATION'
+                            AND il.source_document_no=rw.work_order_no
+                            AND il.material_code=rw.product_material_code
+                            AND il.inspection_type='FINAL' AND il.lot_status='PASSED'
+                            AND il.passed_quantity>=rw.planned_quantity
+                       )
+                    """,Integer.class,tenantId,n.id);
+                if(verified==null||verified!=1)
+                    throw new IllegalStateException("Rework NCR requires a completed rework work order and a passed final reinspection covering the rework quantity");
+            }
             jdbc.update("UPDATE mom_nonconformance SET ncr_status='CLOSED',closed_by=?,closed_at=? WHERE tenant_id=? AND id=?",
                 actor,Timestamp.from(clock.instant()),tenantId,n.id);
             return findNcr(tenantId,ncrNo);
