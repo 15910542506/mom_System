@@ -8,49 +8,31 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Configuration(proxyBeanMethods = false)
 public class MomWorkflowGovernanceConfiguration {
-
-    @Bean
-    WorkflowOwnershipGuard workflowOwnershipGuard(JdbcTemplate jdbcTemplate) {
-        return new WorkflowOwnershipGuard(jdbcTemplate);
+    @Bean WorkflowOwnershipGuard workflowOwnershipGuard(JdbcTemplate jdbc) {
+        return new WorkflowOwnershipGuard(jdbc);
+    }
+    @Bean JdbcWorkflowTargetUserValidator jdbcWorkflowTargetUserValidator(JdbcTemplate jdbc) {
+        return new JdbcWorkflowTargetUserValidator(jdbc);
+    }
+    @Bean WorkflowActionAuditWriter workflowActionAuditWriter(JdbcTemplate jdbc) {
+        return new WorkflowActionAuditWriter(jdbc);
     }
 
-    @Bean
-    JdbcWorkflowTargetUserValidator jdbcWorkflowTargetUserValidator(JdbcTemplate jdbcTemplate) {
-        return new JdbcWorkflowTargetUserValidator(jdbcTemplate);
+    /** Host permissions and persisted organization scope are always composed with MOM target checks. */
+    @Bean WorkflowOperationPolicy workflowOperationPolicy(WorkflowActorPermissionPolicy actorPermissions,
+            JdbcWorkflowTargetUserValidator targetValidator,
+            WorkflowTargetOrganizationScopeResolver organizationScopeResolver) {
+        return new ValidatingWorkflowOperationPolicy(actorPermissions, targetValidator, organizationScopeResolver);
     }
 
-    @Bean
-    WorkflowActionAuditWriter workflowActionAuditWriter(JdbcTemplate jdbcTemplate) {
-        return new WorkflowActionAuditWriter(jdbcTemplate);
+    @Bean WorkflowInstanceMutationBoundary workflowInstanceMutationBoundary(
+            PlatformTransactionManager manager, WorkflowOwnershipGuard ownership,
+            WorkflowInstanceOperationPolicy policy, WorkflowActionAuditWriter audit) {
+        return new WorkflowInstanceMutationBoundary(new TransactionTemplate(manager), ownership, policy, audit);
     }
 
-    /**
-     * The host must provide a WorkflowOperationPolicy bean and a transaction
-     * manager backed by the same datasource as Warm-Flow and the audit table.
-     */
-    /**
-     * Instance deletion is deliberately separate from task ownership. The host must
-     * supply an instance-level policy implementation before this boundary is usable.
-     */
-    @Bean
-    WorkflowInstanceMutationBoundary workflowInstanceMutationBoundary(
-        PlatformTransactionManager transactionManager,
-        WorkflowOwnershipGuard ownership,
-        WorkflowInstanceOperationPolicy policy,
-        WorkflowActionAuditWriter audit
-    ) {
-        return new WorkflowInstanceMutationBoundary(
-            new TransactionTemplate(transactionManager), ownership, policy, audit);
-    }
-
-    @Bean
-    WorkflowMutationBoundary workflowMutationBoundary(
-        PlatformTransactionManager transactionManager,
-        WorkflowOwnershipGuard ownership,
-        WorkflowOperationPolicy policy,
-        WorkflowActionAuditWriter audit
-    ) {
-        return new WorkflowMutationBoundary(
-            new TransactionTemplate(transactionManager), ownership, policy, audit);
+    @Bean WorkflowMutationBoundary workflowMutationBoundary(PlatformTransactionManager manager,
+            WorkflowOwnershipGuard ownership, WorkflowOperationPolicy policy, WorkflowActionAuditWriter audit) {
+        return new WorkflowMutationBoundary(new TransactionTemplate(manager), ownership, policy, audit);
     }
 }

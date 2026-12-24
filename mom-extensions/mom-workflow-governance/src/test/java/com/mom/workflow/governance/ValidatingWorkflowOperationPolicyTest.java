@@ -14,7 +14,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class ValidatingWorkflowOperationPolicyTest {
     private JdbcWorkflowTargetUserValidator validator;
     private final TenantIdentity actor = new TenantIdentity(101, 7, 1001);
-
     @BeforeEach void setUp() {
         JdbcDataSource source = new JdbcDataSource();
         source.setURL("jdbc:h2:mem:target_policy_" + System.nanoTime() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
@@ -29,57 +28,48 @@ class ValidatingWorkflowOperationPolicyTest {
         jdbc.update("INSERT INTO mom_user_org_grant VALUES (101, 8, 1001), (101, 9, 1002)");
         validator = new JdbcWorkflowTargetUserValidator(jdbc);
     }
-
     @Test void permitsActiveTargetWithinTaskOrganizationScope() {
-        AtomicBoolean permissionChecked = new AtomicBoolean();
-        WorkflowOperationPolicy permissions = (identity, taskId, operation) -> {
+        AtomicBoolean checked = new AtomicBoolean();
+        WorkflowActorPermissionPolicy permissions = (identity, taskId, operation) -> {
             assertEquals(actor, identity); assertEquals(1111, taskId);
-            assertEquals(WorkflowOperation.TRANSFER, operation); permissionChecked.set(true);
+            assertEquals(WorkflowOperation.TRANSFER, operation); checked.set(true);
         };
-        var policy = new ValidatingWorkflowOperationPolicy(permissions, validator,
-            (identity, taskId, operation) -> Set.of(1001L));
+        var policy = new ValidatingWorkflowOperationPolicy(permissions, validator, (i,t,o) -> Set.of(1001L));
         try (var scope = TenantContext.open(actor)) {
             assertDoesNotThrow(() -> policy.authorizeRequest(actor,
                 new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of(8L))));
         }
-        assertTrue(permissionChecked.get());
+        assertTrue(checked.get());
     }
-
     @Test void rejectsActiveTargetOutsideTaskOrganizationScope() {
-        var policy = new ValidatingWorkflowOperationPolicy((identity, taskId, operation) -> {},
-            validator, (identity, taskId, operation) -> Set.of(1001L));
+        var policy = new ValidatingWorkflowOperationPolicy((i,t,o) -> {}, validator, (i,t,o) -> Set.of(1001L));
         try (var scope = TenantContext.open(actor)) {
             assertThrows(SecurityException.class, () -> policy.authorizeRequest(actor,
                 new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of(9L))));
         }
     }
-
     @Test void rejectsInactiveOrForeignTargetsBeforeResolvingScope() {
-        AtomicBoolean scopeResolved = new AtomicBoolean();
-        var policy = new ValidatingWorkflowOperationPolicy((identity, taskId, operation) -> {}, validator,
-            (identity, taskId, operation) -> { scopeResolved.set(true); return Set.of(1001L); });
+        AtomicBoolean resolved = new AtomicBoolean();
+        var policy = new ValidatingWorkflowOperationPolicy((i,t,o) -> {}, validator,
+            (i,t,o) -> { resolved.set(true); return Set.of(1001L); });
         try (var scope = TenantContext.open(actor)) {
             assertThrows(SecurityException.class, () -> policy.authorizeRequest(actor,
                 new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of(99L))));
         }
-        assertFalse(scopeResolved.get());
+        assertFalse(resolved.get());
     }
-
     @Test void hostPermissionDenialStopsTargetLookup() {
-        AtomicBoolean scopeResolved = new AtomicBoolean();
-        var policy = new ValidatingWorkflowOperationPolicy(
-            (identity, taskId, operation) -> { throw new SecurityException("denied"); }, validator,
-            (identity, taskId, operation) -> { scopeResolved.set(true); return Set.of(1001L); });
+        AtomicBoolean resolved = new AtomicBoolean();
+        var policy = new ValidatingWorkflowOperationPolicy((i,t,o) -> { throw new SecurityException("denied"); },
+            validator, (i,t,o) -> { resolved.set(true); return Set.of(1001L); });
         try (var scope = TenantContext.open(actor)) {
             assertThrows(SecurityException.class, () -> policy.authorizeRequest(actor,
                 new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of(8L))));
         }
-        assertFalse(scopeResolved.get());
+        assertFalse(resolved.get());
     }
-
     @Test void failsClosedWhenHostCannotResolveOrganizationScope() {
-        var policy = new ValidatingWorkflowOperationPolicy((identity, taskId, operation) -> {},
-            validator, (identity, taskId, operation) -> Set.of());
+        var policy = new ValidatingWorkflowOperationPolicy((i,t,o) -> {}, validator, (i,t,o) -> Set.of());
         try (var scope = TenantContext.open(actor)) {
             assertThrows(SecurityException.class, () -> policy.authorizeRequest(actor,
                 new WorkflowOperationRequest(1111, WorkflowOperation.TRANSFER, List.of(8L))));

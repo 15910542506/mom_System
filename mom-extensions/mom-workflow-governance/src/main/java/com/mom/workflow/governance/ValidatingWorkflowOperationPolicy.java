@@ -7,11 +7,11 @@ import java.util.Set;
 
 /** Decorates host permissions with database-backed target membership and organization-scope checks. */
 public final class ValidatingWorkflowOperationPolicy implements WorkflowOperationPolicy {
-    private final WorkflowOperationPolicy permissions;
+    private final WorkflowActorPermissionPolicy permissions;
     private final JdbcWorkflowTargetUserValidator targets;
     private final WorkflowTargetOrganizationScopeResolver organizationScope;
 
-    public ValidatingWorkflowOperationPolicy(WorkflowOperationPolicy permissions,
+    public ValidatingWorkflowOperationPolicy(WorkflowActorPermissionPolicy permissions,
             JdbcWorkflowTargetUserValidator targets, WorkflowTargetOrganizationScopeResolver organizationScope) {
         this.permissions = Objects.requireNonNull(permissions, "permissions");
         this.targets = Objects.requireNonNull(targets, "targets");
