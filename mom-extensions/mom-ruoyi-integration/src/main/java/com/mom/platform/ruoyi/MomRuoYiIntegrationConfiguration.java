@@ -5,6 +5,7 @@ import com.mom.manufacturing.api.ManufacturingPermissionChecker;
 import com.mom.platform.security.MomPlatformSecurityConfiguration;
 import com.mom.platform.security.TenantContextInterceptor;
 import org.springdoc.core.models.GroupedOpenApi;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,13 +16,21 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.time.Clock;
+
 /**
  * Explicit integration point for a MOM host running the pinned RuoYi-Vue-Plus baseline.
  * Tenant context and API documentation both remain fail-closed behind host permissions.
  */
-@Configuration(proxyBeanMethods = false)
+@AutoConfiguration
 @Import(MomPlatformSecurityConfiguration.class)
 public class MomRuoYiIntegrationConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean(Clock.class)
+    public Clock momClock() {
+        return Clock.systemUTC();
+    }
 
     @Bean
     @ConditionalOnMissingBean(AuthenticatedUserIdProvider.class)
