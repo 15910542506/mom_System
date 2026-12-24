@@ -23,6 +23,15 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManufacturingPersistencePort {
+    default List<QualityPlanReceipt> searchQualityPlans(long tenantId,String keyword,String status,int limit) {
+        throw new UnsupportedOperationException("Quality plans are not configured");
+    }
+    default QualityPlanReceipt createQualityPlanDraft(QualityPlanCommand command) {
+        throw new UnsupportedOperationException("Quality plans are not configured");
+    }
+    default QualityPlanReceipt releaseQualityPlan(long tenantId,long planId) {
+        throw new UnsupportedOperationException("Quality plans are not configured");
+    }
     default InspectionLotReceipt createInspectionLot(InspectionLotCommand command) { throw new UnsupportedOperationException("Quality inspection is not configured"); }
     default InspectionLotReceipt findInspectionLot(long tenantId,String lotNo) { throw new UnsupportedOperationException("Quality inspection is not configured"); }
     default InspectionLotReceipt recordInspectionResult(InspectionResultCommand command) { throw new UnsupportedOperationException("Quality inspection is not configured"); }
