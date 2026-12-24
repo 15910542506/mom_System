@@ -117,8 +117,10 @@ jobs:
     name: Workflow ownership governance tests (JDK 21)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
+      - name: Checkout with pinned submodules
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
