@@ -54,7 +54,7 @@ import {
   updateMomCustomer, updateMomMaterial, updateMomSupplier, updateMomWarehouse
 } from '@/api/mom/master';
 
-type Field = { key: string; label: string; required?: boolean; kind?: 'text' | 'number'; maxlength?: number };
+type Field = { key: string; label: string; required?: boolean; kind?: string; maxlength?: number };
 type Config = {
   title: string; codeKey: string; addPermission: string; editPermission: string;
   fields: Field[]; columns: { key: string; label: string }[];
