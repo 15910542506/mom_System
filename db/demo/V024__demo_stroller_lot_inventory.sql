@@ -1,0 +1,28 @@
+-- Lot-level opening balances for the stroller demo tenant.
+-- Apply after V008/V012/V013 and schema migrations V020+; balances reconcile to V013 aggregate stock.
+-- Safe to re-run in the disposable demo tenant only.
+START TRANSACTION;
+
+INSERT INTO mom_inventory_lot_balance
+(id,tenant_id,material_code,warehouse_code,lot_no,on_hand_quantity,row_version)
+VALUES
+(990000000000001001,990000000000000001,'MAT-AL-001','WH-RAW','AL-20261201-01',990,1),
+(990000000000001002,990000000000000001,'MAT-TX-001','WH-RAW','TX-20261203-01',600,1),
+(990000000000001003,990000000000000001,'MAT-WH-001','WH-PART','WH-20261202-01',320,1),
+(990000000000001004,990000000000000001,'MAT-BK-001','WH-PART','BK-20261202-01',260,1),
+(990000000000001005,990000000000000001,'MAT-PK-001','WH-PACK','PK-20261205-01',180,1)
+ON DUPLICATE KEY UPDATE on_hand_quantity=VALUES(on_hand_quantity),row_version=VALUES(row_version);
+
+UPDATE mom_inventory_transaction
+SET lot_no=CASE transaction_no
+  WHEN 'PR-PR-202612-001-10' THEN 'AL-20261201-01'
+  WHEN 'OPEN-TX-202612-001' THEN 'TX-20261203-01'
+  WHEN 'OPEN-WH-202612-001' THEN 'WH-20261202-01'
+  WHEN 'OPEN-BK-202612-001' THEN 'BK-20261202-01'
+  WHEN 'OPEN-PK-202612-001' THEN 'PK-20261205-01'
+  ELSE lot_no END
+WHERE tenant_id=990000000000000001
+  AND transaction_no IN ('PR-PR-202612-001-10','OPEN-TX-202612-001','OPEN-WH-202612-001',
+                         'OPEN-BK-202612-001','OPEN-PK-202612-001');
+
+COMMIT;
