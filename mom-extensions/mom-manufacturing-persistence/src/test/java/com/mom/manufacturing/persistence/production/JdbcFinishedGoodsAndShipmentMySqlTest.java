@@ -161,6 +161,41 @@ class JdbcFinishedGoodsAndShipmentMySqlTest {
         } finally { pool.shutdownNow(); }
     }
 
+    @Test void concurrentFinishedGoodsRetryWithSameKeyReturnsOneCommittedReceipt() throws Exception {
+        CountDownLatch start=new CountDownLatch(1);
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> a=pool.submit(()->receiveSameKeyAfter(start));
+            Future<Boolean> b=pool.submit(()->receiveSameKeyAfter(start));
+            start.countDown();
+            assertTrue(a.get());
+            assertTrue(b.get());
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_finished_goods_receipt",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction",Integer.class));
+            assertEquals(0,new BigDecimal("7").compareTo(jdbc.queryForObject(
+                "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test void concurrentShipmentRetryWithSameKeyReturnsOneCommittedShipment() throws Exception {
+        jdbc.update("UPDATE mom_inventory_balance SET on_hand_quantity=10 WHERE tenant_id=77");
+        jdbc.update("UPDATE mom_inventory_lot_balance SET on_hand_quantity=10 WHERE tenant_id=77");
+        CountDownLatch start=new CountDownLatch(1);
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> a=pool.submit(()->shipSameKeyAfter(start));
+            Future<Boolean> b=pool.submit(()->shipSameKeyAfter(start));
+            start.countDown();
+            assertTrue(a.get());
+            assertTrue(b.get());
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_sales_shipment",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_sales_shipment_line",Integer.class));
+            assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction",Integer.class));
+            assertEquals(0,new BigDecimal("7").compareTo(jdbc.queryForObject(
+                "SELECT shipped_quantity FROM mom_sales_order_line WHERE tenant_id=77",BigDecimal.class)));
+        } finally { pool.shutdownNow(); }
+    }
+
     @Test void concurrentSalesShipmentsCannotOverShipOrderLineOrDoubleDeductStock() throws Exception {
         jdbc.update("UPDATE mom_inventory_balance SET on_hand_quantity=10 WHERE tenant_id=77");
         jdbc.update("UPDATE mom_inventory_lot_balance SET on_hand_quantity=10 WHERE tenant_id=77");
@@ -218,6 +253,24 @@ class JdbcFinishedGoodsAndShipmentMySqlTest {
             assertEquals(0,new BigDecimal("3").compareTo(jdbc.queryForObject(
                 "SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
         } finally { pool.shutdownNow(); }
+    }
+
+    private boolean receiveSameKeyAfter(CountDownLatch start) throws Exception {
+        start.await();
+        try {
+            finishedGoods.post(new FinishedGoodsReceiptCommand(77,"FG-SAME-KEY","FG-SAME-KEY-IDEM","WO-1","WH-FG","LOT-1",
+                new BigDecimal("7"),9001,clock.instant(),null));
+            return true;
+        } catch(RuntimeException failure) { return false; }
+    }
+
+    private boolean shipSameKeyAfter(CountDownLatch start) throws Exception {
+        start.await();
+        try {
+            shipments.post(new SalesShipmentCommand(77,"SH-SAME-KEY","SH-SAME-KEY-IDEM","SO-1",clock.instant(),9001,null,
+                List.of(new SalesShipmentCommand.Line(10,11,"WH-FG","LOT-1",new BigDecimal("7"),null))));
+            return true;
+        } catch(RuntimeException failure) { return false; }
     }
 
     private boolean receiveAfter(CountDownLatch start,String no,String key) throws Exception {
