@@ -52,3 +52,8 @@ V006 creates `mom_wf_start_action_log` for start requests, which occur before an
 V009 adds tenant-scoped material and warehouse masters, effective-dated BOM/routing revisions and lines, BOM substitute rules, inventory balances, append-only inventory movement records, and reservation request records. Composite tenant foreign keys prevent cross-tenant references at the database layer. Quantity and revision checks are enforced by MySQL 8 constraints; inventory balance carries a row version for optimistic locking, and movement idempotency keys are unique within a tenant.
 
 V009 is schema foundation only. It does not provide repositories, HTTP APIs, transaction orchestration, stock reservation/consumption logic, overlapping revision publication locks, or automatic ledger-to-balance posting. Do not expose inventory mutation endpoints until those service-level transaction and concurrency controls are implemented and integration-tested. MySQL does not provide an exclusion constraint for overlapping effective date ranges; release services must serialize and validate publication per tenant/material.
+
+
+## V015 sales demand and production execution
+
+V015 adds tenant-composite customer and sales-order master/line tables, production orders linked to source sales-order lines and released BOM/routing revisions, work orders, operation snapshots, and immutable shop-floor work reports. Composite foreign keys preserve tenant boundaries and bind a production order to a sales-order line belonging to the same sales order. V015 is a schema foundation; lifecycle services, dispatch, report posting transactions, inventory issue/backflush and production completion APIs are separate implementation gates.

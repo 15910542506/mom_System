@@ -1,6 +1,6 @@
 # MOM Manufacturing Persistence (Java 17)
 
-JDBC persistence adapter for V009 manufacturing/inventory and V011 purchasing schemas.
+JDBC persistence adapter for V009 manufacturing/inventory, V011 purchasing and V015 sales/production execution schemas.
 
 ## Supplier and purchasing (V011)
 
@@ -22,3 +22,7 @@ The current adapter supports single-warehouse reserve/release/consume with row l
 ## Verify
 
 Run \`mvn -B test\` with Java 17.
+
+## Sales and production execution schema (V015)
+
+V015 introduces customer and sales-order demand, production-order snapshots tied to effective BOM/routing revisions, work orders, routing-operation snapshots, and idempotent shop-floor reports. V016 seeds two stroller customers, two sales orders, two production orders, two work orders, twelve operations and three reports for the demo tenant. This is currently schema/demo-data coverage only: no production-order, dispatch or reporting REST lifecycle is claimed complete yet.

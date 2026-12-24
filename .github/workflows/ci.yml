@@ -181,6 +181,7 @@ jobs:
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V009__manufacturing_inventory_foundation.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V010__inventory_movement_idempotency_lock.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V011__supplier_purchase_order_receiving.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/migration/V015__sales_production_work_execution.sql
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ('mom_tenant','mom_org','mom_user_tenant','flow_definition','flow_task','flow_instance','flow_instance_biz_ext','flow_category','flow_spel','mom_wf_action_log','mom_wf_start_action_log')")" = "11"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'mom_wf_action_log' AND column_name IN ('task_id','instance_id','tenant_id','trace_id')")" = "4"
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V007__demo_api_docs_menu.sql
@@ -188,6 +189,7 @@ jobs:
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V012__demo_stroller_purchasing.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V013__demo_stroller_purchase_receipt.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V014__demo_stroller_bom_routing.sql
+          mysql --host=127.0.0.1 --user=root mom_migration_it < db/demo/V016__demo_stroller_sales_production.sql
           mysql --host=127.0.0.1 --user=root mom_migration_it < db/test/V009__manufacturing_inventory_constraints.sql
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_bom_line bl JOIN mom_bom b ON b.tenant_id=bl.tenant_id AND b.id=bl.bom_id WHERE bl.tenant_id=990000000000000001 AND b.bom_code='CI-BOM-FRAME'")" = "1"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_inventory_reservation WHERE tenant_id=990000000000000001 AND reservation_status='RESERVED'")" = "1"
@@ -217,8 +219,16 @@ jobs:
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_routing WHERE tenant_id=990000000000000001 AND routing_code IN ('RT-ST-01','RT-ST-02') AND routing_status='RELEASED'")" = "2"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_routing_operation ro JOIN mom_routing r ON r.tenant_id=ro.tenant_id AND r.id=ro.routing_id WHERE ro.tenant_id=990000000000000001 AND r.routing_code IN ('RT-ST-01','RT-ST-02')")" = "12"
           test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('mom_supplier','mom_purchase_order','mom_purchase_order_line','mom_purchase_receipt','mom_purchase_receipt_line')")" = "5"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_customer WHERE tenant_id=990000000000000001 AND deleted=0")" = "2"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_sales_order WHERE tenant_id=990000000000000001 AND order_status IN ('RELEASED','CONFIRMED')")" = "2"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_sales_order_line WHERE tenant_id=990000000000000001")" = "2"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_production_order WHERE tenant_id=990000000000000001 AND production_status IN ('IN_PROGRESS','RELEASED')")" = "2"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_work_order WHERE tenant_id=990000000000000001 AND work_order_status IN ('IN_PROGRESS','RELEASED')")" = "2"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_work_order_operation WHERE tenant_id=990000000000000001")" = "12"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_work_report WHERE tenant_id=990000000000000001")" = "3"
+          test "$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('mom_customer','mom_sales_order','mom_sales_order_line','mom_production_order','mom_work_order','mom_work_order_operation','mom_work_report')")" = "7"
           echo "Demo verification: balances=$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_inventory_balance WHERE tenant_id=990000000000000001") transactions=$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_inventory_transaction WHERE tenant_id=990000000000000001") BOMs=$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_bom WHERE tenant_id=990000000000000001") routings=$(mysql --host=127.0.0.1 --user=root --batch --skip-column-names mom_migration_it -e "SELECT COUNT(*) FROM mom_routing WHERE tenant_id=990000000000000001")"
-          echo "RuoYi base schema, Warm-Flow, MOM V001-V006, V009 manufacturing/inventory and V011 purchasing schemas, API docs menu and stroller demo tenant applied successfully on MySQL 8"
+          echo "RuoYi base schema, Warm-Flow, MOM V001-V006, V009 manufacturing/inventory, V011 purchasing and V015 sales/production execution schemas, API docs menu and stroller demo tenant applied successfully on MySQL 8"
           
   manufacturing-core:
     name: Manufacturing BOM and routing domain tests (JDK 17)
