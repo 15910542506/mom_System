@@ -20,16 +20,18 @@
 本项目通过 Git Submodule 固定上游源码版本，保留上游独立历史和许可证。首次克隆请使用：
 
 ```bash
-git clone --recurse-submodules https://github.com/15910542506/mom_System.git
+git clone --branch develop --recurse-submodules https://github.com/15910542506/mom_System.git
 cd mom_System
-git checkout develop
 git submodule status
 ```
 
 已克隆但未下载子模块时执行：
 
 ```bash
+git checkout develop
+git submodule sync --recursive
 git submodule update --init --recursive
+git submodule status
 ```
 
 ## 技术基线
@@ -47,10 +49,11 @@ git submodule update --init --recursive
 
 ## 当前状态
 
-已建立工程规范、架构决策、P0 数据库初始设计，并将后端和前端上游源码固定为 Git 子模块。**已增加独立的 Ed25519 License 验签模块与单元测试，并建立对应 CI 测试任务；已补充租户隔离设计和租户成员模型。完整前后端构建、License 模块实际测试及业务模块集成仍待 CI/本地环境验证，因此不是已完成的可运行 MOM 系统。**
+已建立 MOM 制造业务模块、数据库迁移、童车演示闭环数据和自动化 CI。当前 CI 已验证前端生产构建、多个 MOM 后端模块测试/编译、RuoYi MOM 集成适配器测试，以及 MySQL 8 迁移和演示数据断言。**完整 RuoYi Admin 宿主的最终可执行包构建与运行态验收仍是独立发布门禁**；上游 Snail AI 依赖存在 Java 字节码版本与 Java 17 目标兼容问题，不能将模块级 CI 通过描述为完整 MOM 系统已经可部署上线。
 
 ## 文档
 
+- [前后端分离部署、启动与打包指南](docs/deployment-frontend-backend.md)
 - [总体架构](docs/architecture.md)
 - [开发路线图与验收标准](docs/roadmap.md)
 - [工程基线与上游接入记录](docs/engineering-baseline.md)
