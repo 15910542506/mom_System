@@ -61,7 +61,7 @@ class JdbcWorkOrderMaterialServiceTest {
         assertEquals("POSTED",service.post(77,"MR-ISS",9001).status());
         assertEquals(0,new BigDecimal("90").compareTo(jdbc.queryForObject("SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
         assertEquals(0,new BigDecimal("90").compareTo(jdbc.queryForObject("SELECT on_hand_quantity FROM mom_inventory_lot_balance WHERE tenant_id=77",BigDecimal.class)));
-        assertEquals(-1,new BigDecimal("-10").compareTo(jdbc.queryForObject("SELECT quantity_delta FROM mom_inventory_transaction WHERE tenant_id=77",BigDecimal.class)));
+        assertEquals(0,new BigDecimal("-10").compareTo(jdbc.queryForObject("SELECT quantity_delta FROM mom_inventory_transaction WHERE tenant_id=77 AND transaction_type='ISSUE'",BigDecimal.class)));
         service.createDraft(command("MR-RET",WorkOrderMaterialRequestCommand.RequestType.RETURN,line(1,"FRAME","LOT-A","4")));
         service.post(77,"MR-RET",9001);
         assertEquals(0,new BigDecimal("94").compareTo(jdbc.queryForObject("SELECT on_hand_quantity FROM mom_inventory_balance WHERE tenant_id=77",BigDecimal.class)));
