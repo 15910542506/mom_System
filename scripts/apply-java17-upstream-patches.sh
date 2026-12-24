@@ -19,6 +19,7 @@ mybatis_test_file = root / "ruoyi-common/ruoyi-common-mybatis/src/test/java/org/
 excel_cell_merge_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/CellMergeHandler.java"
 excel_dropdown_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/DropDownOptions.java"
 excel_down_handler_file = root / "ruoyi-common/ruoyi-common-excel/src/main/java/org/dromara/common/excel/core/ExcelDownHandler.java"
+excel_builder_test_file = root / "ruoyi-common/ruoyi-common-excel/src/test/java/org/dromara/common/excel/ExcelBuilderTest.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
@@ -31,6 +32,7 @@ mybatis_test = mybatis_test_file.read_text(encoding="utf-8")
 excel_cell_merge = excel_cell_merge_file.read_text(encoding="utf-8")
 excel_dropdown = excel_dropdown_file.read_text(encoding="utf-8")
 excel_down_handler = excel_down_handler_file.read_text(encoding="utf-8")
+excel_builder_test = excel_builder_test_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -180,6 +182,20 @@ if old_executor_close in abstract_oss:
 elif new_executor_close not in abstract_oss:
     raise SystemExit("Unexpected AbstractOssClientImpl source; refusing a partial patch")
 
+# The pinned ExcelBuilder tests also use Java 21 SequencedCollection accessors.
+# Replace exactly the three row-list calls and the merge-range list call.
+if excel_builder_test.count("rows.getFirst()") == 3:
+    excel_builder_test = excel_builder_test.replace("rows.getFirst()", "rows.get(0)")
+elif "rows.getFirst()" in excel_builder_test:
+    raise SystemExit("Unexpected ExcelBuilderTest row access count; refusing a partial patch")
+
+old_merge_first = "handle(rows.subList(0, 2)).getFirst().formatAsString()"
+new_merge_first = "handle(rows.subList(0, 2)).get(0).formatAsString()"
+if old_merge_first in excel_builder_test:
+    excel_builder_test = excel_builder_test.replace(old_merge_first, new_merge_first, 1)
+elif new_merge_first not in excel_builder_test:
+    raise SystemExit("Unexpected ExcelBuilderTest merge range access; refusing a partial patch")
+
 thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
@@ -188,6 +204,7 @@ mybatis_test_file.write_text(mybatis_test, encoding="utf-8")
 excel_cell_merge_file.write_text(excel_cell_merge, encoding="utf-8")
 excel_dropdown_file.write_text(excel_dropdown, encoding="utf-8")
 excel_down_handler_file.write_text(excel_down_handler, encoding="utf-8")
+excel_builder_test_file.write_text(excel_builder_test, encoding="utf-8")
 mybatis_permission_file.write_text(mybatis_permission, encoding="utf-8")
 oss_client_file.write_text(oss_client, encoding="utf-8")
 abstract_oss_file.write_text(abstract_oss, encoding="utf-8")

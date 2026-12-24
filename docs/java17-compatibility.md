@@ -9,6 +9,7 @@ The pinned upstream revision `835246ebeb7b70ee9b5c9b8dd20c935f736be4d2` contains
 - `ThreadUtils`: virtual-thread executor and AutoCloseable executor use.
 - `TreeBuildUtils`: `List.getFirst()`.
 - `JsonValueEnhancer`: pattern matching switch cases for null, Map, Iterable and JsonNode.
+- Excel production handlers and `ExcelBuilderTest`: Java 21 `SequencedCollection` methods (`getFirst()` / `removeFirst()`).
 
 Run `./scripts/apply-java17-upstream-patches.sh` after initializing submodules and before Maven builds. The script performs exact-source checks, refuses unexpected source drift, and is idempotent. It modifies only the checked-out submodule working tree; the upstream gitlink remains pinned.
 
