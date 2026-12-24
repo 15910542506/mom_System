@@ -55,3 +55,10 @@ export const createMomPurchaseOrderDraft = (data: Record<string, any>) =>
   request({ url: `${base}/purchase-orders/drafts`, method: 'post', data });
 export const releaseMomPurchaseOrder = (purchaseOrderNo: string) =>
   request({ url: `${base}/purchase-orders/${encodeURIComponent(purchaseOrderNo)}/release`, method: 'post' });
+
+export const listMomPurchaseReceipts = (params: { purchaseOrderNo?: string; status?: string; pageNum: number; pageSize: number }) =>
+  request({ url: `${base}/purchase-receipts`, method: 'get', params });
+export const findMomPurchaseOrder = (purchaseOrderNo: string) =>
+  request({ url: `${base}/purchase-orders/${encodeURIComponent(purchaseOrderNo)}`, method: 'get' });
+export const postMomPurchaseReceipt = (data: Record<string, any>) =>
+  request({ url: `${base}/purchase-receipts`, method: 'post', data });
