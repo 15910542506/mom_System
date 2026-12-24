@@ -189,7 +189,7 @@ CI 在执行前还会运行仓库根目录的 `scripts/apply-java17-upstream-pat
 
 ### 5.5 宿主启动与运行验收
 
-完整宿主 JAR 生成后，使用 MySQL 8、Redis 和外置安全配置启动，例如：
+完整宿主 JAR 生成后，使用 MySQL 8、Redis 和外置安全配置启动，例如。CI 的 `Full RuoYi Admin package and login smoke test` 会先初始化空 MySQL 8 数据库和 MOM 迁移、启动 Redis，再启动 Java 17 Admin，检查 Actuator 健康状态，并使用上游测试账号完成真实密码登录。该检查通过后，才可认定宿主启动与登录链路在 CI 环境通过；生产环境仍需替换全部默认密钥、密码和数据库配置。
 
 ```powershell
 java -jar <实际生成的宿主JAR文件名>.jar --spring.profiles.active=prod
@@ -224,7 +224,8 @@ Nginx 负责两件事：
 - [ ] MySQL 8 迁移通过，已备份
 - [ ] Redis、数据库、License、租户和密钥等生产配置已设置
 - [ ] Nginx API 代理、HTTPS、前端路由刷新已验证
-- [ ] 登录、权限、租户隔离、Swagger、核心制造业务 API 完成真实 HTTP 验收
+- [ ] CI 已完成 MySQL 8 + Redis + Java 17 Admin 启动和密码登录 smoke test
+- [ ] 登录、权限、租户隔离、Swagger、核心制造业务 API 完成目标环境真实 HTTP 验收
 - [ ] 日志、监控、备份恢复和升级方案已验证
 
 ## 9. CI 依据
