@@ -18,6 +18,7 @@ These migrations extend the pinned RuoYi-Vue-Plus 6.1.0 / Warm-Flow 2.1.1 baseli
 12. Apply `V019__manufacturing_execution_trace.sql`.
 13. Apply `V020__work_order_material_issue_return_lot.sql`.
 14. Apply `V021__work_order_wip_transfer.sql`.
+15. Apply `V022__quality_rework_work_order_link.sql`.
 13. Demo-only fixtures are under `db/demo`; in particular `V018__demo_stroller_quality_inspection.sql` is not a schema migration.
 
 Do not run V002 before `flow_instance` exists. V002 creates `flow_instance_biz_ext` if absent, conditionally adds `tenant_id` for an older existing table, backfills it from the owning `flow_instance`, and creates a tenant/instance index. Orphan rows remain NULL for explicit review.
@@ -73,4 +74,4 @@ V017 creates tenant-composite quality plans and characteristics, inspection lots
 
 ## Migration versioning rule
 
-Do not reuse an existing version prefix. V002 is reserved for `V002__warm_flow_tenant_extension.sql`; all schema additions after V017 must use the next unused version (V018 is already occupied by the demo fixture filename but is outside the schema migration directory; verify both directories before selecting a new version). The retired duplicate `V002__mom_manufacturing_execution.sql` was removed before any database application. V019 adds append-only operation/report trace events. V020 adds lot-level inventory balances, tenant-scoped work-order material request headers/lines, and lot/work-order/operation columns on the inventory ledger. V021 adds an idempotent work-order operation WIP transfer ledger. These migrations must be applied in order and validated against MySQL 8 before production.
+Do not reuse an existing version prefix. V002 is reserved for `V002__warm_flow_tenant_extension.sql`; all schema additions after V017 must use the next unused version (V018 is already occupied by the demo fixture filename but is outside the schema migration directory; verify both directories before selecting a new version). The retired duplicate `V002__mom_manufacturing_execution.sql` was removed before any database application. V019 adds append-only operation/report trace events. V020 adds lot-level inventory balances, tenant-scoped work-order material request headers/lines, and lot/work-order/operation columns on the inventory ledger. V021 adds an idempotent work-order operation WIP transfer ledger. V022 adds NCR-linked rework work-order classification and parent/NCR relationships. These migrations must be applied in order and validated against MySQL 8 before production.
