@@ -87,7 +87,7 @@ Flowable 自带运行表需要按官方支持的 schema 管理策略维护；不
 - Warm-Flow MyBatis-Plus Starter 与 Web UI 插件，并有部分 Service 单元测试。
 
 当前审计发现的关键阻断：
-1. MOM 租户安全模块目前只对 mom_* 表执行租户过滤，且请求拦截器原定作用于 /mom/**。上游流程接口路径为 /workflow/**，必须显式接入租户上下文；不能假设现有 MOM 拦截器已经保护这些接口。
+1. MOM SQL 租户策略现已扩展至 Warm-Flow 核心表，但请求拦截器仍需显式覆盖 /workflow/** 并保证在 Sa-Token 认证之后执行；不能假设请求上下文已自动装配。
 2. 上游流程引擎核心表使用 flow_* 命名，其中 8 张核心表的上游 DDL 已有 tenant_id varchar(40)，但当前 MomTenantLineHandler 不会自动过滤这些表；flow_category、flow_spel、flow_instance_biz_ext 等辅助/扩展表尚无 tenant_id，必须决定全局共享或补充租户字段。
 3. 流程任务 Mapper 存在跨 FlowUser、FlowTask、FlowDefinition、FlowInstance、FlowInstanceBizExt 的 JOIN。只在单个业务扩展表加租户过滤不足以证明整个 JOIN 安全；每个可租户化表、关联条件和引擎内部 SQL 都要纳入验证。
 4. 现有上游 Controller 提供丰富的审批操作，但权限注解和用户过滤并不等价于租户隔离。必须在服务层校验流程定义、实例、任务与当前 tenant/user/org 的归属，不能只靠菜单权限或前端隐藏。

@@ -28,7 +28,7 @@
 
 ### 2.2 引擎核心表不在当前租户拦截表范围内
 
-现有 MomTenantLineHandler 只处理 mom_* 表（mom_tenant 除外）。上游 MySQL DDL 中 flow_definition、flow_node、flow_skip、flow_instance、flow_task、flow_his_task、flow_user、flow_event_wait 等引擎核心表已有 tenant_id（varchar(40)），但因为表名为 flow_*，现有拦截器不会自动给这些表添加租户谓词。另有 flow_category、flow_spel、flow_instance_biz_ext 等辅助/扩展表没有 tenant_id；test_leave 是演示表，也没有 tenant_id。故不能把“DDL 中存在 tenant_id”误判为已启用租户隔离。
+已在 MOM 自有安全模块中增加 Warm-Flow 核心表白名单，覆盖 flow_definition、flow_node、flow_skip、flow_instance、flow_task、flow_his_task、flow_user、flow_event_wait；flow_instance_biz_ext 由 V002 增加 tenant_id 后纳入。flow_category 与 flow_spel 暂按平台全局配置表处理，必须限制平台管理员维护；test_leave 为演示表，不纳入租户业务。注意：代码已纳入插件策略不等于宿主运行时已装配，也不等于已通过 SQL 集成测试。
 
 ### 2.3 JOIN 必须逐表验证
 
@@ -45,8 +45,8 @@
 ## 3. POC 必须完成的工作
 
 1. 获取并固定 Warm-Flow starter 版本及其完整依赖树、许可证和官方租户扩展点。
-2. 已初步检查上游 script/sql/ry_workflow.sql：8 张引擎核心表已有 tenant_id varchar(40)，但现有 MOM 拦截器未覆盖 flow_*；flow_category、flow_spel、flow_instance_biz_ext、test_leave 未声明 tenant_id。POC 仍需逐表审查主外键、索引、引擎内部 Mapper 和实际版本 DDL。
-3. 明确共享表 tenant_id 或租户独立 schema/database 方案。若采用共享表，先为需租户隔离的 flow_category、flow_spel、flow_instance_biz_ext 等表补 tenant_id 和索引；核心表已有的 tenant_id 类型为 varchar(40)，需与 MOM 当前 long tenantId 做显式、可测试的类型映射。所有查询/更新/删除均强制租户条件。
+2. 已检查上游 script/sql/ry_workflow.sql：8 张核心表已有 tenant_id varchar(40)。MOM TenantLineHandler 与 INSERT/UPDATE 写守卫已扩展到这些表；V002 为 flow_instance_biz_ext 增加 tenant_id 并按实例归属回填。POC 仍需逐表审查主外键、索引、引擎内部 Mapper 和实际版本 DDL。
+3. 明确共享表 tenant_id 或租户独立 schema/database 方案。flow_category、flow_spel 当前作为全局配置表，需平台管理员权限保护；若产品决定租户自定义，必须增加 tenant_id。核心表 tenant_id 为 varchar(40)，适配层使用 MOM long tenantId 的规范十进制字符串表达式，必须通过 MySQL 8 验证。所有查询/更新/删除均强制租户条件。
 4. 适配 /workflow/** 的租户请求上下文，保证在 Sa-Token 登录认证之后运行。
 5. 服务层以当前 TenantContext 为唯一租户来源；请求体、路径参数、流程变量均不得覆盖 tenant_id。
 6. 审计 JOIN、子查询、分页 count、批量操作、流程启动、任务完成、撤回、转办、历史轨迹和附件下载。
@@ -58,8 +58,8 @@
 ## 4. 当前结论与限制
 
 - Warm-Flow 已有审批业务能力，适合作为首选复用候选。
-- 现有 MOM 租户模块并未覆盖 flow_* 表和 /workflow/** 请求路径。
-- 目前尚无完成上述核心表改造、服务层归属校验和 MySQL 8 双租户测试的证据。
+- MOM 安全模块的 SQL 表策略和 INSERT/UPDATE 写守卫已扩展到 Warm-Flow 核心表；/workflow/** 请求拦截器注册顺序、宿主实际装配和服务层对象归属校验仍未完成。
+- V002 尚需在已安装 Warm-Flow schema 的数据库中执行并验证回填结果；目前尚无服务层归属校验和 MySQL 8 双租户端到端测试证据。
 - 因此，**不能把当前上游工作流模块描述为已实现 MOM 多租户安全，也不能在生产环境直接开放工作流业务接口**。
 - 不直接修改上游 Git 子模块；所有适配与增强在 MOM 自有模块中实现。
 
@@ -72,3 +72,14 @@
 - 这只是上游 SQL 脚本的静态审查；实际安装版本、升级脚本、starter 内部 SQL 仍须对照。
 - Warm-Flow 核心表 tenant_id 是字符串，而 MOM 当前 TenantIdentity 使用 long。必须定义唯一的字符串化规则（例如十进制租户 ID），并对空值、前导零、超长、伪造值进行测试；不得依赖数据库隐式类型转换作为安全边界。
 - 流程分类、表达式定义是否全局共享需形成产品决策；若为租户私有配置必须增加 tenant_id 并强制过滤。flow_instance_biz_ext 关联实例，应增加 tenant_id 或在每次读写时通过带租户谓词的实例关联约束归属。演示 test_leave 不得作为正式 MOM 业务数据模型。
+
+
+## 6. 本轮代码落地（develop）
+
+- TenantTablePolicy 增加 Warm-Flow 核心表白名单。
+- MomTenantLineHandler 现在覆盖 MOM 租户表和 Warm-Flow 核心流程表；流程租户 ID 以规范十进制字符串表达，避免将 varchar tenant_id 当数值比较。
+- MomTenantInsertGuardInterceptor 的 INSERT/UPDATE 保护扩展到上述 Warm-Flow 表：禁止调用方写 tenant_id、禁止更新 tenant_id、无可信 TenantContext 拒绝。
+- db/migration/V002__warm_flow_tenant_extension.sql 为 flow_instance_biz_ext 增加 tenant_id，并按 flow_instance.tenant_id 回填；孤儿记录保留 NULL 供数据质量检查，不自动归属到任意租户。
+- flow_category、flow_spel 暂作为平台级全局配置表，不纳入租户行过滤；必须限制为平台管理员可维护。若将来开放租户自定义，需新增 tenant_id 和相应测试。
+
+重要：上述代码仍需由宿主应用导入并运行，且需 MySQL 8 双租户测试。不能据此宣称工作流已生产就绪。
