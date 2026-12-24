@@ -15,7 +15,8 @@ These migrations extend the pinned RuoYi-Vue-Plus 6.1.0 / Warm-Flow 2.1.1 baseli
 9. Apply `V011__supplier_purchase_order_receiving.sql`.
 10. Apply `V015__sales_production_work_execution.sql`.
 11. Apply `V017__quality_inspection_and_nonconformance.sql`.
-12. Demo-only fixtures are under `db/demo`; in particular `V018__demo_stroller_quality_inspection.sql` is not a schema migration.
+12. Apply `V019__manufacturing_execution_trace.sql`.
+13. Demo-only fixtures are under `db/demo`; in particular `V018__demo_stroller_quality_inspection.sql` is not a schema migration.
 
 Do not run V002 before `flow_instance` exists. V002 creates `flow_instance_biz_ext` if absent, conditionally adds `tenant_id` for an older existing table, backfills it from the owning `flow_instance`, and creates a tenant/instance index. Orphan rows remain NULL for explicit review.
 
