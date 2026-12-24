@@ -176,6 +176,7 @@ public final class JdbcQualityInspectionService {
                 """,id,c.tenantId(),c.lotNo(),c.qualityPlanId(),c.inspectionType(),c.sourceDocumentType(),
                 c.sourceDocumentNo(),c.sourceDocumentLineId(),c.materialCode(),c.warehouseCode(),c.batchNo(),
                 c.inspectionQuantity(),c.openedBy(),Timestamp.from(clock.instant()),c.remark());
+            insertLotTraceEvent(c.tenantId(),id,"QUALITY_LOT_OPENED",c.openedBy(),Timestamp.from(clock.instant()),"Inspection lot "+c.lotNo()+" opened");
             return findLot(c.tenantId(),c.lotNo());
         });
     }
@@ -213,6 +214,8 @@ public final class JdbcQualityInspectionService {
                 VALUES (?,?,?,?,?,?,?,?,?,?,?)
                 """,resultId,c.tenantId(),lot.id,ch.id,c.sampleNo(),c.measuredValue(),c.attributeResult(),result,
                 c.inspectorUserId(),Timestamp.valueOf(c.inspectedAt()),c.remark());
+            insertLotTraceEvent(c.tenantId(),lot.id,"QUALITY_RESULT_RECORDED",c.inspectorUserId(),
+                Timestamp.valueOf(c.inspectedAt()),"Characteristic "+c.characteristicCode()+" sample "+c.sampleNo()+" "+result);
             Integer total=jdbc.queryForObject("SELECT COUNT(*) FROM mom_inspection_result WHERE tenant_id=? AND inspection_lot_id=?",
                 Integer.class,c.tenantId(),lot.id);
             jdbc.update("UPDATE mom_inspection_lot SET lot_status='IN_PROGRESS',inspected_quantity=? WHERE tenant_id=? AND id=?",
@@ -286,6 +289,8 @@ public final class JdbcQualityInspectionService {
                   new_disposition,actor_user_id,action_at,reason) VALUES (?,?,?,?,?,?,?,?)
                 """,nextId(),tenantId,n.id,n.disposition,disposition,actor,Timestamp.from(clock.instant()),reason);
             if("REWORK".equals(disposition)) createReworkWorkOrder(tenantId,n.id);
+            insertNcrTraceEvent(tenantId,n.id,"NCR_DISPOSITIONED",actor,Timestamp.from(clock.instant()),
+                "NCR disposition changed to "+disposition);
             return findNcr(tenantId,ncrNo);
         });
     }
@@ -318,6 +323,7 @@ public final class JdbcQualityInspectionService {
             }
             jdbc.update("UPDATE mom_nonconformance SET ncr_status='CLOSED',closed_by=?,closed_at=? WHERE tenant_id=? AND id=?",
                 actor,Timestamp.from(clock.instant()),tenantId,n.id);
+            insertNcrTraceEvent(tenantId,n.id,"NCR_CLOSED",actor,Timestamp.from(clock.instant()),"NCR closed");
             return findNcr(tenantId,ncrNo);
         });
     }
@@ -388,6 +394,27 @@ public final class JdbcQualityInspectionService {
                 """,nextId(),tenant,reworkId,op.routingOperationId,op.operationNo,op.operationCode,
                     op.operationName,op.workCenterCode,op.setupMinutes,op.runMinutes,source.defectQuantity);
         }
+    }
+
+    private void insertNcrTraceEvent(long tenantId,long ncrId,String eventType,long actor,Timestamp at,String summary) {
+        Long lotId=jdbc.queryForObject("SELECT inspection_lot_id FROM mom_nonconformance WHERE tenant_id=? AND id=?",
+            Long.class,tenantId,ncrId);
+        if(lotId!=null)insertLotTraceEvent(tenantId,lotId,eventType,actor,at,summary);
+    }
+
+    private void insertLotTraceEvent(long tenantId,long lotId,String eventType,long actor,Timestamp at,String summary) {
+        long eventId=nextId();
+        Integer inserted=jdbc.update("""
+            INSERT INTO mom_production_trace_event(id,tenant_id,event_no,event_type,work_order_id,
+              work_order_operation_id,work_report_id,actor_user_id,event_at,event_summary)
+            SELECT ?,l.tenant_id,?,?,w.id,o.id,NULL,?,?,?
+              FROM mom_inspection_lot l
+              JOIN mom_work_order w ON w.tenant_id=l.tenant_id AND w.work_order_no=l.source_document_no
+              JOIN mom_work_order_operation o ON o.tenant_id=l.tenant_id AND o.work_order_id=w.id
+                   AND o.id=l.source_document_line_id
+             WHERE l.tenant_id=? AND l.id=? AND l.source_document_type='WORK_ORDER_OPERATION'
+            """,eventId,tenantId,"TRC-"+eventId,eventType,actor,at,summary,tenantId,lotId);
+        if(inserted!=1)throw new IllegalStateException("Unable to append quality event to production genealogy");
     }
 
     private void validateWorkOrderSource(InspectionLotCommand c) {
