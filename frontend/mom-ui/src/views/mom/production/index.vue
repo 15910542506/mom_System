@@ -86,7 +86,34 @@
           <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" v-hasPermi="['mom:work-report:add']" link type="success" @click="openReport(row)">报工</el-button>
         </template></el-table-column>
       </el-table>
+      <div class="mt-3 flex justify-end"><el-button v-hasPermi="['mom:work-order-material:add']" type="primary" @click="openMaterialRequest(activeProduction)">工单物料领退料</el-button></div>
     </el-drawer>
+
+    <el-dialog v-model="materialVisible" title="工单专用物料领用/退回/补料" width="760px" append-to-body>
+      <el-alert title="生产工单物料必须通过专用请求过账：领用受BOM用量约束，退回不得超过净领用量，补料必须经审批；禁止使用库存手工调整代替工单领退料。" type="info" :closable="false" class="mb-3" />
+      <el-form :model="materialForm" label-width="125px">
+        <el-form-item label="工单号"><el-input :model-value="materialForm.workOrderNo" disabled /></el-form-item>
+        <el-form-item label="请求单号" required><el-input v-model="materialForm.requestNo" maxlength="64" /></el-form-item>
+        <el-form-item label="请求类型" required><el-select v-model="materialForm.requestType" class="w-full"><el-option label="领料 ISSUE" value="ISSUE" /><el-option label="退料 RETURN" value="RETURN" /><el-option label="补料 SUPPLEMENT" value="SUPPLEMENT" /></el-select></el-form-item>
+        <el-form-item label="对应工序" required><el-select v-model="materialForm.operationNo" class="w-full"><el-option v-for="x in materialOperations" :key="x.operationNo" :label="`${x.operationNo} / ${x.operationName}`" :value="x.operationNo" /></el-select></el-form-item>
+        <el-form-item label="物料编码" required><el-input v-model="materialForm.materialCode" maxlength="64" /></el-form-item>
+        <el-form-item label="仓库编码" required><el-input v-model="materialForm.warehouseCode" maxlength="64" /></el-form-item>
+        <el-form-item label="物料批次" required><el-input v-model="materialForm.lotNo" maxlength="64" /></el-form-item>
+        <el-form-item label="数量" required><el-input-number v-model="materialForm.quantity" :min="0.000001" :precision="6" class="w-full" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="materialForm.remark" maxlength="500" /></el-form-item>
+      </el-form>
+      <el-descriptions v-if="materialRequestReceipt" :column="3" border class="mb-3">
+        <el-descriptions-item label="请求单号">{{materialRequestReceipt.requestNo}}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{materialRequestReceipt.status}}</el-descriptions-item>
+        <el-descriptions-item label="明细行数">{{materialRequestReceipt.lineCount}}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="materialVisible=false">关闭</el-button>
+        <el-button v-if="!materialRequestReceipt" v-hasPermi="['mom:work-order-material:add']" type="primary" :loading="saving" @click="submitMaterialRequest">创建请求</el-button>
+        <el-button v-if="materialRequestReceipt?.status==='PENDING_APPROVAL'" v-hasPermi="['mom:work-order-material:supplement:approve']" type="warning" :loading="saving" @click="approveSupplement">审批补料</el-button>
+        <el-button v-if="['DRAFT','APPROVED'].includes(materialRequestReceipt?.status)" v-hasPermi="['mom:work-order-material:post']" type="success" :loading="saving" @click="postMaterialRequest">过账</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="progressVisible" title="工单工序进度" width="900px" append-to-body>
       <div class="mb-2 font-bold">{{activeWork?.workOrderNo}}</div>
@@ -115,18 +142,21 @@
 </template>
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { createMomProductionOrder, createMomWorkOrder, dispatchMomOperation, findMomSalesOrder, getMomWorkOrderProgress, listMomEffectiveBoms, listMomEffectiveRoutings, listMomProductionOrders, listMomSalesOrders, listMomWorkOrders, releaseMomProductionOrder, releaseMomWorkOrder, reportMomWork } from '@/api/mom/master';
+import { approveMomWorkOrderSupplement, createMomProductionOrder, createMomWorkOrder, createMomWorkOrderMaterialRequest, dispatchMomOperation, findMomSalesOrder, getMomWorkOrderProgress, listMomEffectiveBoms, listMomEffectiveRoutings, listMomProductionOrders, listMomSalesOrders, listMomWorkOrders, releaseMomProductionOrder, releaseMomWorkOrder, reportMomWork, postMomWorkOrderMaterialRequest } from '@/api/mom/master';
 const loading=ref(false),saving=ref(false),salesLoading=ref(false),workLoading=ref(false);
 const orders=ref<Record<string,any>[]>([]),salesOrders=ref<Record<string,any>[]>([]),salesLines=ref<Record<string,any>[]>([]),boms=ref<Record<string,any>[]>([]),routings=ref<Record<string,any>[]>([]);
 const workOrders=ref<Record<string,any>[]>([]),progress=ref<Record<string,any>|null>(null);
+const materialVisible=ref(false),materialRequestReceipt=ref<Record<string,any>|null>(null);
 const total=ref(0),productionVisible=ref(false),workVisible=ref(false),workDrawer=ref(false),progressVisible=ref(false),reportVisible=ref(false);
 const activeProduction=ref<Record<string,any>|null>(null),activeWork=ref<Record<string,any>|null>(null);
 const query=reactive({keyword:'',status:'',pageNum:1,pageSize:10});
 const productionForm=reactive({salesOrderNo:'',salesOrderId:0,salesOrderLineId:0,productionOrderNo:'',productMaterialCode:'',plannedQuantity:1,plannedStartDate:new Date().toISOString().slice(0,10),dueDate:new Date().toISOString().slice(0,10),bomId:0,routingId:0,lotNo:'',priorityNo:5,remark:''});
 const workForm=reactive({productionOrderNo:'',workOrderNo:'',plannedQuantity:1,remainingQuantity:1,lotNo:'',assignedTeamCode:'',remark:''});
 const reportForm=reactive({workOrderNo:'',operationNo:0,reportNo:'',idempotencyKey:'',goodQuantity:1,scrapQuantity:0,shiftCode:'DAY',reportedAt:'',remark:''});
+const materialForm=reactive({workOrderNo:'',requestNo:'',requestType:'ISSUE',operationNo:0,materialCode:'',warehouseCode:'',lotNo:'',quantity:1,remark:''});
 const selectedSalesLine=computed(()=>salesLines.value.find(x=>x.id===productionForm.salesOrderLineId));
 const reportOperations=computed(()=>progress.value?.operations?.filter((x:any)=>['DISPATCHED','IN_PROGRESS'].includes(x.operationStatus))??[]);
+const materialOperations=computed(()=>progress.value?.operations??[]);
 function remainingSales(x:Record<string,any>){return Math.max(0,Number((Number(x.orderedQuantity)-Number(x.shippedQuantity)).toFixed(6)));}
 async function loadOrders(){loading.value=true;try{const r=await listMomProductionOrders(query);orders.value=r.data?.rows??[];total.value=r.data?.total??0;}finally{loading.value=false;}}
 function reset(){query.keyword='';query.status='';query.pageNum=1;void loadOrders();}
@@ -154,6 +184,10 @@ async function loadWorkOrders(no:string){workLoading.value=true;try{const r=awai
 async function releaseWork(row:Record<string,any>){await ElMessageBox.confirm('发布工单后可进行工序派工和报工，确认发布？','发布工单',{type:'warning'});await releaseMomWorkOrder(row.workOrderNo);ElMessage.success('工单已发布');if(activeProduction.value)await loadWorkOrders(activeProduction.value.productionOrderNo);}
 async function openProgress(row:Record<string,any>){activeWork.value=row;const r=await getMomWorkOrderProgress(row.workOrderNo);progress.value=r.data;progressVisible.value=true;}
 async function dispatch(row:Record<string,any>){await ElMessageBox.confirm(`确认派工工序 ${row.operationNo} - ${row.operationName}？`,'工序派工',{type:'warning'});await dispatchMomOperation(activeWork.value!.workOrderNo,row.operationNo);ElMessage.success('工序派工成功');await openProgress(activeWork.value!);}
+async function openMaterialRequest(row:Record<string,any>|null){if(!row)return;activeWork.value=row;const r=await getMomWorkOrderProgress(row.workOrderNo);progress.value=r.data;materialRequestReceipt.value=null;Object.assign(materialForm,{workOrderNo:row.workOrderNo,requestNo:'',requestType:'ISSUE',operationNo:materialOperations.value[0]?.operationNo??0,materialCode:'',warehouseCode:'',lotNo:row.lotNo??'',quantity:1,remark:''});materialVisible.value=true;}
+async function submitMaterialRequest(){if(!materialForm.requestNo.trim()||!materialForm.operationNo||!materialForm.materialCode.trim()||!materialForm.warehouseCode.trim()||!materialForm.lotNo.trim()||materialForm.quantity<=0){ElMessage.warning('请填写请求单号、工序、物料、仓库、批次和有效数量');return;}saving.value=true;try{const r=await createMomWorkOrderMaterialRequest({...materialForm,lines:[{lineNo:1,materialCode:materialForm.materialCode,warehouseCode:materialForm.warehouseCode,lotNo:materialForm.lotNo,quantity:materialForm.quantity,remark:materialForm.remark}]});materialRequestReceipt.value=r.data;ElMessage.success('工单物料请求已创建');}finally{saving.value=false;}}
+async function approveSupplement(){if(!materialRequestReceipt.value)return;const reason=await ElMessageBox.prompt('请输入补料审批原因','审批补料',{inputType:'textarea',inputValidator:(v:string)=>!!v?.trim()||'审批原因不能为空'});saving.value=true;try{const r=await approveMomWorkOrderSupplement(materialRequestReceipt.value.requestNo,reason.value);materialRequestReceipt.value=r.data;ElMessage.success('补料请求已批准');}finally{saving.value=false;}}
+async function postMaterialRequest(){if(!materialRequestReceipt.value)return;await ElMessageBox.confirm('确认按工单BOM、批次和库存约束过账此物料请求？','物料请求过账',{type:'warning'});saving.value=true;try{const r=await postMomWorkOrderMaterialRequest(materialRequestReceipt.value.requestNo);materialRequestReceipt.value=r.data;ElMessage.success('工单物料请求过账成功');}finally{saving.value=false;}}
 async function openReport(row:Record<string,any>){activeWork.value=row;const r=await getMomWorkOrderProgress(row.workOrderNo);progress.value=r.data;Object.assign(reportForm,{workOrderNo:row.workOrderNo,operationNo:reportOperations.value[0]?.operationNo??0,reportNo:'',idempotencyKey:makeKey(),goodQuantity:1,scrapQuantity:0,shiftCode:'DAY',reportedAt:localDateTime(),remark:''});if(!reportOperations.value.length){ElMessage.warning('当前工单没有已派工工序，请先进行工序派工');return;}reportVisible.value=true;}
 function makeKey(){return typeof crypto!=='undefined'&&'randomUUID'in crypto?crypto.randomUUID():`mom-report-${Date.now()}-${Math.random().toString(36).slice(2)}`;}
 function localDateTime(){const d=new Date();const z=(n:number)=>String(n).padStart(2,'0');return `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;}
