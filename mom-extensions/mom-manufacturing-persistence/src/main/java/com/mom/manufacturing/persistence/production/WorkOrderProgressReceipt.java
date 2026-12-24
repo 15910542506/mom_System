@@ -23,5 +23,12 @@ public record WorkOrderProgressReceipt(
             BigDecimal plannedQuantity,
             BigDecimal completedQuantity,
             BigDecimal scrappedQuantity,
-            long reportCount) { }
+            long reportCount,
+            long operationId) {
+        public OperationProgress(int operationNo,String operationCode,String operationName,String operationStatus,
+                BigDecimal plannedQuantity,BigDecimal completedQuantity,BigDecimal scrappedQuantity,long reportCount) {
+            this(operationNo,operationCode,operationName,operationStatus,plannedQuantity,completedQuantity,
+                    scrappedQuantity,reportCount,0L);
+        }
+    }
 }
