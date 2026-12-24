@@ -17,6 +17,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     private final JdbcBomRevisionService bom;
     private final JdbcBomSubstituteService substitutes;
     private final JdbcMaterialMasterService materials;
+    private final JdbcWarehouseMasterService warehouses;
 
     public JdbcManufacturingPersistenceAdapter(DataSource dataSource, LongSupplier idSupplier, Clock clock) {
         Objects.requireNonNull(dataSource, "dataSource");
@@ -27,6 +28,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         bom = new JdbcBomRevisionService(dataSource, idSupplier, clock);
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
         materials = new JdbcMaterialMasterService(dataSource);
+        warehouses = new JdbcWarehouseMasterService(dataSource);
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
@@ -44,4 +46,5 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         return substitutes.findEffective(tenantId, lineId, date);
     }
     @Override public MaterialReceipt findMaterial(long tenantId, String code) { return materials.findByCode(tenantId, code); }
+    @Override public WarehouseReceipt findWarehouse(long tenantId, String code) { return warehouses.findByCode(tenantId, code); }
 }

@@ -3,6 +3,7 @@ package com.mom.manufacturing.api;
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.*;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
+import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.*;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
@@ -81,6 +82,10 @@ public final class ManufacturingApiService {
     public MaterialReceipt findMaterial(String materialCode) {
         TenantIdentity actor = authorized("mom:material:query");
         return persistence.findMaterial(actor.tenantId(), materialCode);
+    }
+    public WarehouseReceipt findWarehouse(String warehouseCode) {
+        TenantIdentity actor = authorized("mom:warehouse:query");
+        return persistence.findWarehouse(actor.tenantId(), warehouseCode);
     }
 
     private TenantIdentity authorized(String permission) {

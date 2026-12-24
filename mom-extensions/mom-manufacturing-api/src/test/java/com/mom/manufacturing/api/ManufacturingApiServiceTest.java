@@ -4,6 +4,7 @@ import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
+import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionDraftCommand;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
 import com.mom.platform.security.TenantContext;
@@ -131,6 +132,27 @@ class ManufacturingApiServiceTest {
         ManufacturingApiService service = new ManufacturingApiService(new StubPort(), permission -> { });
         assertThrows(ManufacturingAccessDeniedException.class, () -> service.findMaterial("STROLLER-FRAME"));
     }
+    @Test void warehouseLookupUsesAuthenticatedTenantAndDedicatedPermission() {
+        AtomicReference<Long> tenant = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public WarehouseReceipt findWarehouse(long tenantId, String code) {
+                tenant.set(tenantId);
+                assertEquals("WH-MAIN", code);
+                return new WarehouseReceipt(1, tenantId, code, "主仓库", "ENABLED", 7001L);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(902, 77, 0))) {
+            WarehouseReceipt result = new ManufacturingApiService(port, permission::set).findWarehouse("WH-MAIN");
+            assertEquals("主仓库", result.warehouseName());
+        }
+        assertEquals(902L, tenant.get());
+        assertEquals("mom:warehouse:query", permission.get());
+    }
+    @Test void warehouseLookupFailsClosedWithoutTenantContext() {
+        ManufacturingApiService service = new ManufacturingApiService(new StubPort(), permission -> { });
+        assertThrows(ManufacturingAccessDeniedException.class, () -> service.findWarehouse("WH-MAIN"));
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
         @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
@@ -145,5 +167,6 @@ class ManufacturingApiServiceTest {
         @Override public BomSubstituteReceipt releaseBomSubstitute(long tenant, long id) { return null; }
         @Override public List<BomSubstituteReceipt> findEffectiveBomSubstitutes(long tenant, long lineId, LocalDate date) { return List.of(); }
         @Override public MaterialReceipt findMaterial(long tenant, String code) { return null; }
+        @Override public WarehouseReceipt findWarehouse(long tenant, String code) { return null; }
     }
 }
