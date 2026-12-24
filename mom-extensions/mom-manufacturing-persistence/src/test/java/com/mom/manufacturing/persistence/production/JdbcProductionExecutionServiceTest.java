@@ -133,7 +133,7 @@ class JdbcProductionExecutionServiceTest {
         service.createProductionOrder(command()); service.releaseProductionOrder(77,"MO-001",900);
         service.createWorkOrder(77,"MO-001","WO-001",new BigDecimal("10"),null,null,null);
         service.releaseWorkOrder(77,"WO-001");
-        assertThrows(IllegalStateException.class,()->service.dispatchOperation(77,"WO-001",20));
+        assertThrows(IllegalStateException.class,()->service.dispatchOperation(77,"WO-001",20,900));
         service.dispatchOperation(77,"WO-001",10,900);
         service.report(new WorkReportCommand(77,"WR-001","idem-1","WO-001",10,BigDecimal.TEN,BigDecimal.ZERO,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null));
         assertThrows(IllegalArgumentException.class,()->service.report(new WorkReportCommand(77,"WR-DIFF","idem-1","WO-001",10,new BigDecimal("9"),BigDecimal.ONE,901,"DAY",LocalDateTime.parse("2026-12-24T09:00:00"),null)));
