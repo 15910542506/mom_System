@@ -34,6 +34,23 @@ public final class WorkflowActionAuditWriter {
             identity.tenantId(), taskId, identity.userId(), action, result, trace);
     }
 
+    /** Record an instance-scoped action without inventing a task ID. Requires V005 schema. */
+    public void recordInstance(long instanceId, String actionCode, String outcome, String traceId) {
+        TenantIdentity identity = TenantContext.require();
+        if (instanceId <= 0) throw new IllegalArgumentException("instanceId must be positive");
+        String action = requireText(actionCode, "actionCode", 64);
+        String result = requireText(outcome, "outcome", 24);
+        String trace = traceId == null || traceId.isBlank()
+            ? UUID.randomUUID().toString()
+            : requireText(traceId, "traceId", 64);
+        jdbc.update("""
+            INSERT INTO mom_wf_action_log
+                (tenant_id, task_id, instance_id, actor_user_id, action_code, outcome, trace_id, created_at)
+            VALUES (?, NULL, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            """,
+            identity.tenantId(), instanceId, identity.userId(), action, result, trace);
+    }
+
     private static String requireText(String value, String name, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw new IllegalArgumentException(name + " must contain 1-" + maxLength + " characters");

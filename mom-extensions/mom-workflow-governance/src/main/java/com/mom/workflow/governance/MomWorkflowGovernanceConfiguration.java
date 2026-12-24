@@ -23,6 +23,21 @@ public class MomWorkflowGovernanceConfiguration {
      * The host must provide a WorkflowOperationPolicy bean and a transaction
      * manager backed by the same datasource as Warm-Flow and the audit table.
      */
+    /**
+     * Instance deletion is deliberately separate from task ownership. The host must
+     * supply an instance-level policy implementation before this boundary is usable.
+     */
+    @Bean
+    WorkflowInstanceMutationBoundary workflowInstanceMutationBoundary(
+        PlatformTransactionManager transactionManager,
+        WorkflowOwnershipGuard ownership,
+        WorkflowInstanceOperationPolicy policy,
+        WorkflowActionAuditWriter audit
+    ) {
+        return new WorkflowInstanceMutationBoundary(
+            new TransactionTemplate(transactionManager), ownership, policy, audit);
+    }
+
     @Bean
     WorkflowMutationBoundary workflowMutationBoundary(
         PlatformTransactionManager transactionManager,
