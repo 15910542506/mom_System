@@ -68,6 +68,21 @@ git submodule status
 
 子模块状态行前面若出现 `-`，表示尚未初始化；应先执行上面的 update 命令。不要用 GitHub 页面上的普通 Download ZIP 代替递归克隆。
 
+## Windows 一键检查与独立构建脚本
+
+完整源码 ZIP 解压后，在仓库根目录打开 PowerShell：
+
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\windows\verify-environment.ps1
+.\scripts\windows\build-frontend.ps1
+.\scripts\windows\build-backend-modules.ps1
+```
+
+脚本会检查 Node.js 22.12.0、pnpm 10.34.5、JDK 17、Maven 和源码目录，并分别构建前端与 MOM 后端模块。具体环境要求和脚本能力边界见 [scripts/windows/README.md](../scripts/windows/README.md)。
+
+**注意：后端模块构建不等于完整 Admin 宿主构建。** 完整后端宿主的 Java 17 兼容、启动、数据库连接和登录验收仍未完成，不能将下面的模块级命令视为可运行后端交付。
+
 ## 4. 前端：开发启动与生产打包
 
 前端工作目录：`frontend/plus-ui`。
