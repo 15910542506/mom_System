@@ -43,7 +43,7 @@ public final class JdbcWipTransferService {
                 if (c.quantity().compareTo(available) > 0)
                     throw new IllegalArgumentException("WIP transfer exceeds source operation's untransferred good quantity");
                 BigDecimal received=quantity(c.tenantId(),work.id,to.id,false);
-                BigDecimal remainingCapacity=to.planned.subtract(to.completed).subtract(to.scrapped).subtract(received);
+                BigDecimal remainingCapacity=to.planned.subtract(received);
                 if (c.quantity().compareTo(remainingCapacity) > 0)
                     throw new IllegalArgumentException("WIP transfer exceeds target operation remaining capacity");
                 jdbc.update("""
@@ -69,11 +69,21 @@ public final class JdbcWipTransferService {
                   FROM mom_work_order_wip_transfer WHERE tenant_id=? AND idempotency_key=?
                 """,(rs,n)->{
                     if (!c.transferNo().equals(rs.getString(1))
-                        || c.quantity().compareTo(rs.getBigDecimal(2))!=0)
+                        || c.quantity().compareTo(rs.getBigDecimal(2))!=0
+                        || !c.workOrderNo().equals(workOrderNo(c.tenantId(),rs.getLong(3)))
+                        || !matchesOperation(c.tenantId(),rs.getLong(4),c.fromOperationNo())
+                        || !matchesOperation(c.tenantId(),rs.getLong(5),c.toOperationNo()))
                         throw new IllegalArgumentException("WIP idempotency key was reused with different payload");
                     return new WipTransferReceipt(rs.getString(1),rs.getBigDecimal(2),true);
                 },c.tenantId(),c.idempotencyKey());
         } catch (EmptyResultDataAccessException ex) { return null; }
+    }
+    private String workOrderNo(long tenant,long workId) {
+        return jdbc.queryForObject("SELECT work_order_no FROM mom_work_order WHERE tenant_id=? AND id=?",String.class,tenant,workId);
+    }
+    private boolean matchesOperation(long tenant,long operationId,int operationNo) {
+        Integer n=jdbc.queryForObject("SELECT operation_no FROM mom_work_order_operation WHERE tenant_id=? AND id=?",Integer.class,tenant,operationId);
+        return n!=null && n==operationNo;
     }
     private BigDecimal quantity(long tenant,long work,long operation,boolean outbound) {
         String col=outbound?"from_operation_id":"to_operation_id";
