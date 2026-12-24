@@ -1,25 +1,15 @@
-# Workflow target-user membership validation
+# Workflow target-user authorization
 
-`JdbcWorkflowTargetUserValidator` performs a tenant-context-scoped database lookup
-against the MOM base schema (`mom_user_tenant`, `mom_tenant`,
-`mom_user_org_grant`, and `mom_org`). It fails closed unless every target:
+The JDBC target validator proves that each proposed recipient is an enabled member of the active tenant and has at least one enabled organization grant. Membership alone is not sufficient to authorize a transfer, delegation, or signer change.
 
-- is an enabled member of the active tenant;
-- belongs to a tenant that is enabled, not deleted, and within its validity window;
-- has at least one active organization grant pointing to an enabled, non-deleted organization.
+`ValidatingWorkflowOperationPolicy` composes three fail-closed checks:
 
-The result is an immutable map of target user IDs to their active organization IDs.
-The lookup accepts at most 500 unique targets and uses parameterized SQL.
+1. The host permission policy authorizes the actor for the exact task and operation.
+2. The JDBC validator proves every target is an active member of the current tenant and loads enabled organization grants.
+3. The host `WorkflowTargetOrganizationScopeResolver` returns allowed target organization IDs for the persisted task/instance/business scope; every target must have at least one grant intersecting that scope.
 
-## Authorization boundary
+The host must implement both collaborators using persisted task/instance/business data and server-side grants. Never derive the permitted organization set from request fields. The permission policy's `authorize` method must enforce operation-specific permissions. The scope resolver must fail closed when the task organization scope is absent or ambiguous.
 
-This validator establishes membership and active organization assignment only. It does
-not infer whether a target organization is permitted for a particular task, process,
-work center, or business object. The host's `WorkflowOperationPolicy` must compare
-the returned organization IDs with the resource's actual business scope and enforce
-operation-specific permissions before the mutation callback runs.
+For Spring wiring, expose a `ValidatingWorkflowOperationPolicy` bean as the single `WorkflowOperationPolicy` consumed by `WorkflowMutationBoundary`, wrapping the host permission policy. Do not also expose the unwrapped policy under that interface. This module does not invent a task-to-organization relationship because that relationship belongs to the host business model.
 
-For each target-bearing operation, the host policy should call this validator inside
-the same transaction and then apply resource-specific organization checks. The MOM
-host must still route all Warm-Flow service and LiteFlow entry points through the
-mutation boundary.
+The wrapper does not automatically connect upstream MVC controllers, Warm-Flow services, LiteFlow components, or scheduled dispatch. The host must route every relevant entry point through `WorkflowMutationBoundary` and prove this with host-level tests.
