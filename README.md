@@ -27,32 +27,15 @@ cd mom_System
 git submodule status --recursive
 ```
 
-如果希望下载 ZIP，请使用本仓库 Actions 自动生成的 **Complete Source Bundle**，它会将固定版本的两个子模块源码一并打包：
+如果希望使用 ZIP，请下载 GitHub Actions 自动生成的 **完整源码 Artifact**：
 
 1. 打开 GitHub 仓库的 **Actions → MOM Complete Source Bundle**。
-2. 选择最新成功的运行记录（对应 `develop` 提交）。
+2. 选择最新成功且对应目标 `develop` 提交的运行记录。
 3. 在页面底部 **Artifacts** 下载 `mom-System-complete-source-<commit>`。
-4. 解压后即可看到完整的前端、后端、数据库和文档源码。
+4. **只需解压一次**，解压后直接得到 `mom_System/` 完整项目目录，包含前端、后端子模块、数据库、文档及隐藏的 CI 配置。
 
-该完整源码包由 `develop` 分支的 CI 自动生成，保留本次提交固定的子模块内容；普通 GitHub 自动生成的 Source code ZIP 不具备此能力。
+包内的 `SOURCE-BUNDLE.txt` 记录主仓库提交和固定的子模块版本。该包是完整源码，不代表已经构建好的可运行安装包；当前后端完整宿主构建/启动仍需通过部署指南中的发布门禁。
 
-
-本项目通过 Git Submodule 固定上游源码版本，保留上游独立历史和许可证。首次克隆请使用：
-
-```bash
-git clone --branch develop --recurse-submodules https://github.com/15910542506/mom_System.git
-cd mom_System
-git submodule status
-```
-
-已克隆但未下载子模块时执行：
-
-```bash
-git checkout develop
-git submodule sync --recursive
-git submodule update --init --recursive
-git submodule status
-```
 
 ## 技术基线
 
