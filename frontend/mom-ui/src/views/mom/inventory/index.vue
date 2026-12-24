@@ -1,7 +1,16 @@
 <template>
   <div class="p-2 app-container">
     <el-card shadow="never" class="mb-3">
-      <template #header><span class="font-bold">库存查询</span></template>
+      <template #header>
+        <div class="flex items-center justify-between">
+          <span class="font-bold">库存查询</span>
+          <div class="flex gap-2">
+            <el-button v-hasPermi="['mom:inventory:issue:add']" type="warning" plain @click="openMovement('ISSUE')">库存领用</el-button>
+            <el-button v-hasPermi="['mom:inventory:return:add']" type="success" plain @click="openMovement('RETURN')">库存退回</el-button>
+            <el-button v-hasPermi="['mom:inventory:adjustment:add']" type="primary" plain @click="openMovement('ADJUSTMENT')">库存调整</el-button>
+          </div>
+        </div>
+      </template>
       <el-form :inline="true" :model="query" @submit.prevent="search">
         <el-form-item label="物料编码"><el-input v-model="query.materialCode" clearable /></el-form-item>
         <el-form-item label="仓库编码"><el-input v-model="query.warehouseCode" clearable /></el-form-item>
@@ -33,12 +42,36 @@
         <template #empty><el-empty description="暂无库存流水" /></template>
       </el-table>
     </el-card>
+
+    <el-dialog v-model="movementVisible" :title="movementTitle" width="640px" append-to-body>
+      <el-alert title="本页面仅处理手工领用、退回和盘点调整。采购收货请使用采购收货页面，生产领退料请使用工单物料申请流程。" type="info" :closable="false" show-icon class="mb-3" />
+      <el-form :model="movement" label-width="112px">
+        <el-form-item label="事务单号" required><el-input v-model="movement.transactionNo" maxlength="96" /></el-form-item>
+        <el-form-item label="物料编码" required><el-input v-model="movement.materialCode" maxlength="64" /></el-form-item>
+        <el-form-item label="仓库编码" required><el-input v-model="movement.warehouseCode" maxlength="64" /></el-form-item>
+        <el-form-item v-if="movement.type === 'ADJUSTMENT'" label="调整方向" required>
+          <el-radio-group v-model="movement.direction">
+            <el-radio-button label="IN">盘盈</el-radio-button>
+            <el-radio-button label="OUT">盘亏</el-radio-button>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="数量" required><el-input-number v-model="movement.quantity" :min="0.000001" :precision="6" :step="1" class="w-full" /></el-form-item>
+        <el-form-item label="批次号"><el-input v-model="movement.lotNo" maxlength="64" placeholder="按批次管理时填写" /></el-form-item>
+        <el-form-item label="来源单据类型"><el-input v-model="movement.sourceDocumentType" maxlength="32" /></el-form-item>
+        <el-form-item label="来源单据号"><el-input v-model="movement.sourceDocumentNo" maxlength="96" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="movement.remark" type="textarea" maxlength="500" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="movementVisible = false">取消</el-button>
+        <el-button type="primary" :loading="movementSaving" @click="submitMovement">确认过账</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue';
-import { getMomInventoryBalance, listMomInventoryTransactions } from '@/api/mom/master';
+import { computed, reactive, ref } from 'vue';
+import { getMomInventoryBalance, listMomInventoryTransactions, postMomInventoryMovement } from '@/api/mom/master';
 
 type Balance = {
   onHandQuantity?: number; reservedQuantity?: number; safetyStockQuantity?: number;
@@ -48,6 +81,54 @@ const query = reactive({ materialCode: '', warehouseCode: '' });
 const loading = ref(false);
 const balance = ref<Balance | null>(null);
 const transactions = ref<Record<string, any>[]>([]);
+type MovementType = 'ISSUE' | 'RETURN' | 'ADJUSTMENT';
+const movementVisible = ref(false);
+const movementSaving = ref(false);
+const movement = reactive({
+  type: 'ISSUE' as MovementType, transactionNo: '', idempotencyKey: '', materialCode: '',
+  warehouseCode: '', quantity: 1, direction: 'IN', lotNo: '',
+  sourceDocumentType: '', sourceDocumentNo: '', remark: ''
+});
+const movementTitle = computed(() => ({ ISSUE: '库存领用过账', RETURN: '库存退回过账', ADJUSTMENT: '库存盘点调整' }[movement.type]));
+function makeIdempotencyKey() {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'mom-movement-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+}
+function openMovement(type: MovementType) {
+  movement.type = type;
+  movement.transactionNo = '';
+  movement.idempotencyKey = makeIdempotencyKey();
+  movement.materialCode = query.materialCode;
+  movement.warehouseCode = query.warehouseCode;
+  movement.quantity = 1;
+  movement.direction = 'IN';
+  movement.lotNo = '';
+  movement.sourceDocumentType = type === 'ISSUE' ? 'MANUAL_ISSUE' : type === 'RETURN' ? 'MANUAL_RETURN' : 'INVENTORY_ADJUSTMENT';
+  movement.sourceDocumentNo = '';
+  movement.remark = '';
+  movementVisible.value = true;
+}
+async function submitMovement() {
+  if (!movement.transactionNo.trim() || !movement.materialCode.trim() || !movement.warehouseCode.trim() || movement.quantity <= 0) {
+    ElMessage.warning('请填写事务单号、物料、仓库和大于零的数量'); return;
+  }
+  const quantityDelta = movement.type === 'ISSUE' || (movement.type === 'ADJUSTMENT' && movement.direction === 'OUT')
+    ? -movement.quantity : movement.quantity;
+  movementSaving.value = true;
+  try {
+    await postMomInventoryMovement({
+      transactionNo: movement.transactionNo.trim(), idempotencyKey: movement.idempotencyKey,
+      materialCode: movement.materialCode.trim(), warehouseCode: movement.warehouseCode.trim(),
+      type: movement.type, quantityDelta, sourceDocumentType: movement.sourceDocumentType || null,
+      sourceDocumentNo: movement.sourceDocumentNo || null, remark: movement.remark || null,
+      lotNo: movement.lotNo || null
+    });
+    ElMessage.success('库存事务已过账');
+    movementVisible.value = false;
+    query.materialCode = movement.materialCode.trim();
+    query.warehouseCode = movement.warehouseCode.trim();
+    await search();
+  } finally { movementSaving.value = false; }
+}
 const metrics: { key: keyof Balance; label: string }[] = [
   { key: 'onHandQuantity', label: '现存量' },
   { key: 'reservedQuantity', label: '已预留量' },
