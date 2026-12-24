@@ -15,6 +15,11 @@ public class MomWorkflowGovernanceConfiguration {
     }
 
     @Bean
+    JdbcWorkflowTargetUserValidator jdbcWorkflowTargetUserValidator(JdbcTemplate jdbcTemplate) {
+        return new JdbcWorkflowTargetUserValidator(jdbcTemplate);
+    }
+
+    @Bean
     WorkflowActionAuditWriter workflowActionAuditWriter(JdbcTemplate jdbcTemplate) {
         return new WorkflowActionAuditWriter(jdbcTemplate);
     }
