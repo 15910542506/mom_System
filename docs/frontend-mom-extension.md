@@ -24,12 +24,13 @@ overlay 将 MOM API 封装复制到 `frontend/plus-ui/src/api/mom`，将页面�
 | 工艺路线 | `mom/routing/index` | `/mom/api/v1/routings/effective`、`/mom/api/v1/routings/drafts`、`/mom/api/v1/routings/{routingId}/release` |
 | MRP计划 | `mom/mrp/index` | `/mom/api/v1/mrp/material-requirements/calculate` |
 | 生产执行 | `mom/production/index` | `/mom/api/v1/sales-orders`、`/mom/api/v1/production-orders`、`/mom/api/v1/work-orders`、`/mom/api/v1/work-reports`、`/mom/api/v1/work-orders/{workOrderNo}/progress` |
+| 质量管理 | `mom/quality/index` | `/mom/api/v1/quality/inspection-lots`、`/mom/api/v1/quality/inspection-lots/{lotNo}/results`、`/mom/api/v1/quality/nonconformances/{ncrNo}`、`/mom/api/v1/quality/nonconformances/{ncrNo}/disposition`、`/mom/api/v1/quality/nonconformances/{ncrNo}/close` |
 
 页面复用统一主数据表格/编辑组件，保留 RuoYi 现有登录态、Axios 请求拦截器、按钮权限指令和分页组件。后端仍是权限最终执行者；前端按钮隐藏不构成安全边界。
 
 ## 菜单与权限
 
-在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及七个业务页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予脚本创建的 add/edit 按钮权限；库存页面还需要 `mom:inventory:transaction:query`。采购订单还需按岗位授予 `mom:purchase-order:add` 和 `mom:purchase-order:release`；采购收货过账需单独授予 `mom:purchase-receipt:post`；手工库存领用、退回和调整分别授予 `mom:inventory:issue:add`、`mom:inventory:return:add`、`mom:inventory:adjustment:add`；BOM草稿/发布分别授予 `mom:bom:add`、`mom:bom:release`；工艺路线草稿/发布分别授予 `mom:routing:add`、`mom:routing:release`；MRP计算授予 `mom:mrp:calculate`；生产订单、工单、派工和报工按岗位分别授予 `mom:production-order:add/release`、`mom:work-order:query/add/release/dispatch`、`mom:work-report:add`。采购收货和生产工单领退料不应绕过各自业务流程使用手工库存事务。当前 UI 尚未提供状态启停操作，因此不要提前授予 status 权限，也不要把 MOM 权限授予所有角色。
+在应用 RuoYi 基础 SQL 和 MOM schema migration 后，执行 `db/integration/V002__ruoyi_mom_master_data_menu.sql`。脚本建立“制造管理”目录及七个业务页面菜单。随后在系统管理→角色管理中，仅给业务角色分配对应的 `mom:*:query` 菜单权限，并按岗位授予脚本创建的 add/edit 按钮权限；库存页面还需要 `mom:inventory:transaction:query`。采购订单还需按岗位授予 `mom:purchase-order:add` 和 `mom:purchase-order:release`；采购收货过账需单独授予 `mom:purchase-receipt:post`；手工库存领用、退回和调整分别授予 `mom:inventory:issue:add`、`mom:inventory:return:add`、`mom:inventory:adjustment:add`；BOM草稿/发布分别授予 `mom:bom:add`、`mom:bom:release`；工艺路线草稿/发布分别授予 `mom:routing:add`、`mom:routing:release`；MRP计算授予 `mom:mrp:calculate`；生产订单、工单、派工和报工按岗位分别授予 `mom:production-order:add/release`、`mom:work-order:query/add/release/dispatch`、`mom:work-report:add`；质量检验和NCR按岗位授予 `mom:quality:lot:add/query`、`mom:quality:result:add`、`mom:quality:ncr:query/disposition/close`。质量计划管理当前不在此页面范围内，检验批创建需使用已发布且有效的质量计划ID。采购收货和生产工单领退料不应绕过各自业务流程使用手工库存事务。当前 UI 尚未提供状态启停操作，因此不要提前授予 status 权限，也不要把 MOM 权限授予所有角色。
 
 ## 当前范围与验收限制
 
