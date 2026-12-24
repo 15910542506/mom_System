@@ -24,22 +24,27 @@ class JdbcPurchaseOrderServiceTest {
         JdbcDataSource ds=new JdbcDataSource();
         ds.setURL("jdbc:h2:mem:purchase;MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(ds);
-        jdbc.execute("CREATE TABLE mom_supplier(id BIGINT,tenant_id BIGINT,supplier_code VARCHAR(64),supplier_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,supplier_code))");
-        jdbc.execute("CREATE TABLE mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,material_code))");
-        jdbc.execute("CREATE TABLE mom_warehouse(id BIGINT,tenant_id BIGINT,warehouse_code VARCHAR(64),warehouse_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,warehouse_code))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_supplier(id BIGINT,tenant_id BIGINT,supplier_code VARCHAR(64),supplier_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,supplier_code))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_material(id BIGINT,tenant_id BIGINT,material_code VARCHAR(64),material_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,material_code))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS mom_warehouse(id BIGINT,tenant_id BIGINT,warehouse_code VARCHAR(64),warehouse_status VARCHAR(20),deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,warehouse_code))");
         jdbc.execute("""
-                CREATE TABLE mom_purchase_order(id BIGINT,tenant_id BIGINT,purchase_order_no VARCHAR(64),supplier_code VARCHAR(64),
+                CREATE TABLE IF NOT EXISTS mom_purchase_order(id BIGINT,tenant_id BIGINT,purchase_order_no VARCHAR(64),supplier_code VARCHAR(64),
                   order_date DATE,expected_date DATE,order_status VARCHAR(24),currency_code CHAR(3),exchange_rate DECIMAL(18,8),
                   total_amount DECIMAL(20,4),buyer_user_id BIGINT,approved_by BIGINT,approved_at TIMESTAMP,remark VARCHAR(500),
                   deleted TINYINT,PRIMARY KEY(id),UNIQUE(tenant_id,purchase_order_no))
                 """);
         jdbc.execute("""
-                CREATE TABLE mom_purchase_order_line(id BIGINT,tenant_id BIGINT,purchase_order_id BIGINT,line_no INT,
+                CREATE TABLE IF NOT EXISTS mom_purchase_order_line(id BIGINT,tenant_id BIGINT,purchase_order_id BIGINT,line_no INT,
                   material_code VARCHAR(64),warehouse_code VARCHAR(64),ordered_quantity DECIMAL(20,6),
                   received_quantity DECIMAL(20,6),rejected_quantity DECIMAL(20,6),unit_code VARCHAR(16),
                   unit_price DECIMAL(20,6),line_amount DECIMAL(20,4),expected_date DATE,line_status VARCHAR(20),
                   remark VARCHAR(500),PRIMARY KEY(id),UNIQUE(tenant_id,purchase_order_id,line_no))
                 """);
+        jdbc.update("DELETE FROM mom_purchase_order_line");
+        jdbc.update("DELETE FROM mom_purchase_order");
+        jdbc.update("DELETE FROM mom_supplier");
+        jdbc.update("DELETE FROM mom_material");
+        jdbc.update("DELETE FROM mom_warehouse");
         jdbc.update("INSERT INTO mom_supplier VALUES(1,77,'SUP-01','ENABLED',0),(2,78,'SUP-01','ENABLED',0),(3,77,'SUP-OFF','DISABLED',0)");
         jdbc.update("INSERT INTO mom_material VALUES(1,77,'MAT-01','ENABLED',0),(2,78,'MAT-01','ENABLED',0),(3,77,'MAT-OFF','DISABLED',0)");
         jdbc.update("INSERT INTO mom_warehouse VALUES(1,77,'WH-01','ENABLED',0),(2,78,'WH-01','ENABLED',0),(3,77,'WH-OFF','DISABLED',0)");
