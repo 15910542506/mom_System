@@ -9,6 +9,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -50,9 +52,12 @@ public class MomRuoYiIntegrationConfiguration {
             public void addInterceptors(InterceptorRegistry registry) {
                 registry.addInterceptor(interceptor)
                     .addPathPatterns("/mom/**", "/workflow/**");
-                HandlerInterceptor docsPermission = (request, response, handler) -> {
-                    permissions.requirePermission("mom:api-docs:query");
-                    return true;
+                HandlerInterceptor docsPermission = new HandlerInterceptor() {
+                    @Override
+                    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+                        permissions.requirePermission("mom:api-docs:query");
+                        return true;
+                    }
                 };
                 registry.addInterceptor(docsPermission)
                     .addPathPatterns("/v3/api-docs", "/v3/api-docs/**",
