@@ -50,6 +50,8 @@ public interface ManufacturingPersistencePort {
     default com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt approveWorkOrderSupplement(long tenantId,String requestNo,long approverId,String reason) { throw new UnsupportedOperationException("Work-order supplement approval is not configured"); }
     default com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt postWorkOrderMaterialRequest(long tenantId,String requestNo,long actorUserId) { throw new UnsupportedOperationException("Work-order material posting is not configured"); }
     default com.mom.manufacturing.persistence.production.JdbcWipTransferService.WipTransferReceipt postWipTransfer(com.mom.manufacturing.persistence.production.WipTransferCommand command) { throw new UnsupportedOperationException("WIP transfer is not configured"); }
+    default com.mom.manufacturing.persistence.production.JdbcFinishedGoodsReceiptService.FinishedGoodsReceiptReceipt postFinishedGoodsReceipt(com.mom.manufacturing.persistence.production.FinishedGoodsReceiptCommand command) { throw new UnsupportedOperationException("Finished goods receipt is not configured"); }
+    default com.mom.manufacturing.persistence.sales.JdbcSalesShipmentService.SalesShipmentReceipt postSalesShipment(com.mom.manufacturing.persistence.sales.SalesShipmentCommand command) { throw new UnsupportedOperationException("Sales shipment is not configured"); }
 
     default SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { throw new UnsupportedOperationException("Sales orders are not configured"); }
     default SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
