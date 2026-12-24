@@ -13,11 +13,13 @@ This adapter targets the pinned RuoYi-Vue-Plus 6.1.0 / Sa-Token 1.46.0 baseline.
 ## Host application wiring
 
 Import `com.mom.platform.ruoyi.MomRuoYiIntegrationConfiguration` from the MOM
-host configuration. Register the provided `TenantContextInterceptor` only on
-tenant-owned API paths (for example `/mom/**`) and only after the RuoYi
-Sa-Token authentication interceptor. Verify the actual ordering with MockMvc
-in the host application; this library intentionally does not guess or override
-RuoYi's interceptor registration order.
+host configuration. It automatically registers `TenantContextInterceptor` on
+`/mom/**` and `/workflow/**`. The RuoYi identity adapter calls
+`StpUtil.checkLogin()` before reading the authenticated user ID, so membership
+lookup cannot run for an unauthenticated request even if MVC configurer ordering
+places the MOM interceptor before the global RuoYi interceptor. RuoYi's global
+interceptor still performs its client-ID and client access-rule checks before
+controller execution. Verify this chain with MockMvc in the host application.
 
 The `X-MOM-Tenant-Id` header remains an untrusted tenant selector. The
 membership repository must validate it against the authenticated user and

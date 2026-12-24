@@ -28,7 +28,7 @@
 
 ### 2.2 引擎核心表不在当前租户拦截表范围内
 
-已在 MOM 自有安全模块中增加 Warm-Flow 核心表白名单，覆盖 flow_definition、flow_node、flow_skip、flow_instance、flow_task、flow_his_task、flow_user、flow_event_wait；flow_instance_biz_ext 由 V002 增加 tenant_id 后纳入。flow_category 与 flow_spel 暂按平台全局配置表处理，必须限制平台管理员维护；test_leave 为演示表，不纳入租户业务。注意：代码已纳入插件策略不等于宿主运行时已装配，也不等于已通过 SQL 集成测试。
+已在 MOM 自有安全模块中增加 Warm-Flow 核心表白名单，覆盖 flow_definition、flow_node、flow_skip、flow_instance、flow_task、flow_his_task、flow_user、flow_event_wait；flow_instance_biz_ext 由 V002 增加 tenant_id 后纳入。flow_category 与 flow_spel 暂按平台全局配置表处理，租户上下文内的 INSERT/UPDATE/DELETE 已被写守卫拒绝；平台管理员维护入口尚未实现。test_leave 为演示表，当前按租户表强制注入 tenant_id，因上游 DDL 无该列会失败关闭，不得启用演示接口。注意：代码已纳入插件策略不等于宿主运行时已装配，也不等于已通过 SQL 集成测试。
 
 ### 2.3 JOIN 必须逐表验证
 
@@ -46,7 +46,7 @@
 
 1. 获取并固定 Warm-Flow starter 版本及其完整依赖树、许可证和官方租户扩展点。
 2. 已检查上游 script/sql/ry_workflow.sql：8 张核心表已有 tenant_id varchar(40)。MOM TenantLineHandler 与 INSERT/UPDATE 写守卫已扩展到这些表；V002 为 flow_instance_biz_ext 增加 tenant_id 并按实例归属回填。POC 仍需逐表审查主外键、索引、引擎内部 Mapper 和实际版本 DDL。
-3. 明确共享表 tenant_id 或租户独立 schema/database 方案。flow_category、flow_spel 当前作为全局配置表，需平台管理员权限保护；若产品决定租户自定义，必须增加 tenant_id。核心表 tenant_id 为 varchar(40)，适配层使用 MOM long tenantId 的规范十进制字符串表达式，必须通过 MySQL 8 验证。所有查询/更新/删除均强制租户条件。
+3. 明确共享表 tenant_id 或租户独立 schema/database 方案。flow_category、flow_spel 当前作为全局配置表，租户上下文内的写操作由 guard 拒绝；独立平台管理员维护入口尚未实现。若产品决定租户自定义，必须增加 tenant_id。核心表 tenant_id 为 varchar(40)，适配层使用 MOM long tenantId 的规范十进制字符串表达式，必须通过 MySQL 8 验证。所有查询/更新/删除均强制租户条件。
 4. 适配 /workflow/** 的租户请求上下文，保证在 Sa-Token 登录认证之后运行。
 5. 服务层以当前 TenantContext 为唯一租户来源；请求体、路径参数、流程变量均不得覆盖 tenant_id。
 6. 审计 JOIN、子查询、分页 count、批量操作、流程启动、任务完成、撤回、转办、历史轨迹和附件下载。
@@ -83,3 +83,9 @@
 - flow_category、flow_spel 暂作为平台级全局配置表，不纳入租户行过滤；必须限制为平台管理员可维护。若将来开放租户自定义，需新增 tenant_id 和相应测试。
 
 重要：上述代码仍需由宿主应用导入并运行，且需 MySQL 8 双租户测试。不能据此宣称工作流已生产就绪。
+
+
+## 7. 全局配置与演示表保护
+
+- flow_category、flow_spel 暂定平台全局配置；MomTenantInsertGuardInterceptor 已拒绝持有 TenantContext 的请求对其执行 INSERT/UPDATE/DELETE。租户只读列表仍是共享数据；平台管理员独立维护入口尚未实现。
+- test_leave 没有 tenant_id，已纳入租户 SQL 白名单以强制追加 tenant_id 谓词；在真实 DDL 上会因缺少列而失败关闭。正式部署不得开放该演示接口，后续应移除演示控制器或迁移为正式 MOM 业务表。

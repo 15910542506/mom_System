@@ -25,7 +25,7 @@ final class TenantTablePolicy {
         "flow_instance_biz_ext"
     );
 
-    private TenantTablePolicy() {
+    private static final Set<String> GLOBAL_WORKFLOW_CONFIG_TABLES = Set.of("flow_category", "flow_spel");\n\n    private TenantTablePolicy() {
     }
 
     static boolean isTenantScoped(String tableName) {
@@ -36,7 +36,7 @@ final class TenantTablePolicy {
         return WARM_FLOW_TENANT_TABLES.contains(normalized);
     }
 
-    static boolean looksLikeTenantScopedTable(String sql) {
+    static boolean isGlobalWorkflowConfigTable(String tableName) {\n        return GLOBAL_WORKFLOW_CONFIG_TABLES.contains(normalize(tableName));\n    }\n\n    static boolean looksLikeTenantScopedTable(String sql) {
         if (sql == null || sql.isBlank()) {
             return false;
         }

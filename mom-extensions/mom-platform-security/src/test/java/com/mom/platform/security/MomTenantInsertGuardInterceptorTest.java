@@ -56,15 +56,29 @@ class MomTenantInsertGuardInterceptorTest {
     }
 
     @Test
-    void requiresTrustedTenantContextForTenantScopedUpdates() {
+    void requiresTrustedTenantContextForTenantScopedUpdatesAndDeletes() {
         assertThrows(IllegalStateException.class, () ->
             guard.validateInsertSql("UPDATE mom_work_order SET status = 'DONE' WHERE id = 1"));
         assertThrows(IllegalStateException.class, () ->
             guard.validateInsertSql("UPDATE flow_task SET node_name = 'Approved' WHERE id = 1"));
+        assertThrows(IllegalStateException.class, () ->
+            guard.validateInsertSql("DELETE FROM flow_task WHERE id = 1"));
     }
 
     @Test
-    void doesNotApplyToGlobalOrNonTenantTables() {
+    void blocksTenantRequestsFromMutatingGlobalWorkflowCatalogs() {
+        try (var scope = TenantContext.open(new TenantIdentity(42, 7, 0))) {
+            assertThrows(SecurityException.class, () ->
+                guard.validateInsertSql("INSERT INTO flow_category (category_id, category_name) VALUES (1, 'Shared')"));
+            assertThrows(SecurityException.class, () ->
+                guard.validateInsertSql("UPDATE flow_spel SET status = '0' WHERE id = 1"));
+            assertThrows(SecurityException.class, () ->
+                guard.validateInsertSql("DELETE FROM flow_category WHERE category_id = 1"));
+        }
+    }
+
+    @Test
+    void doesNotApplyToGlobalTenantDirectoryOrNonMomTablesOutsideTenantContext() {
         assertDoesNotThrow(() -> guard.validateInsertSql(
             "INSERT INTO mom_tenant (id, tenant_name) VALUES (1, 'tenant')"));
         assertDoesNotThrow(() -> guard.validateInsertSql(

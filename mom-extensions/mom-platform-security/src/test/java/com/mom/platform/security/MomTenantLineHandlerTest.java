@@ -26,7 +26,7 @@ class MomTenantLineHandlerTest {
         assertFalse(handler.ignoreTable("flow_instance_biz_ext"));
         assertTrue(handler.ignoreTable("flow_category"));
         assertTrue(handler.ignoreTable("flow_spel"));
-        assertTrue(handler.ignoreTable("test_leave"));
+        assertFalse(handler.ignoreTable("test_leave"));
         assertTrue(handler.ignoreTable("sys_user"));
     }
 

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.inner.InnerInterceptor;
 import net.sf.jsqlparser.parser.CCJSqlParserUtil;
 import net.sf.jsqlparser.schema.Column;
 import net.sf.jsqlparser.statement.Statement;
+import net.sf.jsqlparser.statement.delete.Delete;
 import net.sf.jsqlparser.statement.insert.Insert;
 import net.sf.jsqlparser.statement.update.Update;
 import net.sf.jsqlparser.statement.update.UpdateSet;
@@ -14,10 +15,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Enforces trusted tenant ownership for tenant-scoped INSERT and UPDATE statements.
- *
- * <p>INSERT must omit tenant_id so TenantLineInnerInterceptor can inject it.
- * UPDATE must not assign tenant_id. Both operations require a trusted tenant context.
+ * Enforces trusted tenant ownership for tenant-scoped writes and protects global
+ * workflow catalog tables from tenant-scoped mutation.
  */
 public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
 
@@ -33,7 +32,8 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         } catch (Exception ex) {
             if (TenantTablePolicy.looksLikeTenantScopedTable(sql)
                 && (sql.toLowerCase(Locale.ROOT).contains("insert")
-                    || sql.toLowerCase(Locale.ROOT).contains("update"))) {
+                    || sql.toLowerCase(Locale.ROOT).contains("update")
+                    || sql.toLowerCase(Locale.ROOT).contains("delete"))) {
                 throw new IllegalStateException("Unable to validate tenant-scoped write ownership", ex);
             }
             return;
@@ -43,11 +43,14 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
             validateInsert(insert);
         } else if (statement instanceof Update update) {
             validateUpdate(update);
+        } else if (statement instanceof Delete delete) {
+            validateDelete(delete);
         }
     }
 
     private void validateInsert(Insert insert) {
         String tableName = TenantTablePolicy.normalize(insert.getTable().getName());
+        rejectTenantMutationOfGlobalConfig(tableName);
         if (!TenantTablePolicy.isTenantScoped(tableName)) {
             return;
         }
@@ -70,6 +73,7 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
 
     private void validateUpdate(Update update) {
         String tableName = TenantTablePolicy.normalize(update.getTable().getName());
+        rejectTenantMutationOfGlobalConfig(tableName);
         if (!TenantTablePolicy.isTenantScoped(tableName)) {
             return;
         }
@@ -86,6 +90,22 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
             .anyMatch(name -> "tenant_id".equals(normalizeIdentifier(name)));
         if (changesTenant) {
             throw new SecurityException("Tenant-scoped UPDATE must never modify tenant_id");
+        }
+    }
+
+    private void validateDelete(Delete delete) {
+        String tableName = TenantTablePolicy.normalize(delete.getTable().getName());
+        rejectTenantMutationOfGlobalConfig(tableName);
+        if (TenantTablePolicy.isTenantScoped(tableName)) {
+            TenantContext.require();
+        }
+    }
+
+    private void rejectTenantMutationOfGlobalConfig(String tableName) {
+        if (TenantTablePolicy.isGlobalWorkflowConfigTable(tableName) && TenantContext.current().isPresent()) {
+            throw new SecurityException(
+                "Tenant-scoped requests cannot mutate global workflow configuration: " + tableName
+            );
         }
     }
 
