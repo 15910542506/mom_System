@@ -10,7 +10,7 @@ MYSQL_USER="${MYSQL_USER:-root}"
 MYSQL_PASSWORD="${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
 REDIS_HOST="${REDIS_HOST:-127.0.0.1}"
 REDIS_PORT="${REDIS_PORT:-6379}"
-REDIS_PASSWORD="${REDIS_PASSWORD:?REDIS_PASSWORD is required}"
+REDIS_PASSWORD="${REDIS_PASSWORD:-}"
 JAR="$ROOT/framework/ruoyi-vue-plus/ruoyi-admin/target/ruoyi-admin.jar"
 LOG="/tmp/mom-admin-java17-runtime.log"
 PID_FILE="/tmp/mom-admin-java17-runtime.pid"
@@ -53,7 +53,7 @@ mysql_cmd "$DB_NAME" < db/integration/V001__ruoyi_mom_api_docs_menu.sql
 mysql_cmd "$DB_NAME" < db/integration/V002__ruoyi_mom_master_data_menu.sql
 
 for attempt in $(seq 1 60); do
-  if REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping 2>/dev/null | grep -q PONG; then break; fi
+  if { if [ -n "$REDIS_PASSWORD" ]; then REDISCLI_AUTH="$REDIS_PASSWORD" redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping; else redis-cli -h "$REDIS_HOST" -p "$REDIS_PORT" ping; fi; } 2>/dev/null | grep -q PONG; then break; fi
   if [ "$attempt" -eq 60 ]; then echo "Redis did not become ready" >&2; exit 1; fi
   sleep 2
 done
