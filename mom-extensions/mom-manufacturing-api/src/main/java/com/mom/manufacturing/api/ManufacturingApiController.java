@@ -140,6 +140,13 @@ public final class ManufacturingApiController {
     public com.mom.manufacturing.persistence.production.WorkOrderProgressReceipt findWorkOrderProgress(
             @PathVariable("workOrderNo") String no) { return service.findWorkOrderProgress(no); }
 
+    @GetMapping("/production-trace/work-orders/{workOrderNo}")
+    public List<com.mom.manufacturing.persistence.production.ProductionTraceEventReceipt> findProductionTrace(
+            @PathVariable("workOrderNo") String no,
+            @RequestParam(value="limit",defaultValue="50") int limit) {
+        return service.findProductionTrace(no,limit);
+    }
+
     @PostMapping("/work-reports")
     public com.mom.manufacturing.persistence.production.WorkReportReceipt reportWork(@RequestBody ManufacturingApiService.WorkReportRequest request) { return service.reportWork(request); }
 
