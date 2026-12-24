@@ -119,6 +119,9 @@ class JdbcPurchaseReceiptServiceTest {
         var changed=new PurchaseReceiptPostCommand(77,"PR-REPLAY","key-replay","PO-01",clock.instant(),300L,null,
                 List.of(new PurchaseReceiptPostCommand.Line(lineId,new BigDecimal("3"),new BigDecimal("3"),BigDecimal.ZERO,null)));
         assertThrows(IllegalArgumentException.class,()->receipts.post(changed));
+        var changedRemark=new PurchaseReceiptPostCommand(77,"PR-REPLAY","key-replay","PO-01",clock.instant(),300L,"different remark",
+                List.of(new PurchaseReceiptPostCommand.Line(lineId,new BigDecimal("2"),new BigDecimal("2"),BigDecimal.ZERO,null)));
+        assertThrows(IllegalArgumentException.class,()->receipts.post(changedRemark));
     }
 
     @Test void rejectsDuplicatePurchaseOrderLinesInOneReceipt() {

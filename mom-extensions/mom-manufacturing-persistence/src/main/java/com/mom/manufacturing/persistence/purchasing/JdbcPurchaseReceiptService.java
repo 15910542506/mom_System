@@ -149,13 +149,15 @@ public final class JdbcPurchaseReceiptService {
 
     private PurchaseReceiptReceipt replay(PurchaseReceiptPostCommand command,PurchaseReceiptReceipt prior) {
         if(!prior.receiptNo().equals(command.receiptNo())||!prior.purchaseOrderNo().equals(command.purchaseOrderNo())
-                ||prior.lines().size()!=command.lines().size())
+                ||!prior.receivedAt().equals(command.receivedAt())||!Objects.equals(prior.receivedBy(),command.receivedBy())
+                ||!Objects.equals(prior.remark(),command.remark())||prior.lines().size()!=command.lines().size())
             throw new IllegalArgumentException("Idempotency key was already used for a different receipt");
         for(PurchaseReceiptPostCommand.Line requested:command.lines()) {
             boolean match=prior.lines().stream().anyMatch(saved->saved.purchaseOrderLineId()==requested.purchaseOrderLineId()
                     &&saved.receivedQuantity().compareTo(requested.receivedQuantity())==0
                     &&saved.acceptedQuantity().compareTo(requested.acceptedQuantity())==0
-                    &&saved.rejectedQuantity().compareTo(requested.rejectedQuantity())==0);
+                    &&saved.rejectedQuantity().compareTo(requested.rejectedQuantity())==0
+                    &&Objects.equals(saved.remark(),requested.remark()));
             if(!match) throw new IllegalArgumentException("Idempotency key was already used for different receipt lines");
         }
         return new PurchaseReceiptReceipt(prior.id(),prior.tenantId(),prior.receiptNo(),prior.purchaseOrderId(),
