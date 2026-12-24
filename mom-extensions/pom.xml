@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <!-- Reactor aggregator for MOM-owned modules. The modules keep their own
+       standalone POMs so they can also be built independently. -->
+  <groupId>com.mom</groupId>
+  <artifactId>mom-extensions</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <modules>
+    <module>mom-license</module>
+    <module>mom-platform-security</module>
+    <module>mom-manufacturing-core</module>
+    <module>mom-manufacturing-persistence</module>
+    <module>mom-manufacturing-api</module>
+  </modules>
+
+  <profiles>
+    <!-- Activate only after the pinned RuoYi 6.1.0 dependency reactor has
+         been installed locally (the host modules are supplied by the submodule). -->
+    <profile>
+      <id>ruoyi-integration</id>
+      <modules>
+        <module>mom-workflow-governance</module>
+        <module>mom-ruoyi-integration</module>
+      </modules>
+    </profile>
+  </profiles>
+</project>
