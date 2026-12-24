@@ -9,6 +9,8 @@ import com.mom.manufacturing.persistence.routing.*;
 import com.mom.manufacturing.persistence.production.*;
 import com.mom.manufacturing.persistence.mrp.MrpPlanningReceipt;
 import com.mom.manufacturing.persistence.quality.*;
+import com.mom.manufacturing.persistence.sales.JdbcSalesShipmentService;
+import com.mom.manufacturing.persistence.sales.SalesShipmentCommand;
 import com.mom.platform.security.TenantContext;
 import com.mom.platform.security.TenantIdentity;
 import java.time.LocalDate;
