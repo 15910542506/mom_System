@@ -84,9 +84,10 @@
           <el-button v-if="row.workOrderStatus==='DRAFT'" v-hasPermi="['mom:work-order:release']" link type="primary" @click="releaseWork(row)">发布</el-button>
           <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" link type="primary" @click="openProgress(row)">工序进度</el-button>
           <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" v-hasPermi="['mom:work-report:add']" link type="success" @click="openReport(row)">报工</el-button>
+          <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" v-hasPermi="['mom:work-order-material:add']" link type="primary" @click="openMaterialRequest(row)">物料领退料</el-button>
+          <el-button v-if="['RELEASED','IN_PROGRESS'].includes(row.workOrderStatus)" v-hasPermi="['mom:wip:transfer']" link type="success" @click="openWipTransfer(row)">WIP流转</el-button>
         </template></el-table-column>
       </el-table>
-      <div class="mt-3 flex justify-end gap-2"><el-button v-hasPermi="['mom:work-order-material:add']" type="primary" @click="openMaterialRequest(activeProduction)">工单物料领退料</el-button><el-button v-hasPermi="['mom:wip:transfer']" type="success" @click="openWipTransfer(activeProduction)">工序WIP流转</el-button></div>
     </el-drawer>
 
     <el-dialog v-model="materialVisible" title="工单专用物料领用/退回/补料" width="760px" append-to-body>
