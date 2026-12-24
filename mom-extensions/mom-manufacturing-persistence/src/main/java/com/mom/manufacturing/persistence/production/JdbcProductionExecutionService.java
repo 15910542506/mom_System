@@ -150,17 +150,21 @@ public final class JdbcProductionExecutionService {
                   planned_quantity,completed_quantity,scrapped_quantity,work_order_status,lot_no,assigned_team_code,remark,deleted)
                 VALUES (?,?,?,?,?,?,0,0,'CREATED',?,?,?,0)
                 """,id,tenantId,workOrderNo,p.id,p.productCode,quantity,lotNo,assignedTeamCode,remark);
-            jdbc.query("""
+            List<RoutingOperationSnapshot> routingOperations=jdbc.query("""
                 SELECT id,operation_no,operation_code,operation_name,work_center_code,standard_setup_minutes,standard_run_minutes
                   FROM mom_routing_operation WHERE tenant_id=? AND routing_id=? ORDER BY operation_no
-                """,(org.springframework.jdbc.core.RowCallbackHandler) rs -> jdbc.update("""
-                        INSERT INTO mom_work_order_operation(id,tenant_id,work_order_id,routing_operation_id,
-                          operation_no,operation_code,operation_name,work_center_code,standard_setup_minutes,
-                          standard_run_minutes,planned_quantity,completed_quantity,scrapped_quantity,operation_status)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,'PENDING')
-                        """,nextId(),tenantId,id,rs.getLong("id"),rs.getInt("operation_no"),rs.getString("operation_code"),
-                        rs.getString("operation_name"),rs.getString("work_center_code"),rs.getBigDecimal("standard_setup_minutes"),
-                        rs.getBigDecimal("standard_run_minutes"),quantity),tenantId,p.routingId);
+                """,(rs,n)->new RoutingOperationSnapshot(rs.getLong("id"),rs.getInt("operation_no"),
+                    rs.getString("operation_code"),rs.getString("operation_name"),rs.getString("work_center_code"),
+                    rs.getBigDecimal("standard_setup_minutes"),rs.getBigDecimal("standard_run_minutes")),tenantId,p.routingId);
+            for(RoutingOperationSnapshot op:routingOperations) {
+                jdbc.update("""
+                    INSERT INTO mom_work_order_operation(id,tenant_id,work_order_id,routing_operation_id,
+                      operation_no,operation_code,operation_name,work_center_code,standard_setup_minutes,
+                      standard_run_minutes,planned_quantity,completed_quantity,scrapped_quantity,operation_status)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,0,0,'PENDING')
+                    """,nextId(),tenantId,id,op.id,op.operationNo,op.operationCode,op.operationName,op.workCenterCode,
+                    op.setupMinutes,op.runMinutes,quantity);
+            }
             Integer count=jdbc.queryForObject("SELECT COUNT(*) FROM mom_work_order_operation WHERE tenant_id=? AND work_order_id=?",Integer.class,tenantId,id);
             if(count==null||count==0)throw new IllegalStateException("Routing snapshot contains no operations");
             return findWorkOrder(tenantId,workOrderNo);
@@ -355,6 +359,7 @@ public final class JdbcProductionExecutionService {
     private long nextId(){long id=ids.getAsLong();if(id<=0)throw new IllegalStateException("ID supplier must return positive ID");return id;}
     private static void requireTenant(long id){if(id<=0)throw new IllegalArgumentException("tenantId must be positive");}
     private static void requireText(String v,int max,String f){if(v==null||v.isBlank()||v.length()>max)throw new IllegalArgumentException(f+" is required and must not exceed "+max+" characters");}
+    private record RoutingOperationSnapshot(long id,int operationNo,String operationCode,String operationName,String workCenterCode,BigDecimal setupMinutes,BigDecimal runMinutes){}
     private record ReleaseSource(long salesOrderId,long salesLineId,LocalDate productionDate,long bomId,long routingId){}
     private record SalesLine(String orderStatus,String materialCode,BigDecimal remaining){}
     private record ProductionHeader(long id,String productCode,BigDecimal planned,BigDecimal completed,BigDecimal scrapped,String status,long routingId){}
