@@ -30,6 +30,114 @@ public final class JdbcQualityInspectionService {
         this.clock=Objects.requireNonNull(clock,"clock");
     }
 
+    public List<QualityPlanReceipt> searchPlans(long tenantId,String keyword,String status,int limit) {
+        requireTenant(tenantId);
+        if(limit<1||limit>200)throw new IllegalArgumentException("limit must be between 1 and 200");
+        String pattern=keyword==null||keyword.isBlank()?null:"%"+keyword.trim()+"%";
+        List<Long> ids=jdbc.query("""
+            SELECT id FROM mom_quality_plan WHERE tenant_id=? AND deleted=0
+              AND (? IS NULL OR plan_code LIKE ? OR plan_name LIKE ? OR material_code LIKE ?)
+              AND (? IS NULL OR plan_status=?) ORDER BY plan_code,revision_no DESC LIMIT ?
+            """,(rs,n)->rs.getLong(1),tenantId,pattern,pattern,pattern,pattern,status,status,limit);
+        return ids.stream().map(id->findPlan(tenantId,id)).toList();
+    }
+
+    public QualityPlanReceipt createPlanDraft(QualityPlanCommand c) {
+        Objects.requireNonNull(c,"command");requireTenant(c.tenantId());
+        requireText(c.planCode(),64,"planCode");requireText(c.planName(),160,"planName");
+        requireText(c.materialCode(),64,"materialCode");requireText(c.inspectionType(),24,"inspectionType");
+        if(!INSPECTION_TYPES.contains(c.inspectionType()))throw new IllegalArgumentException("Unsupported inspectionType");
+        if(c.revisionNo()<=0||c.effectiveFrom()==null||
+            (c.effectiveTo()!=null&&c.effectiveTo().isBefore(c.effectiveFrom())))
+            throw new IllegalArgumentException("Invalid quality plan revision/effective date range");
+        if(c.characteristics()==null||c.characteristics().isEmpty())
+            throw new IllegalArgumentException("At least one quality characteristic is required");
+        if(c.characteristics().stream().noneMatch(QualityPlanCommand.Characteristic::required))
+            throw new IllegalArgumentException("At least one required characteristic is required");
+        return tx.execute(status -> {
+            Integer material=jdbc.queryForObject("""
+                SELECT COUNT(*) FROM mom_material WHERE tenant_id=? AND material_code=?
+                  AND material_status='ENABLED' AND deleted=0
+                """,Integer.class,c.tenantId(),c.materialCode());
+            if(material==null||material!=1)throw new IllegalArgumentException("Quality plan material is missing or disabled in authenticated tenant");
+            long planId=nextId();
+            jdbc.update("""
+                INSERT INTO mom_quality_plan(id,tenant_id,plan_code,plan_name,material_code,inspection_type,
+                  revision_no,plan_status,effective_from,effective_to,sampling_method,remark,deleted)
+                VALUES (?,?,?,?,?,?,?,'DRAFT',?,?,?,?,0)
+                """,planId,c.tenantId(),c.planCode(),c.planName(),c.materialCode(),c.inspectionType(),
+                c.revisionNo(),c.effectiveFrom(),c.effectiveTo(),c.samplingMethod()==null?"FIXED_SAMPLE":c.samplingMethod(),c.remark());
+            java.util.Set<String> codes=new java.util.HashSet<>();
+            java.util.Set<Integer> sequences=new java.util.HashSet<>();
+            for(QualityPlanCommand.Characteristic ch:c.characteristics()) {
+                requireText(ch.code(),64,"characteristicCode");requireText(ch.name(),160,"characteristicName");
+                if(!Set.of("VARIABLE","ATTRIBUTE").contains(ch.type())||ch.sampleSize()<=0||
+                    ch.acceptanceNumber()<0||ch.acceptanceNumber()>=ch.sampleSize()||ch.sequenceNo()<=0||
+                    !codes.add(ch.code())||!sequences.add(ch.sequenceNo()))
+                    throw new IllegalArgumentException("Invalid or duplicate quality characteristic");
+                if("VARIABLE".equals(ch.type())&&(ch.unitCode()==null||ch.unitCode().isBlank()||
+                    (ch.lowerSpec()==null&&ch.upperSpec()==null)||
+                    (ch.lowerSpec()!=null&&ch.upperSpec()!=null&&ch.lowerSpec().compareTo(ch.upperSpec())>0)))
+                    throw new IllegalArgumentException("VARIABLE characteristic requires unit and valid specification bounds");
+                if("ATTRIBUTE".equals(ch.type())&&(ch.lowerSpec()!=null||ch.upperSpec()!=null))
+                    throw new IllegalArgumentException("ATTRIBUTE characteristic must not define numeric bounds");
+                jdbc.update("""
+                    INSERT INTO mom_quality_plan_characteristic(id,tenant_id,quality_plan_id,characteristic_code,
+                      characteristic_name,characteristic_type,unit_code,lower_spec,upper_spec,sample_size,
+                      acceptance_number,sequence_no,inspection_method,required_flag,remark)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    """,nextId(),c.tenantId(),planId,ch.code(),ch.name(),ch.type(),ch.unitCode(),
+                    ch.lowerSpec(),ch.upperSpec(),ch.sampleSize(),ch.acceptanceNumber(),ch.sequenceNo(),
+                    ch.inspectionMethod(),ch.required()?1:0,ch.remark());
+            }
+            return findPlan(c.tenantId(),planId);
+        });
+    }
+
+    public QualityPlanReceipt releasePlan(long tenantId,long planId) {
+        requireTenant(tenantId);
+        if(planId<=0)throw new IllegalArgumentException("planId must be positive");
+        return tx.execute(status -> {
+            QualityPlanReceipt plan=jdbc.queryForObject("""
+                SELECT id,tenant_id,plan_code,plan_name,material_code,inspection_type,revision_no,plan_status,
+                  effective_from,effective_to,sampling_method,remark
+                 FROM mom_quality_plan WHERE tenant_id=? AND id=? AND deleted=0 FOR UPDATE
+                """,(rs,n)->new QualityPlanReceipt(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),
+                    rs.getString(5),rs.getString(6),rs.getInt(7),rs.getString(8),rs.getDate(9).toLocalDate(),
+                    rs.getDate(10)==null?null:rs.getDate(10).toLocalDate(),rs.getString(11),rs.getString(12),List.of()),
+                tenantId,planId);
+            if(!"DRAFT".equals(plan.planStatus()))throw new IllegalStateException("Only DRAFT quality plans can be released");
+            Integer required=jdbc.queryForObject("""
+                SELECT COUNT(*) FROM mom_quality_plan_characteristic
+                 WHERE tenant_id=? AND quality_plan_id=? AND required_flag=1
+                """,Integer.class,tenantId,planId);
+            if(required==null||required==0)throw new IllegalStateException("Quality plan requires at least one required characteristic");
+            jdbc.update("UPDATE mom_quality_plan SET plan_status='RELEASED' WHERE tenant_id=? AND id=? AND plan_status='DRAFT'",
+                tenantId,planId);
+            return findPlan(tenantId,planId);
+        });
+    }
+
+    public QualityPlanReceipt findPlan(long tenantId,long planId) {
+        requireTenant(tenantId);
+        return jdbc.queryForObject("""
+            SELECT id,tenant_id,plan_code,plan_name,material_code,inspection_type,revision_no,plan_status,
+              effective_from,effective_to,sampling_method,remark
+             FROM mom_quality_plan WHERE tenant_id=? AND id=? AND deleted=0
+            """,(rs,n)->{
+                List<QualityPlanReceipt.Characteristic> chars=jdbc.query("""
+                    SELECT id,characteristic_code,characteristic_name,characteristic_type,unit_code,lower_spec,
+                      upper_spec,sample_size,acceptance_number,sequence_no,inspection_method,required_flag,remark
+                     FROM mom_quality_plan_characteristic WHERE tenant_id=? AND quality_plan_id=? ORDER BY sequence_no
+                    """,(cr,cn)->new QualityPlanReceipt.Characteristic(cr.getLong(1),cr.getString(2),cr.getString(3),
+                        cr.getString(4),cr.getString(5),cr.getBigDecimal(6),cr.getBigDecimal(7),cr.getInt(8),
+                        cr.getInt(9),cr.getInt(10),cr.getString(11),cr.getInt(12)==1,cr.getString(13)),tenantId,planId);
+                return new QualityPlanReceipt(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),
+                    rs.getString(5),rs.getString(6),rs.getInt(7),rs.getString(8),rs.getDate(9).toLocalDate(),
+                    rs.getDate(10)==null?null:rs.getDate(10).toLocalDate(),rs.getString(11),rs.getString(12),chars);
+            },tenantId,planId);
+    }
+
     public InspectionLotReceipt createLot(InspectionLotCommand c) {
         Objects.requireNonNull(c,"command");
         if(!INSPECTION_TYPES.contains(c.inspectionType()))throw new IllegalArgumentException("Unsupported inspectionType");
