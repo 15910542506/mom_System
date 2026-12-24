@@ -11,16 +11,20 @@ Require-Command "corepack" "Install Node.js 22.12.0 with Corepack."
 Require-Command "java" "Install and select JDK 17."
 Require-Command "mvn" "Install Apache Maven 3.9.x and add it to PATH for MOM module builds."
 Require-Command "mysql" "Install MySQL 8 client and add mysql.exe to PATH."
+Require-Command "bash" "Install Git for Windows with Bash and add bash.exe to PATH."
+Require-Command "python3" "Install Python 3.11+ and ensure python3.exe is available in PATH."
 
 $node = (node --version).Trim()
 $java = (java -version 2>&1 | Select-Object -First 1).ToString()
 $maven = (mvn -version 2>&1 | Select-Object -First 1).ToString()
 $pnpm = (corepack pnpm --version 2>&1 | Select-Object -Last 1).ToString().Trim()
+$python = (python3 --version 2>&1 | Select-Object -Last 1).ToString().Trim()
 
 Write-Host "Node: $node"
 Write-Host "Java: $java"
 Write-Host "Maven: $maven"
 Write-Host "pnpm: $pnpm"
+Write-Host "Python: $python"
 
 if ($node -ne "v22.12.0") { throw "Expected Node.js v22.12.0, got $node" }
 if ($java -notmatch '17\.') { throw "Expected JDK 17, got: $java" }
