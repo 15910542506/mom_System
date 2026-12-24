@@ -108,6 +108,17 @@ class JdbcQualityInspectionServiceTest {
         assertNotNull(ncr.reworkWorkOrderNo());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_work_order WHERE tenant_id=77 AND rework_source_ncr_id=(SELECT id FROM mom_nonconformance WHERE tenant_id=77 AND ncr_no=?)",Integer.class,ncrNo));
         assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM mom_work_order_operation WHERE tenant_id=77 AND work_order_id=(SELECT id FROM mom_work_order WHERE tenant_id=77 AND work_order_no=?)",Integer.class,ncr.reworkWorkOrderNo()));
+        assertThrows(IllegalStateException.class,()->service.closeNcr(77,ncrNo,902),
+            "REWORK disposition must not close before rework completion and final reinspection");
+        jdbc.update("UPDATE mom_work_order SET completed_quantity=planned_quantity,work_order_status='COMPLETED' WHERE tenant_id=77 AND work_order_no=?",
+            ncr.reworkWorkOrderNo());
+        Long reworkOperationId=jdbc.queryForObject("SELECT id FROM mom_work_order_operation WHERE tenant_id=77 AND work_order_id=(SELECT id FROM mom_work_order WHERE tenant_id=77 AND work_order_no=?) ORDER BY operation_no DESC LIMIT 1",Long.class,ncr.reworkWorkOrderNo());
+        jdbc.update("""
+            INSERT INTO mom_inspection_lot(id,tenant_id,lot_no,quality_plan_id,inspection_type,source_document_type,
+              source_document_no,source_document_line_id,material_code,inspection_quantity,inspected_quantity,
+              passed_quantity,failed_quantity,lot_status,opened_by,opened_at)
+            VALUES(501,77,'RW-IQ-001',10,'FINAL','WORK_ORDER_OPERATION',?,?, 'FG-001',5,2,5,0,'PASSED',901,CURRENT_TIMESTAMP)
+            """,ncr.reworkWorkOrderNo(),reworkOperationId);
         assertEquals("CLOSED",service.closeNcr(77,ncrNo,902).status());
         assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM mom_quality_disposition_history WHERE tenant_id=77",Integer.class));
     }
