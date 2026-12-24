@@ -10,9 +10,11 @@ import sys
 root = Path(sys.argv[1])
 thread_file = root / "ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/utils/ThreadUtils.java"
 tree_file = root / "ruoyi-common/ruoyi-common-core/src/main/java/org/dromara/common/core/utils/TreeBuildUtils.java"
+json_file = root / "ruoyi-common/ruoyi-common-json/src/main/java/org/dromara/common/json/enhance/JsonValueEnhancer.java"
 
 thread = thread_file.read_text(encoding="utf-8")
 tree = tree_file.read_text(encoding="utf-8")
+json_source = json_file.read_text(encoding="utf-8")
 
 old_runnable = """        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             for (Runnable runnable : runnableList) {"""
@@ -40,7 +42,7 @@ if "newVirtualThreadPerTaskExecutor" in thread:
     thread = thread.replace(old_runnable, new_runnable, 1)
     thread = thread.replace(old_supplier, new_supplier, 1)
     thread = thread.replace(old_catch, new_catch)
-elif "Executors.newFixedThreadPool(" not in thread or "executor.shutdownNow();" not in thread:
+elif "Executors.newFixedThreadPool(" not in thread or thread.count("executor.shutdownNow();") != 2:
     raise SystemExit("ThreadUtils is neither pristine nor already patched")
 
 if "list.getFirst()" in tree:
@@ -48,7 +50,68 @@ if "list.getFirst()" in tree:
 elif "list.get(0)" not in tree:
     raise SystemExit("Unexpected TreeBuildUtils source; refusing a partial patch")
 
+old_collect = """        switch (value) {
+            case null -> {
+                return;
+            }
+            case Map<?, ?> map -> {
+                map.values().forEach(child -> collectValue(child, context, visited));
+                return;
+            }
+            case Iterable<?> iterable -> {
+                iterable.forEach(child -> collectValue(child, context, visited));
+                return;
+            }
+            default -> {
+            }
+        }"""
+new_collect = """        if (value == null) {
+            return;
+        }
+        if (value instanceof Map<?, ?> map) {
+            map.values().forEach(child -> collectValue(child, context, visited));
+            return;
+        }
+        if (value instanceof Iterable<?> iterable) {
+            iterable.forEach(child -> collectValue(child, context, visited));
+            return;
+        }"""
+old_render = """        switch (value) {
+            case null -> {
+                return jsonMapper.nullNode();
+            }
+            case JsonNode jsonNode -> {
+                return jsonNode;
+            }
+            case Map<?, ?> map -> {
+                return renderMap(map, context, visited);
+            }
+            case Iterable<?> iterable -> {
+                return renderIterable(iterable, context, visited);
+            }
+            default -> {
+            }
+        }"""
+new_render = """        if (value == null) {
+            return jsonMapper.nullNode();
+        }
+        if (value instanceof JsonNode jsonNode) {
+            return jsonNode;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return renderMap(map, context, visited);
+        }
+        if (value instanceof Iterable<?> iterable) {
+            return renderIterable(iterable, context, visited);
+        }"""
+if old_collect in json_source and old_render in json_source:
+    json_source = json_source.replace(old_collect, new_collect, 1)
+    json_source = json_source.replace(old_render, new_render, 1)
+elif new_collect not in json_source or new_render not in json_source:
+    raise SystemExit("Unexpected JsonValueEnhancer source; refusing a partial patch")
+
 thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
+json_file.write_text(json_source, encoding="utf-8")
 print("Applied Java 17 compatibility changes to pinned RuoYi sources.")
 PY
