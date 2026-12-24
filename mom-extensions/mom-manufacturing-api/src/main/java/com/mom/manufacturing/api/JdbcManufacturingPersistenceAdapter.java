@@ -77,10 +77,11 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     @Override public WorkOrderReceipt releaseWorkOrder(long tenantId,String no) { return production.releaseWorkOrder(tenantId,no); }
     @Override public WorkOrderReceipt findWorkOrder(long tenantId,String no) { return production.findWorkOrder(tenantId,no); }
     @Override public MasterPage<WorkOrderReceipt> searchWorkOrders(long tenantId,String keyword,String status,String productionOrderNo,int pageNum,int pageSize) { return production.searchWorkOrders(tenantId,keyword,status,productionOrderNo,pageNum,pageSize); }
-    @Override public void dispatchOperation(long tenantId,String no,int op) { production.dispatchOperation(tenantId,no,op); }
+    @Override public void dispatchOperation(long tenantId,String no,int op,long actor) { production.dispatchOperation(tenantId,no,op,actor); }
     @Override public WorkReportReceipt reportWork(WorkReportCommand c) { return production.report(c); }
     @Override public List<WorkReportReceipt> findWorkReports(long tenantId,String no,Integer operationNo,int limit) { return production.findWorkReports(tenantId,no,operationNo,limit); }
     @Override public WorkOrderProgressReceipt findWorkOrderProgress(long tenantId,String no) { return production.findWorkOrderProgress(tenantId,no); }
+    @Override public List<ProductionTraceEventReceipt> findProductionTrace(long tenantId,String no,int limit) { return production.findProductionTrace(tenantId,no,limit); }
 
     @Override public SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { return salesOrders.createDraft(command); }
     @Override public SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { return salesOrders.confirm(tenantId,no); }
