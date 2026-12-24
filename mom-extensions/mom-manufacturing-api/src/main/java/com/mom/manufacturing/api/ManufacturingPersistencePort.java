@@ -2,6 +2,8 @@ package com.mom.manufacturing.api;
 
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryMovementCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
@@ -12,6 +14,7 @@ import java.util.List;
 
 public interface ManufacturingPersistencePort {
     InventoryReservationReceipt reserve(InventoryReservationCommand command);
+    InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command);
     InventoryReservationReceipt releaseReservation(long tenantId, String reservationNo, int lineNo);
     InventoryReservationReceipt consumeReservation(long tenantId, String reservationNo, int lineNo, long actorUserId);
     RoutingRevisionReceipt createRoutingDraft(RoutingRevisionDraftCommand command);

@@ -3,6 +3,7 @@ package com.mom.manufacturing.api;
 import com.mom.manufacturing.persistence.bom.BomRevisionReceipt;
 import com.mom.manufacturing.persistence.bom.BomSubstituteReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
+import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
 import com.mom.manufacturing.persistence.routing.RoutingRevisionReceipt;
@@ -16,6 +17,10 @@ public final class ManufacturingApiController {
     private final ManufacturingApiService service;
     public ManufacturingApiController(ManufacturingApiService service) { this.service = service; }
 
+    @PostMapping("/inventory/movements")
+    public InventoryMovementReceipt postInventoryMovement(@RequestBody ManufacturingApiService.InventoryMovementRequest request) {
+        return service.postInventoryMovement(request);
+    }
     @PostMapping("/inventory/reservations")
     public InventoryReservationReceipt reserve(@RequestBody ManufacturingApiService.ReserveRequest request) { return service.reserve(request); }
     @PostMapping("/inventory/reservations/{reservationNo}/{lineNo}/release")

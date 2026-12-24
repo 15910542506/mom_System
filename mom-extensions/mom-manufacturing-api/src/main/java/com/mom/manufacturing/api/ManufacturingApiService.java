@@ -25,6 +25,20 @@ public final class ManufacturingApiService {
         return persistence.reserve(new InventoryReservationCommand(actor.tenantId(), request.reservationNo(), request.lineNo(),
                 request.sourceDocumentType(), request.sourceDocumentNo(), request.materialCode(), request.warehouseCode(), request.quantity()));
     }
+    public InventoryMovementReceipt postInventoryMovement(InventoryMovementRequest request) {
+        TenantIdentity actor = authorized(movementPermission(request.type()));
+        return persistence.postInventoryMovement(new InventoryMovementCommand(actor.tenantId(), request.transactionNo(),
+                request.idempotencyKey(), request.materialCode(), request.warehouseCode(), request.type(),
+                request.quantityDelta(), request.sourceDocumentType(), request.sourceDocumentNo(), actor.userId(), request.remark()));
+    }
+    private String movementPermission(InventoryMovementCommand.Type type) {
+        return switch (type) {
+            case RECEIPT -> "mom:inventory:receipt:add";
+            case ISSUE -> "mom:inventory:issue:add";
+            case RETURN -> "mom:inventory:return:add";
+            case ADJUSTMENT -> "mom:inventory:adjustment:add";
+        };
+    }
     public InventoryReservationReceipt releaseReservation(String no, int line) {
         TenantIdentity actor = authorized("mom:inventory:reservation:release");
         return persistence.releaseReservation(actor.tenantId(), no, line);
@@ -95,6 +109,9 @@ public final class ManufacturingApiService {
         return actor;
     }
 
+    public record InventoryMovementRequest(String transactionNo, String idempotencyKey, String materialCode,
+            String warehouseCode, InventoryMovementCommand.Type type, java.math.BigDecimal quantityDelta,
+            String sourceDocumentType, String sourceDocumentNo, String remark) { }
     public record ReserveRequest(String reservationNo, int lineNo, String sourceDocumentType, String sourceDocumentNo,
                                  String materialCode, String warehouseCode, java.math.BigDecimal quantity) { }
     public record RoutingDraftRequest(String routingCode, String parentMaterialCode, int revisionNo, LocalDate effectiveFrom,

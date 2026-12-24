@@ -13,6 +13,7 @@ import java.util.function.LongSupplier;
 
 public final class JdbcManufacturingPersistenceAdapter implements ManufacturingPersistencePort {
     private final JdbcInventoryReservationService inventory;
+    private final JdbcInventoryMovementService movements;
     private final JdbcRoutingRevisionService routing;
     private final JdbcBomRevisionService bom;
     private final JdbcBomSubstituteService substitutes;
@@ -24,6 +25,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
         Objects.requireNonNull(idSupplier, "idSupplier");
         Objects.requireNonNull(clock, "clock");
         inventory = new JdbcInventoryReservationService(dataSource, idSupplier, clock);
+        movements = new JdbcInventoryMovementService(dataSource, idSupplier, clock);
         routing = new JdbcRoutingRevisionService(dataSource, idSupplier);
         bom = new JdbcBomRevisionService(dataSource, idSupplier, clock);
         substitutes = new JdbcBomSubstituteService(dataSource, idSupplier);
@@ -32,6 +34,7 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
+    @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return movements.post(command); }
     @Override public InventoryReservationReceipt releaseReservation(long tenantId, String no, int line) { return inventory.release(tenantId, no, line); }
     @Override public InventoryReservationReceipt consumeReservation(long tenantId, String no, int line, long actor) { return inventory.consume(tenantId, no, line, actor); }
     @Override public RoutingRevisionReceipt createRoutingDraft(RoutingRevisionDraftCommand command) { return routing.createDraft(command); }

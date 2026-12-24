@@ -2,6 +2,8 @@ package com.mom.manufacturing.api;
 
 import com.mom.manufacturing.persistence.bom.*;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryMovementCommand;
+import com.mom.manufacturing.persistence.inventory.InventoryMovementReceipt;
 import com.mom.manufacturing.persistence.inventory.InventoryReservationReceipt;
 import com.mom.manufacturing.persistence.material.MaterialReceipt;
 import com.mom.manufacturing.persistence.material.WarehouseReceipt;
@@ -153,8 +155,37 @@ class ManufacturingApiServiceTest {
         ManufacturingApiService service = new ManufacturingApiService(new StubPort(), permission -> { });
         assertThrows(ManufacturingAccessDeniedException.class, () -> service.findWarehouse("WH-MAIN"));
     }
+    @Test void inventoryMovementUsesAuthenticatedTenantActorAndTypePermission() {
+        AtomicReference<InventoryMovementCommand> captured = new AtomicReference<>();
+        AtomicReference<String> permission = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) {
+                captured.set(command);
+                return new InventoryMovementReceipt(command.transactionNo(), command.idempotencyKey(),
+                        command.materialCode(), command.warehouseCode(), command.type(), command.quantityDelta(),
+                        new BigDecimal("50"), BigDecimal.ZERO, 1, false);
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(901, 77, 0))) {
+            var request = new ManufacturingApiService.InventoryMovementRequest("RCV-API-1", "IDEMP-API-1",
+                    "STROLLER-FRAME", "WH-MAIN", InventoryMovementCommand.Type.RECEIPT,
+                    new BigDecimal("50"), "PURCHASE_RECEIPT", "PR-1", "initial stock");
+            new ManufacturingApiService(port, permission::set).postInventoryMovement(request);
+        }
+        assertEquals(77L, captured.get().tenantId());
+        assertEquals(901L, captured.get().actorUserId());
+        assertEquals("mom:inventory:receipt:add", permission.get());
+    }
+    @Test void inventoryMovementFailsClosedWithoutTenantContext() {
+        var request = new ManufacturingApiService.InventoryMovementRequest("RCV-API-2", "IDEMP-API-2",
+                "STROLLER-FRAME", "WH-MAIN", InventoryMovementCommand.Type.RECEIPT,
+                BigDecimal.ONE, null, null, null);
+        assertThrows(ManufacturingAccessDeniedException.class,
+                () -> new ManufacturingApiService(new StubPort(), permission -> { }).postInventoryMovement(request));
+    }
     private static class StubPort implements ManufacturingPersistencePort {
         @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return null; }
+        @Override public InventoryMovementReceipt postInventoryMovement(InventoryMovementCommand command) { return null; }
         @Override public InventoryReservationReceipt releaseReservation(long tenant, String no, int line) { return null; }
         @Override public InventoryReservationReceipt consumeReservation(long tenant, String no, int line, long actor) { return null; }
         @Override public RoutingRevisionReceipt createRoutingDraft(RoutingRevisionDraftCommand command) { return null; }
