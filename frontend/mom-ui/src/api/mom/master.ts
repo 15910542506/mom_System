@@ -111,3 +111,16 @@ export const reportMomWork = (data: Record<string, any>) =>
   request({ url: `${base}/work-reports`, method: 'post', data });
 export const listMomProductionTrace = (workOrderNo: string, limit = 50) =>
   request({ url: `${base}/production-trace/work-orders/${encodeURIComponent(workOrderNo)}`, method: 'get', params: { limit } });
+
+export const createMomInspectionLot = (data: Record<string, any>) =>
+  request({ url: `${base}/quality/inspection-lots`, method: 'post', data });
+export const findMomInspectionLot = (lotNo: string) =>
+  request({ url: `${base}/quality/inspection-lots/${encodeURIComponent(lotNo)}`, method: 'get' });
+export const recordMomInspectionResult = (lotNo: string, data: Record<string, any>) =>
+  request({ url: `${base}/quality/inspection-lots/${encodeURIComponent(lotNo)}/results`, method: 'post', data });
+export const findMomNonconformance = (ncrNo: string) =>
+  request({ url: `${base}/quality/nonconformances/${encodeURIComponent(ncrNo)}`, method: 'get' });
+export const setMomNonconformanceDisposition = (ncrNo: string, data: { disposition: string; reason: string }) =>
+  request({ url: `${base}/quality/nonconformances/${encodeURIComponent(ncrNo)}/disposition`, method: 'post', data });
+export const closeMomNonconformance = (ncrNo: string) =>
+  request({ url: `${base}/quality/nonconformances/${encodeURIComponent(ncrNo)}/close`, method: 'post' });
