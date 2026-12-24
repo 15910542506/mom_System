@@ -191,6 +191,10 @@ VALUES
 ON DUPLICATE KEY UPDATE inspection_quantity=VALUES(inspection_quantity),passed_quantity=VALUES(passed_quantity),
  failed_quantity=VALUES(failed_quantity),lot_status=VALUES(lot_status),remark=VALUES(remark);
 
+UPDATE mom_nonconformance SET ncr_status='CLOSED',closed_by=1761100000000000001,
+ closed_at='2026-12-24 18:00:00',remark='返工复检合格，NCR关闭'
+ WHERE tenant_id=990000000000000001 AND id=990000000000000971;
+
 -- Atomic finished-goods receipt and customer shipment ledger chain.
 INSERT INTO mom_inventory_balance
 (id,tenant_id,material_code,warehouse_code,on_hand_quantity,reserved_quantity,safety_stock_quantity,row_version)
