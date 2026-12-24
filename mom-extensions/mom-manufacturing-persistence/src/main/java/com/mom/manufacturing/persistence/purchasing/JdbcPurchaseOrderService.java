@@ -36,9 +36,12 @@ public final class JdbcPurchaseOrderService {
             assertSupplierEnabled(command.tenantId(),command.supplierCode());
             BigDecimal total=BigDecimal.ZERO.setScale(4);
             for(PurchaseOrderDraftCommand.Line line:command.lines()) {
-                assertMaterialEnabled(command.tenantId(),line.materialCode());
+                assertMaterialEnabled(command.tenantId(),line.materialCode(),line.unitCode());
                 assertWarehouseEnabled(command.tenantId(),line.warehouseCode());
-                total=total.add(line.quantity().multiply(line.unitPrice()).setScale(4,RoundingMode.HALF_UP));
+                BigDecimal lineAmount=line.quantity().multiply(line.unitPrice()).setScale(4,RoundingMode.HALF_UP);
+                if(lineAmount.precision()>20) throw new IllegalArgumentException("Purchase order line amount exceeds DECIMAL(20,4)");
+                total=total.add(lineAmount);
+                if(total.precision()>20) throw new IllegalArgumentException("Purchase order total exceeds DECIMAL(20,4)");
             }
             jdbc.update("""
                     INSERT INTO mom_purchase_order
@@ -78,10 +81,10 @@ public final class JdbcPurchaseOrderService {
             if(count==null||count==0) throw new IllegalStateException("Purchase order must contain at least one line");
             assertSupplierEnabled(tenantId,header.supplierCode);
             jdbc.query("""
-                    SELECT material_code,warehouse_code FROM mom_purchase_order_line
+                    SELECT material_code,warehouse_code,unit_code FROM mom_purchase_order_line
                      WHERE tenant_id=? AND purchase_order_id=? ORDER BY line_no FOR UPDATE
                     """,rs -> {
-                assertMaterialEnabled(tenantId,rs.getString("material_code"));
+                assertMaterialEnabled(tenantId,rs.getString("material_code"),rs.getString("unit_code"));
                 assertWarehouseEnabled(tenantId,rs.getString("warehouse_code"));
             },tenantId,header.id);
             int changed=jdbc.update("""
@@ -130,11 +133,16 @@ public final class JdbcPurchaseOrderService {
         catch(EmptyResultDataAccessException ex) { throw new IllegalArgumentException("Supplier does not exist in the authenticated tenant"); }
         if(!"ENABLED".equals(state)) throw new IllegalStateException("Supplier is disabled");
     }
-    private void assertMaterialEnabled(long tenantId,String code) {
+    private void assertMaterialEnabled(long tenantId,String code,String unitCode) {
         String state;
-        try { state=jdbc.queryForObject("SELECT material_status FROM mom_material WHERE tenant_id=? AND material_code=? AND deleted=0",String.class,tenantId,code); }
-        catch(EmptyResultDataAccessException ex) { throw new IllegalArgumentException("Material does not exist in the authenticated tenant: "+code); }
+        String baseUnit;
+        try {
+            var material=jdbc.queryForMap("SELECT material_status,base_unit FROM mom_material WHERE tenant_id=? AND material_code=? AND deleted=0",tenantId,code);
+            state=(String)material.get("material_status");
+            baseUnit=(String)material.get("base_unit");
+        } catch(EmptyResultDataAccessException ex) { throw new IllegalArgumentException("Material does not exist in the authenticated tenant: "+code); }
         if(!"ENABLED".equals(state)) throw new IllegalStateException("Material is disabled: "+code);
+        if(!Objects.equals(baseUnit,unitCode)) throw new IllegalArgumentException("Purchase order unit must match material base unit: "+code);
     }
     private void assertWarehouseEnabled(long tenantId,String code) {
         String state;

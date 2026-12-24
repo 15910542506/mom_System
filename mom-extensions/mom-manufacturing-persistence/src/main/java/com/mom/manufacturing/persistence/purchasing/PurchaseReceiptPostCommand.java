@@ -15,6 +15,9 @@ public record PurchaseReceiptPostCommand(long tenantId,String receiptNo,String i
         if(remark!=null&&remark.length()>500) throw new IllegalArgumentException("remark exceeds 500 characters");
         lines=List.copyOf(Objects.requireNonNull(lines,"lines"));
         if(lines.isEmpty()||lines.size()>500) throw new IllegalArgumentException("receipt must contain 1..500 lines");
+        java.util.HashSet<Long> lineIds=new java.util.HashSet<>();
+        for(Line line:lines) if(!lineIds.add(line.purchaseOrderLineId()))
+            throw new IllegalArgumentException("A purchase order line may appear only once in a receipt");
     }
     private static void require(String value,int max,String field) {
         if(value==null||value.isBlank()||value.length()>max)

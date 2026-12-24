@@ -121,6 +121,14 @@ class JdbcPurchaseReceiptServiceTest {
         assertThrows(IllegalArgumentException.class,()->receipts.post(changed));
     }
 
+    @Test void rejectsDuplicatePurchaseOrderLinesInOneReceipt() {
+        long lineId=jdbc.queryForObject("SELECT id FROM mom_purchase_order_line WHERE tenant_id=77",Long.class);
+        assertThrows(IllegalArgumentException.class,()->new PurchaseReceiptPostCommand(77,"PR-DUP","key-dup","PO-01",
+                clock.instant(),300L,null,List.of(
+                new PurchaseReceiptPostCommand.Line(lineId,BigDecimal.ONE,BigDecimal.ONE,BigDecimal.ZERO,null),
+                new PurchaseReceiptPostCommand.Line(lineId,BigDecimal.ONE,BigDecimal.ONE,BigDecimal.ZERO,null))));
+    }
+
     @Test void rejectsOverReceiptAndWrongOrderLineWithoutPartialWrites() {
         long lineId=jdbc.queryForObject("SELECT id FROM mom_purchase_order_line WHERE tenant_id=77",Long.class);
         assertThrows(IllegalArgumentException.class,()->receipts.post(new PurchaseReceiptPostCommand(77,"PR-OVER","key-over","PO-01",

@@ -91,6 +91,10 @@ class JdbcPurchaseOrderServiceTest {
                 LocalDate.of(2026,12,24),null,"CNY",BigDecimal.ONE,null,null,
                 List.of(new PurchaseOrderDraftCommand.Line("MAT-01","WH-OFF",BigDecimal.ONE,"件",BigDecimal.ONE,null,null)));
         assertThrows(IllegalStateException.class,()->service.createDraft(disabledWarehouse));
+        PurchaseOrderDraftCommand wrongUnit=new PurchaseOrderDraftCommand(77,"PO-UNIT","SUP-01",
+                LocalDate.of(2026,12,24),null,"CNY",BigDecimal.ONE,null,null,
+                List.of(new PurchaseOrderDraftCommand.Line("MAT-01","WH-01",BigDecimal.ONE,"kg",BigDecimal.ONE,null,null)));
+        assertThrows(IllegalArgumentException.class,()->service.createDraft(wrongUnit));
     }
 
     @Test void releaseRejectsEmptyDraftAndTenantCannotReadOtherOrder() {
