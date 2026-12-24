@@ -23,7 +23,7 @@ public final class ManufacturingApiController {
     }
 
     @PostMapping("/inventory/reservations/{reservationNo}/{lineNo}/release")
-    public InventoryReservationReceipt release(@PathVariable String reservationNo, @PathVariable int lineNo) {
+    public InventoryReservationReceipt release(@PathVariable("reservationNo") String reservationNo, @PathVariable("lineNo") int lineNo) {
         return service.releaseReservation(reservationNo, lineNo);
     }
 
@@ -38,13 +38,13 @@ public final class ManufacturingApiController {
     }
 
     @PostMapping("/routings/{routingId}/release")
-    public RoutingRevisionReceipt releaseRouting(@PathVariable long routingId) {
+    public RoutingRevisionReceipt releaseRouting(@PathVariable("routingId") long routingId) {
         return service.releaseRouting(routingId);
     }
 
     @GetMapping("/routings/effective")
     public List<RoutingRevisionReceipt> findEffectiveRoutings(
-            @RequestParam String parentMaterialCode, @RequestParam LocalDate productionDate) {
+            @RequestParam("parentMaterialCode") String parentMaterialCode, @RequestParam("productionDate") LocalDate productionDate) {
         return service.findEffectiveRoutings(parentMaterialCode, productionDate);
     }
 }
