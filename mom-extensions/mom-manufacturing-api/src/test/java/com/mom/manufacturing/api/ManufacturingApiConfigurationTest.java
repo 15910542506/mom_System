@@ -4,11 +4,11 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import javax.sql.DataSource;
+import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.util.function.LongSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.mock;
 
 /** Verifies explicit host wiring and fail-closed startup requirements. */
 class ManufacturingApiConfigurationTest {
@@ -16,7 +16,7 @@ class ManufacturingApiConfigurationTest {
     @Test
     void wiresApiOnlyWhenHostSuppliesAllRequiredInfrastructure() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
-            context.registerBean(DataSource.class, () -> mock(DataSource.class));
+            context.registerBean(DataSource.class, ManufacturingApiConfigurationTest::dataSource);
             context.registerBean("momManufacturingIdSupplier", LongSupplier.class, () -> () -> 42L);
             context.registerBean(Clock.class, Clock::systemUTC);
             context.registerBean(ManufacturingPermissionChecker.class, () -> permission -> { });
@@ -33,11 +33,10 @@ class ManufacturingApiConfigurationTest {
     @Test
     void refusesToStartWithoutHostPermissionChecker() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
-            context.registerBean(DataSource.class, () -> mock(DataSource.class));
+            context.registerBean(DataSource.class, ManufacturingApiConfigurationTest::dataSource);
             context.registerBean("momManufacturingIdSupplier", LongSupplier.class, () -> () -> 42L);
             context.registerBean(Clock.class, Clock::systemUTC);
             context.register(ManufacturingApiConfiguration.class);
-
             assertThrows(RuntimeException.class, context::refresh);
         }
     }
@@ -45,12 +44,16 @@ class ManufacturingApiConfigurationTest {
     @Test
     void refusesToStartWithoutDurableIdSupplier() {
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
-            context.registerBean(DataSource.class, () -> mock(DataSource.class));
+            context.registerBean(DataSource.class, ManufacturingApiConfigurationTest::dataSource);
             context.registerBean(Clock.class, Clock::systemUTC);
             context.registerBean(ManufacturingPermissionChecker.class, () -> permission -> { });
             context.register(ManufacturingApiConfiguration.class);
-
             assertThrows(RuntimeException.class, context::refresh);
         }
+    }
+
+    private static DataSource dataSource() {
+        return (DataSource) Proxy.newProxyInstance(DataSource.class.getClassLoader(),
+                new Class<?>[]{DataSource.class}, (proxy, method, args) -> null);
     }
 }
