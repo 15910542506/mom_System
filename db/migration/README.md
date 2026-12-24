@@ -16,6 +16,8 @@ These migrations extend the pinned RuoYi-Vue-Plus 6.1.0 / Warm-Flow 2.1.1 baseli
 10. Apply `V015__sales_production_work_execution.sql`.
 11. Apply `V017__quality_inspection_and_nonconformance.sql`.
 12. Apply `V019__manufacturing_execution_trace.sql`.
+13. Apply `V020__work_order_material_issue_return_lot.sql`.
+14. Apply `V021__work_order_wip_transfer.sql`.
 13. Demo-only fixtures are under `db/demo`; in particular `V018__demo_stroller_quality_inspection.sql` is not a schema migration.
 
 Do not run V002 before `flow_instance` exists. V002 creates `flow_instance_biz_ext` if absent, conditionally adds `tenant_id` for an older existing table, backfills it from the owning `flow_instance`, and creates a tenant/instance index. Orphan rows remain NULL for explicit review.
@@ -57,12 +59,12 @@ V006 creates `mom_wf_start_action_log` for start requests, which occur before an
 
 V009 adds tenant-scoped material and warehouse masters, effective-dated BOM/routing revisions and lines, BOM substitute rules, inventory balances, append-only inventory movement records, and reservation request records. Composite tenant foreign keys prevent cross-tenant references at the database layer. Quantity and revision checks are enforced by MySQL 8 constraints; inventory balance carries a row version for optimistic locking, and movement idempotency keys are unique within a tenant.
 
-V009 is schema foundation only. It does not provide repositories, HTTP APIs, transaction orchestration, stock reservation/consumption logic, overlapping revision publication locks, or automatic ledger-to-balance posting. Do not expose inventory mutation endpoints until those service-level transaction and concurrency controls are implemented and integration-tested. MySQL does not provide an exclusion constraint for overlapping effective date ranges; release services must serialize and validate publication per tenant/material.
+V009 is the inventory/master-data schema foundation. Inventory mutation services and APIs must preserve tenant scope, serialize balance changes, and post append-only transactions atomically. MySQL does not provide an exclusion constraint for overlapping effective date ranges; release services must serialize and validate publication per tenant/material.
 
 
 ## V015 sales demand and production execution
 
-V015 adds tenant-composite customer and sales-order master/line tables, production orders linked to source sales-order lines and released BOM/routing revisions, work orders, operation snapshots, and immutable shop-floor work reports. Composite foreign keys preserve tenant boundaries and bind a production order to a sales-order line belonging to the same sales order. V015 is a schema foundation; lifecycle services, dispatch, report posting transactions, inventory issue/backflush and production completion APIs are separate implementation gates.
+V015 adds tenant-composite customer and sales-order master/line tables, production orders linked to source sales-order lines and released BOM/routing revisions, work orders, operation snapshots, and immutable shop-floor work reports. Composite foreign keys preserve tenant boundaries and bind a production order to a sales-order line belonging to the same sales order. V015 is the schema foundation for work-order material and WIP execution; operation dispatch/report transactions and inventory linkage are implemented in separate service layers.
 
 
 ## V017 quality inspection and nonconformance
@@ -71,4 +73,4 @@ V017 creates tenant-composite quality plans and characteristics, inspection lots
 
 ## Migration versioning rule
 
-Do not reuse an existing version prefix. V002 is reserved for `V002__warm_flow_tenant_extension.sql`; all schema additions after V017 must use the next unused version (V018 is already occupied by the demo fixture filename but is outside the schema migration directory; verify both directories before selecting a new version). The retired duplicate `V002__mom_manufacturing_execution.sql` was removed before any database application. The proposed manufacturing execution schema is a design contract only and must be reconciled with V009/V015/V017 before a new migration is authored.
+Do not reuse an existing version prefix. V002 is reserved for `V002__warm_flow_tenant_extension.sql`; all schema additions after V017 must use the next unused version (V018 is already occupied by the demo fixture filename but is outside the schema migration directory; verify both directories before selecting a new version). The retired duplicate `V002__mom_manufacturing_execution.sql` was removed before any database application. V019 adds append-only operation/report trace events. V020 adds lot-level inventory balances, tenant-scoped work-order material request headers/lines, and lot/work-order/operation columns on the inventory ledger. V021 adds an idempotent work-order operation WIP transfer ledger. These migrations must be applied in order and validated against MySQL 8 before production.
