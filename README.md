@@ -15,6 +15,45 @@
 - 授权：离线 License 文件，客户端公钥验签
 - 租户：多租户；租户内支持多组织/多工厂数据权限
 
+## 源码目录结构
+
+仓库按“前端业务界面、MOM 后端业务模块、基础平台框架”三部分组织。**这三个目录各司其职，不需要再额外套一层 `backend/`，也不要把基础平台框架误认为 MOM 自研业务代码。**
+
+```text
+mom_System/
+├── frontend/
+│   └── plus-ui/                         # 前端代码：Vue 页面、路由、组件、API 请求
+│
+├── mom-extensions/                      # 后端代码：MOM 自研 Java 业务模块
+│   ├── mom-manufacturing-api/            # REST API、控制器
+│   ├── mom-manufacturing-core/           # 制造业务领域逻辑
+│   ├── mom-manufacturing-persistence/    # 数据库访问、持久化
+│   ├── mom-platform-security/            # 平台安全、租户隔离
+│   ├── mom-ruoyi-integration/             # 与基础平台集成
+│   ├── mom-workflow-governance/           # 工作流治理
+│   └── mom-license/                       # 离线授权
+│
+├── framework/
+│   └── ruoyi-vue-plus/                   # 基础平台框架：Spring Boot 宿主、通用能力
+│
+├── db/                                   # 数据库迁移、初始化、演示和集成 SQL
+├── docs/                                 # 架构、开发、部署、API 和用户文档
+├── scripts/                              # 构建、检查、部署和数据维护脚本
+├── deploy/                               # Docker、Nginx 和部署配置
+└── .github/                              # CI/CD 工作流
+```
+
+| 目录 | 代码归属 | 主要内容 |
+|---|---|---|
+| `frontend/plus-ui/` | 前端 | Vue 页面、菜单、导航、表格表单、图表、API 请求 |
+| `mom-extensions/` | MOM 后端 | Java 17 / Spring Boot 业务模块 |
+| `framework/ruoyi-vue-plus/` | 基础平台 | RuoYi-Vue-Plus 上游框架和后端宿主 |
+| `db/` | 数据库 | Migration、初始化 SQL、演示数据、集成 SQL |
+| `docs/` | 文档 | 架构、开发规范、部署、API、用户手册 |
+| `scripts/`、`.github/`、`deploy/` | 工程交付 | 构建、CI/CD、部署配置 |
+
+**Git 子模块说明：** `frontend/plus-ui/` 与 `framework/ruoyi-vue-plus/` 是固定提交的 Git Submodule；`mom-extensions/` 是本仓库直接维护的 MOM 自研源码。完整源码请使用递归克隆或 Actions 的 Complete Source Bundle，普通 GitHub Download ZIP 不包含子模块内容。
+
 ## 获取完整源码
 
 > **重要：不要使用 GitHub 页面上的 `Code → Download ZIP` 获取完整项目。** 该 ZIP 不包含 Git Submodule 的实际源码，前端 `frontend/plus-ui` 和后端框架 `framework/ruoyi-vue-plus` 会缺失，下载后无法完整构建。
