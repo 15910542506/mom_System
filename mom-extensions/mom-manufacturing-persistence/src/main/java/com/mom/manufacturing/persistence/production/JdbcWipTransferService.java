@@ -37,7 +37,12 @@ public final class JdbcWipTransferService {
                     throw new IllegalArgumentException("Work order must be released or in progress");
                 Operation from=lockOperation(c.tenantId(),work.id,c.fromOperationNo());
                 Operation to=lockOperation(c.tenantId(),work.id,c.toOperationNo());
-                if (from.id==to.id) throw new IllegalArgumentException("Source and target operation must differ");
+                Integer immediatePredecessor=jdbc.queryForObject("""
+                    SELECT MAX(operation_no) FROM mom_work_order_operation
+                     WHERE tenant_id=? AND work_order_id=? AND operation_no<?
+                    """,Integer.class,c.tenantId(),work.id,c.toOperationNo());
+                if (from.id==to.id || immediatePredecessor==null || immediatePredecessor!=c.fromOperationNo())
+                    throw new IllegalArgumentException("WIP must transfer from the immediately preceding operation");
                 BigDecimal transferred=quantity(c.tenantId(),work.id,from.id,true);
                 BigDecimal available=from.completed.subtract(transferred);
                 if (c.quantity().compareTo(available) > 0)
