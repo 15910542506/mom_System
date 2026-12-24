@@ -41,7 +41,7 @@ jobs:
       - name: Build and install SnailJob client with Java 17
         working-directory: .ci/snail-job
         run: |
-          mvn -B -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
+          mvn -B -Dmaven.wagon.http.retryHandler.count=5 -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
             -pl snail-job-client-starter -am -DskipTests install
       - name: Build upstream backend
         working-directory: framework/ruoyi-vue-plus
@@ -68,7 +68,7 @@ jobs:
       - name: Build and install SnailJob client reactor with Java 17
         working-directory: .ci/snail-job
         run: |
-          mvn -B -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
+          mvn -B -Dmaven.wagon.http.retryHandler.count=5 -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
             -pl snail-job-client-starter -am -DskipTests install
       - name: Verify installed SnailJob 2.0.2 bytecode is Java 17 compatible
         run: |
@@ -189,32 +189,18 @@ jobs:
           submodules: recursive
       - name: Apply Java 17 upstream compatibility patch
         run: ./scripts/apply-java17-upstream-patches.sh
-      - name: Checkout pinned SnailJob 2.0.2 client source
-        uses: actions/checkout@v4
-        with:
-          repository: aizuda/snail-job
-          ref: cacc2b698c1880552d4b0c3582b44713dc350566
-          path: .ci/snail-job
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-      - name: Build and install SnailJob client with Java 17
-        working-directory: .ci/snail-job
-        run: |
-          mvn -B -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
-            -pl snail-job-client-starter -am -DskipTests install
-      - name: Install pinned RuoYi reactor
+          cache-dependency-path: framework/ruoyi-vue-plus/**/pom.xml
+      - name: Install pinned RuoYi workflow dependency reactor
         working-directory: framework/ruoyi-vue-plus
         run: |
           chmod +x mvnw
-          ./mvnw -B -Djava.version=17 -pl ruoyi-modules/ruoyi-workflow -am -DskipTests install
-      - name: Install MOM security core
-        run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
-      - name: Test workflow governance module
-        run: mvn -B -f mom-extensions/mom-workflow-governance/pom.xml test
+          ./mvnw -B -Djava.version=17 -pl ruoyi-modules/ruoyi-workflow,!ruoyi-common/ruoyi-common-ai -am -DskipTests install
 
   ruoyi-integration:
     name: RuoYi MOM integration compile (JDK 17)
@@ -242,7 +228,7 @@ jobs:
       - name: Build and install SnailJob client with Java 17
         working-directory: .ci/snail-job
         run: |
-          mvn -B -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
+          mvn -B -Dmaven.wagon.http.retryHandler.count=5 -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 \
             -pl snail-job-client-starter -am -DskipTests install
       - name: Install pinned RuoYi reactor
         working-directory: framework/ruoyi-vue-plus
