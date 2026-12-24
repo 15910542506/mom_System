@@ -212,7 +212,7 @@ public final class ManufacturingApiService {
         return persistence.searchWorkOrders(a.tenantId(),keyword,status,productionOrderNo,pageNum,pageSize);
     }
     public void dispatchOperation(String no,int operationNo) {
-        TenantIdentity a=authorized("mom:work-order:dispatch");persistence.dispatchOperation(a.tenantId(),no,operationNo);
+        TenantIdentity a=authorized("mom:work-order:dispatch");persistence.dispatchOperation(a.tenantId(),no,operationNo,a.userId());
     }
     public WorkReportReceipt reportWork(WorkReportRequest r) {
         TenantIdentity a=authorized("mom:work-report:add");
@@ -227,6 +227,11 @@ public final class ManufacturingApiService {
     public WorkOrderProgressReceipt findWorkOrderProgress(String workOrderNo) {
         TenantIdentity a=authorized("mom:work-order:query");
         return persistence.findWorkOrderProgress(a.tenantId(),workOrderNo);
+    }
+
+    public List<ProductionTraceEventReceipt> findProductionTrace(String workOrderNo,int limit) {
+        TenantIdentity a=authorized("mom:production-trace:query");
+        return persistence.findProductionTrace(a.tenantId(),workOrderNo,limit);
     }
 
     public com.mom.manufacturing.persistence.sales.SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftRequest request) {
