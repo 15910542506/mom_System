@@ -65,6 +65,15 @@ public final class JdbcManufacturingPersistenceAdapter implements ManufacturingP
     }
 
     @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) { return inventory.reserve(command); }
+    @Override public List<QualityPlanReceipt> searchQualityPlans(long tenantId,String keyword,String status,int limit) {
+        return quality.searchPlans(tenantId,keyword,status,limit);
+    }
+    @Override public QualityPlanReceipt createQualityPlanDraft(QualityPlanCommand command) {
+        return quality.createPlanDraft(command);
+    }
+    @Override public QualityPlanReceipt releaseQualityPlan(long tenantId,long planId) {
+        return quality.releasePlan(tenantId,planId);
+    }
     @Override public InspectionLotReceipt createInspectionLot(InspectionLotCommand c) { return quality.createLot(c); }
     @Override public InspectionLotReceipt findInspectionLot(long tenantId,String no) { return quality.findLot(tenantId,no); }
     @Override public InspectionLotReceipt recordInspectionResult(InspectionResultCommand c) { return quality.recordResult(c); }
