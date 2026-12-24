@@ -46,6 +46,10 @@ public interface ManufacturingPersistencePort {
     default List<WorkReportReceipt> findWorkReports(long tenantId,String workOrderNo,Integer operationNo,int limit) { throw new UnsupportedOperationException("Work report query is not configured"); }
     default WorkOrderProgressReceipt findWorkOrderProgress(long tenantId,String workOrderNo) { throw new UnsupportedOperationException("Work order progress is not configured"); }
     default List<ProductionTraceEventReceipt> findProductionTrace(long tenantId,String workOrderNo,int limit) { throw new UnsupportedOperationException("Production trace query is not configured"); }
+    default com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt createWorkOrderMaterialRequest(com.mom.manufacturing.persistence.inventory.WorkOrderMaterialRequestCommand command) { throw new UnsupportedOperationException("Work-order material requests are not configured"); }
+    default com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt approveWorkOrderSupplement(long tenantId,String requestNo,long approverId,String reason) { throw new UnsupportedOperationException("Work-order supplement approval is not configured"); }
+    default com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt postWorkOrderMaterialRequest(long tenantId,String requestNo,long actorUserId) { throw new UnsupportedOperationException("Work-order material posting is not configured"); }
+    default com.mom.manufacturing.persistence.production.JdbcWipTransferService.WipTransferReceipt postWipTransfer(com.mom.manufacturing.persistence.production.WipTransferCommand command) { throw new UnsupportedOperationException("WIP transfer is not configured"); }
 
     default SalesOrderReceipt createSalesOrderDraft(SalesOrderDraftCommand command) { throw new UnsupportedOperationException("Sales orders are not configured"); }
     default SalesOrderReceipt confirmSalesOrder(long tenantId,String no) { throw new UnsupportedOperationException("Sales orders are not configured"); }
