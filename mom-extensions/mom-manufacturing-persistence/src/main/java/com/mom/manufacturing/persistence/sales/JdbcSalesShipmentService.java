@@ -35,12 +35,12 @@ public final class JdbcSalesShipmentService {
     public SalesShipmentReceipt post(SalesShipmentCommand c) {
         Objects.requireNonNull(c);
         return tx.execute(status -> {
-            SalesShipmentReceipt replay=findReplayCurrent(c);
+            SalesShipmentReceipt replay=findReplay(c);
             if(replay!=null) return replay;
             SalesOrder order=lockOrder(c.tenantId(),c.salesOrderNo());
             // Serialize on the sales order, then re-read the idempotency record using a
-            // current read so concurrent retries return the committed shipment receipt.
-            replay=findReplay(c);
+            // locking/current read so concurrent retries return the committed receipt.
+            replay=findReplayCurrent(c);
             if(replay!=null) return replay;
             if(!"RELEASED".equals(order.status)&&!"PARTIAL_SHIPPED".equals(order.status))
                 throw new InventoryReservationException("Sales order must be RELEASED or PARTIAL_SHIPPED before shipment");
