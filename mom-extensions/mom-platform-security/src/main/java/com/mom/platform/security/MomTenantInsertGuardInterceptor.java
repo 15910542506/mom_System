@@ -31,8 +31,8 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         try {
             statement = CCJSqlParserUtil.parse(sql);
         } catch (Exception ex) {
-            if (looksLikeMomWrite(sql)) {
-                throw new IllegalStateException("Unable to validate MOM write tenant ownership", ex);
+            if (TenantTablePolicy.looksLikeTenantScopedTable(sql)\n                && (sql.toLowerCase(Locale.ROOT).contains("insert")\n                    || sql.toLowerCase(Locale.ROOT).contains("update"))) {
+                throw new IllegalStateException("Unable to validate tenant-scoped write ownership", ex);
             }
             return;
         }
@@ -53,7 +53,7 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
         TenantContext.require();
         List<Column> columns = insert.getColumns();
         if (columns == null || columns.isEmpty()) {
-            throw new IllegalStateException("MOM INSERT must declare columns so tenant_id can be enforced");
+            throw new IllegalStateException("Tenant-scoped INSERT must declare columns so tenant_id can be enforced");
         }
 
         boolean callerSuppliedTenant = columns.stream()
@@ -61,7 +61,7 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
             .anyMatch(name -> "tenant_id".equals(normalizeIdentifier(name)));
         if (callerSuppliedTenant) {
             throw new SecurityException(
-                "MOM INSERT must omit tenant_id; the trusted tenant interceptor supplies it"
+                "Tenant-scoped INSERT must omit tenant_id; the trusted tenant interceptor supplies it"
             );
         }
     }
@@ -83,21 +83,12 @@ public final class MomTenantInsertGuardInterceptor implements InnerInterceptor {
             .map(Column::getColumnName)
             .anyMatch(name -> "tenant_id".equals(normalizeIdentifier(name)));
         if (changesTenant) {
-            throw new SecurityException("MOM UPDATE must never modify tenant_id");
+            throw new SecurityException("Tenant-scoped UPDATE must never modify tenant_id");
         }
     }
 
     private boolean isTenantScopedTable(String tableName) {
-        return tableName.startsWith("mom_") && !"mom_tenant".equals(tableName);
-    }
-
-    private boolean looksLikeMomWrite(String sql) {
-        if (sql == null) {
-            return false;
-        }
-        String normalized = sql.toLowerCase(Locale.ROOT);
-        return normalized.contains("mom_")
-            && (normalized.contains("insert") || normalized.contains("update"));
+        return TenantTablePolicy.isTenantScoped(tableName);
     }
 
     private String normalizeTableName(String tableName) {

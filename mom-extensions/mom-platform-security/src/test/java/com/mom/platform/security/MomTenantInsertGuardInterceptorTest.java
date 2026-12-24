@@ -8,18 +8,22 @@ class MomTenantInsertGuardInterceptorTest {
     private final MomTenantInsertGuardInterceptor guard = new MomTenantInsertGuardInterceptor();
 
     @Test
-    void rejectsExplicitTenantColumnEvenWhenItMatchesCurrentTenant() {
+    void rejectsExplicitTenantColumnOnMomAndWarmFlowInserts() {
         try (var scope = TenantContext.open(new TenantIdentity(42, 7, 0))) {
             assertThrows(SecurityException.class, () ->
                 guard.validateInsertSql("INSERT INTO mom_work_order (id, tenant_id, code) VALUES (1, 999, 'X')"));
+            assertThrows(SecurityException.class, () ->
+                guard.validateInsertSql("INSERT INTO flow_task (id, tenant_id, node_code) VALUES (1, '999', 'N1')"));
         }
     }
 
     @Test
-    void acceptsInsertWithoutTenantColumnForTrustedInterceptorToAppend() {
+    void acceptsTenantScopedInsertWithoutTenantColumnForTrustedInterceptor() {
         try (var scope = TenantContext.open(new TenantIdentity(42, 7, 0))) {
             assertDoesNotThrow(() ->
                 guard.validateInsertSql("INSERT INTO mom_work_order (id, code) VALUES (1, 'X')"));
+            assertDoesNotThrow(() ->
+                guard.validateInsertSql("INSERT INTO flow_task (id, node_code) VALUES (1, 'N1')"));
         }
     }
 
@@ -32,10 +36,12 @@ class MomTenantInsertGuardInterceptorTest {
     }
 
     @Test
-    void rejectsUpdateThatChangesTenantId() {
+    void rejectsTenantIdChangesOnMomAndWarmFlowUpdates() {
         try (var scope = TenantContext.open(new TenantIdentity(42, 7, 0))) {
             assertThrows(SecurityException.class, () ->
                 guard.validateInsertSql("UPDATE mom_work_order SET tenant_id = 99 WHERE id = 1"));
+            assertThrows(SecurityException.class, () ->
+                guard.validateInsertSql("UPDATE flow_instance SET tenant_id = '99' WHERE id = 1"));
         }
     }
 
@@ -44,22 +50,26 @@ class MomTenantInsertGuardInterceptorTest {
         try (var scope = TenantContext.open(new TenantIdentity(42, 7, 0))) {
             assertDoesNotThrow(() ->
                 guard.validateInsertSql("UPDATE mom_work_order SET status = 'DONE' WHERE id = 1"));
+            assertDoesNotThrow(() ->
+                guard.validateInsertSql("UPDATE flow_task SET node_name = 'Approved' WHERE id = 1"));
         }
     }
 
     @Test
-    void requiresTrustedTenantContextForMomUpdates() {
+    void requiresTrustedTenantContextForTenantScopedUpdates() {
         assertThrows(IllegalStateException.class, () ->
             guard.validateInsertSql("UPDATE mom_work_order SET status = 'DONE' WHERE id = 1"));
+        assertThrows(IllegalStateException.class, () ->
+            guard.validateInsertSql("UPDATE flow_task SET node_name = 'Approved' WHERE id = 1"));
     }
 
     @Test
-    void doesNotApplyToGlobalTenantDirectoryOrNonMomTables() {
+    void doesNotApplyToGlobalOrNonTenantTables() {
         assertDoesNotThrow(() -> guard.validateInsertSql(
             "INSERT INTO mom_tenant (id, tenant_name) VALUES (1, 'tenant')"));
         assertDoesNotThrow(() -> guard.validateInsertSql(
-            "INSERT INTO sys_user (user_id, user_name) VALUES (1, 'admin')"));
+            "INSERT INTO flow_category (category_id, category_name) VALUES (1, 'Common')"));
         assertDoesNotThrow(() -> guard.validateInsertSql(
-            "UPDATE sys_user SET user_name = 'admin' WHERE user_id = 1"));
+            "INSERT INTO sys_user (user_id, user_name) VALUES (1, 'admin')"));
     }
 }

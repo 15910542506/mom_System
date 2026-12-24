@@ -1,6 +1,6 @@
 package com.mom.platform.security;
 
-import net.sf.jsqlparser.expression.LongValue;
+import net.sf.jsqlparser.expression.StringValue;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -12,24 +12,29 @@ class MomTenantLineHandlerTest {
 
     @AfterEach
     void clearContext() {
-        // Each test owns and closes its scope; this assertion catches accidental leakage.
         assertTrue(TenantContext.current().isEmpty());
     }
 
     @Test
-    void scopesOnlyMomTenantTablesAndKeepsTenantDirectoryGlobal() {
+    void scopesMomAndWarmFlowTenantTablesButKeepsGlobalTablesOutside() {
         assertFalse(handler.ignoreTable("mom_org"));
         assertFalse(handler.ignoreTable("mom_work_order"));
         assertTrue(handler.ignoreTable("mom_tenant"));
+        assertFalse(handler.ignoreTable("flow_definition"));
+        assertFalse(handler.ignoreTable("flow_task"));
+        assertFalse(handler.ignoreTable("flow_event_wait"));
+        assertFalse(handler.ignoreTable("flow_instance_biz_ext"));
+        assertTrue(handler.ignoreTable("flow_category"));
+        assertTrue(handler.ignoreTable("flow_spel"));
+        assertTrue(handler.ignoreTable("test_leave"));
         assertTrue(handler.ignoreTable("sys_user"));
-        assertTrue(handler.ignoreTable("sys_role"));
     }
 
     @Test
-    void usesAuthenticatedTenantIdFromContext() {
+    void usesCanonicalStringTenantIdFromTrustedContext() {
         try (TenantContext.Scope ignored = TenantContext.open(new TenantIdentity(42, 7, 9))) {
             assertEquals("tenant_id", handler.getTenantIdColumn());
-            assertEquals(new LongValue(42), handler.getTenantId());
+            assertEquals(new StringValue("42"), handler.getTenantId());
         }
     }
 

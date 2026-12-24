@@ -1,0 +1,58 @@
+package com.mom.platform.security;
+
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Central allowlist of tables protected by the MOM tenant-line interceptor.
+ *
+ * <p>Warm-Flow 2.1.1 core tables use the flow_ prefix and already declare tenant_id
+ * in the pinned upstream MySQL schema. The business extension table is covered by
+ * MOM migration V002. Global workflow catalog/expression tables are deliberately
+ * excluded and must be protected by platform-admin authorization.
+ */
+final class TenantTablePolicy {
+
+    private static final Set<String> WARM_FLOW_TENANT_TABLES = Set.of(
+        "flow_definition",
+        "flow_node",
+        "flow_skip",
+        "flow_instance",
+        "flow_task",
+        "flow_his_task",
+        "flow_user",
+        "flow_event_wait",
+        "flow_instance_biz_ext"
+    );
+
+    private TenantTablePolicy() {
+    }
+
+    static boolean isTenantScoped(String tableName) {
+        String normalized = normalize(tableName);
+        if (normalized.startsWith("mom_")) {
+            return !"mom_tenant".equals(normalized);
+        }
+        return WARM_FLOW_TENANT_TABLES.contains(normalized);
+    }
+
+    static boolean looksLikeTenantScopedTable(String sql) {
+        if (sql == null || sql.isBlank()) {
+            return false;
+        }
+        String normalized = sql.toLowerCase(Locale.ROOT);
+        if (normalized.contains("mom_")) {
+            return true;
+        }
+        return WARM_FLOW_TENANT_TABLES.stream().anyMatch(normalized::contains);
+    }
+
+    static String normalize(String tableName) {
+        if (tableName == null) {
+            return "";
+        }
+        String normalized = tableName.replace("`", "").trim().toLowerCase(Locale.ROOT);
+        int dot = normalized.lastIndexOf('.');
+        return dot >= 0 ? normalized.substring(dot + 1) : normalized;
+    }
+}
