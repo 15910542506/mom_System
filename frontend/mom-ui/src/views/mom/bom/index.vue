@@ -69,7 +69,7 @@ async function submit(){
  if(!form.bomCode.trim()||!form.parentMaterialCode.trim()||!form.effectiveFrom||!form.lines.length){ElMessage.warning('请填写BOM编码、成品物料、生效日期和至少一条组件');return;}
  if(form.lines.some(x=>!x.componentMaterialCode.trim()||!x.unitCode.trim()||x.requiredQuantity<=0)){ElMessage.warning('组件物料、单位和正数用量不能为空');return;}
  if(form.effectiveTo&&form.effectiveTo<form.effectiveFrom){ElMessage.warning('生效结束日期不能早于开始日期');return;}
- saving.value=true;try{const r=await createMomBomDraft({...form,lines:form.lines.map((x,i)=>({lineNo:i+1,...x}))});ElMessage.success('BOM草稿已保存');visible.value=false;if(query.parentMaterialCode===form.parentMaterialCode)await search();else query.parentMaterialCode=form.parentMaterialCode;}finally{saving.value=false;}
+ saving.value=true;try{const r=await createMomBomDraft({...form,effectiveTo:form.effectiveTo||null,lines:form.lines.map((x,i)=>({lineNo:i+1,...x}))});ElMessage.success('BOM草稿已保存');visible.value=false;query.parentMaterialCode=form.parentMaterialCode;if(r.data)rows.value.unshift(r.data);}finally{saving.value=false;}
 }
 async function release(row:Record<string,any>){await ElMessageBox.confirm('发布后该版本将在有效期内参与MRP计算，确认发布？','发布BOM',{type:'warning'});await releaseMomBom(row.bomId);ElMessage.success('BOM版本已发布');await search();}
 onMounted(()=>{if(query.parentMaterialCode)void search();});
