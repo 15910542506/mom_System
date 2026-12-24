@@ -130,14 +130,30 @@ public final class JdbcWorkOrderMaterialService {
             INSERT INTO mom_inventory_idempotency_lock(id,tenant_id,idempotency_key)
             VALUES(?,?,?) ON DUPLICATE KEY UPDATE id=id
             """, nextId(), tenant, key);
-        Integer prior = jdbc.queryForObject("""
-            SELECT COUNT(*) FROM mom_inventory_transaction WHERE tenant_id=? AND idempotency_key=?
-            """, Integer.class, tenant, key);
-        if (prior != null && prior > 0) {
+        ExistingMovement prior = null;
+        try {
+            prior = jdbc.queryForObject("""
+                SELECT id,transaction_no,material_code,warehouse_code,lot_no,transaction_type,quantity_delta,
+                       source_document_type,source_document_no,work_order_no,operation_no
+                  FROM mom_inventory_transaction WHERE tenant_id=? AND idempotency_key=? FOR UPDATE
+                """,(rs,n)->new ExistingMovement(rs.getLong(1),rs.getString(2),rs.getString(3),rs.getString(4),
+                    rs.getString(5),rs.getString(6),rs.getBigDecimal(7),rs.getString(8),rs.getString(9),
+                    rs.getString(10),rs.getInt(11)),tenant,key);
+        } catch (EmptyResultDataAccessException ignored) { }
+        if (prior != null) {
+            BigDecimal expectedDelta="RETURN".equals(h.type)?line.quantity:line.quantity.negate();
+            String expectedType="RETURN".equals(h.type)?"RETURN":"ISSUE";
+            if (!prior.transactionNo.equals(txnNo) || !prior.material.equals(line.material)
+                    || !prior.warehouse.equals(line.warehouse) || !Objects.equals(prior.lot,line.lot)
+                    || !prior.type.equals(expectedType) || prior.delta.compareTo(expectedDelta)!=0
+                    || !"WORK_ORDER_MATERIAL".equals(prior.sourceType) || !h.no.equals(prior.sourceNo)
+                    || !work.no.equals(prior.workOrderNo) || prior.operationNo!=h.operationNo)
+                throw new InventoryReservationException("Inventory idempotency key is already bound to a different material movement");
             jdbc.update("""
-                UPDATE mom_work_order_material_request_line SET posted_quantity=requested_quantity
+                UPDATE mom_work_order_material_request_line
+                   SET posted_quantity=requested_quantity,inventory_transaction_id=?
                  WHERE tenant_id=? AND id=?
-                """, tenant, line.id);
+                """,prior.id,tenant,line.id);
             return;
         }
         jdbc.update("""
@@ -273,5 +289,7 @@ public final class JdbcWorkOrderMaterialService {
     private record RequestLine(long id,int lineNo,String material,String warehouse,String lot,BigDecimal quantity){}
     private record Balance(BigDecimal onHand,BigDecimal reserved,BigDecimal safety,long version){}
     private record LotBalance(BigDecimal onHand,long version){}
+    private record ExistingMovement(long id,String transactionNo,String material,String warehouse,String lot,
+            String type,BigDecimal delta,String sourceType,String sourceNo,String workOrderNo,int operationNo){}
     public record RequestReceipt(String requestNo,String status,int lineCount){}
 }
