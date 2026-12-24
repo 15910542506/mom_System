@@ -15,13 +15,14 @@ class JdbcSupplierMasterServiceTest {
         ds.setURL("jdbc:h2:mem:supplier;MODE=MySQL;DB_CLOSE_DELAY=-1");
         JdbcTemplate jdbc=new JdbcTemplate(ds);
         jdbc.execute("""
-                CREATE TABLE mom_supplier (
+                CREATE TABLE IF NOT EXISTS mom_supplier (
                   id BIGINT NOT NULL,tenant_id BIGINT NOT NULL,supplier_code VARCHAR(64) NOT NULL,
                   supplier_name VARCHAR(160) NOT NULL,supplier_status VARCHAR(20) NOT NULL,
                   contact_name VARCHAR(80),contact_phone VARCHAR(40),email VARCHAR(160),address VARCHAR(500),
                   payment_terms_days INT NOT NULL,currency_code CHAR(3) NOT NULL,remark VARCHAR(500),
                   deleted TINYINT NOT NULL DEFAULT 0,PRIMARY KEY(id),UNIQUE(tenant_id,supplier_code))
                 """);
+        jdbc.update("DELETE FROM mom_supplier");
         jdbc.update("""
                 INSERT INTO mom_supplier(id,tenant_id,supplier_code,supplier_name,supplier_status,contact_name,
                   contact_phone,email,address,payment_terms_days,currency_code,remark,deleted)
