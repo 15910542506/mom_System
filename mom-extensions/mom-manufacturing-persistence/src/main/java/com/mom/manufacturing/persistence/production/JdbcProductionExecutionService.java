@@ -309,6 +309,52 @@ public final class JdbcProductionExecutionService {
         });
     }
 
+    /** Returns the immutable shop-floor report history for one tenant-owned work order. */
+    public List<WorkReportReceipt> findWorkReports(long tenantId,String workOrderNo,Integer operationNo,int limit) {
+        requireTenant(tenantId);
+        requireText(workOrderNo,64,"workOrderNo");
+        if(operationNo!=null&&operationNo<=0)throw new IllegalArgumentException("operationNo must be positive");
+        if(limit<1||limit>200)throw new IllegalArgumentException("limit must be between 1 and 200");
+        WorkHeader work=readWork(tenantId,workOrderNo);
+        String sql="""
+            SELECT r.id,r.tenant_id,r.report_no,w.work_order_no,o.operation_no,r.good_quantity,
+                   r.scrap_quantity,r.idempotency_key,r.reported_at
+              FROM mom_work_report r
+              JOIN mom_work_order w ON w.tenant_id=r.tenant_id AND w.id=r.work_order_id
+              JOIN mom_work_order_operation o ON o.tenant_id=r.tenant_id AND o.id=r.work_order_operation_id
+             WHERE r.tenant_id=? AND r.work_order_id=?
+            """+(operationNo==null?"":" AND o.operation_no=?")+" ORDER BY r.reported_at DESC,r.id DESC LIMIT ?";
+        List<Object> args=new ArrayList<>(List.of(tenantId,work.id));
+        if(operationNo!=null)args.add(operationNo);
+        args.add(limit);
+        return jdbc.query(sql,(rs,n)->new WorkReportReceipt(rs.getLong("id"),rs.getLong("tenant_id"),
+            rs.getString("report_no"),rs.getString("work_order_no"),rs.getInt("operation_no"),
+            rs.getBigDecimal("good_quantity"),rs.getBigDecimal("scrap_quantity"),rs.getString("idempotency_key"),
+            rs.getTimestamp("reported_at").toLocalDateTime(),false),args.toArray());
+    }
+
+    /** Calculates progress from the persisted operation snapshots and posted reports. */
+    public WorkOrderProgressReceipt findWorkOrderProgress(long tenantId,String workOrderNo) {
+        requireTenant(tenantId);
+        WorkOrderReceipt work=findWorkOrder(tenantId,workOrderNo);
+        if(work==null)throw new IllegalArgumentException("Work order does not exist in authenticated tenant");
+        List<WorkOrderProgressReceipt.OperationProgress> operations=jdbc.query("""
+            SELECT o.operation_no,o.operation_code,o.operation_name,o.operation_status,
+                   o.planned_quantity,o.completed_quantity,o.scrapped_quantity,
+                   (SELECT COUNT(*) FROM mom_work_report r
+                     WHERE r.tenant_id=o.tenant_id AND r.work_order_operation_id=o.id) report_count
+              FROM mom_work_order_operation o
+             WHERE o.tenant_id=? AND o.work_order_id=?
+             ORDER BY o.operation_no
+            """,(rs,n)->new WorkOrderProgressReceipt.OperationProgress(
+                rs.getInt("operation_no"),rs.getString("operation_code"),rs.getString("operation_name"),
+                rs.getString("operation_status"),rs.getBigDecimal("planned_quantity"),
+                rs.getBigDecimal("completed_quantity"),rs.getBigDecimal("scrapped_quantity"),
+                rs.getLong("report_count")),tenantId,work.id());
+        return new WorkOrderProgressReceipt(work.workOrderNo(),work.workOrderStatus(),work.plannedQuantity(),
+            work.completedQuantity(),work.scrappedQuantity(),operations);
+    }
+
     private boolean matchesReport(WorkReportCommand c) {
         Integer count=jdbc.queryForObject("""
             SELECT COUNT(*) FROM mom_work_report r
