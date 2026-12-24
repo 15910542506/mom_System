@@ -124,22 +124,24 @@ public final class JdbcQualityInspectionService {
 
     public QualityPlanReceipt findPlan(long tenantId,long planId) {
         requireTenant(tenantId);
-        return jdbc.queryForObject("""
+        PlanHeader header=jdbc.queryForObject("""
             SELECT id,tenant_id,plan_code,plan_name,material_code,inspection_type,revision_no,plan_status,
               effective_from,effective_to,sampling_method,remark
              FROM mom_quality_plan WHERE tenant_id=? AND id=? AND deleted=0
-            """,(rs,n)->{
-                List<QualityPlanReceipt.Characteristic> chars=jdbc.query("""
-                    SELECT id,characteristic_code,characteristic_name,characteristic_type,unit_code,lower_spec,
-                      upper_spec,sample_size,acceptance_number,sequence_no,inspection_method,required_flag,remark
-                     FROM mom_quality_plan_characteristic WHERE tenant_id=? AND quality_plan_id=? ORDER BY sequence_no
-                    """,(cr,cn)->new QualityPlanReceipt.Characteristic(cr.getLong(1),cr.getString(2),cr.getString(3),
-                        cr.getString(4),cr.getString(5),cr.getBigDecimal(6),cr.getBigDecimal(7),cr.getInt(8),
-                        cr.getInt(9),cr.getInt(10),cr.getString(11),cr.getInt(12)==1,cr.getString(13)),tenantId,planId);
-                return new QualityPlanReceipt(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),
-                    rs.getString(5),rs.getString(6),rs.getInt(7),rs.getString(8),rs.getDate(9).toLocalDate(),
-                    rs.getDate(10)==null?null:rs.getDate(10).toLocalDate(),rs.getString(11),rs.getString(12),chars);
-            },tenantId,planId);
+            """,(rs,n)->new PlanHeader(rs.getLong(1),rs.getLong(2),rs.getString(3),rs.getString(4),
+                rs.getString(5),rs.getString(6),rs.getInt(7),rs.getString(8),rs.getDate(9).toLocalDate(),
+                rs.getDate(10)==null?null:rs.getDate(10).toLocalDate(),rs.getString(11),rs.getString(12)),
+            tenantId,planId);
+        List<QualityPlanReceipt.Characteristic> chars=jdbc.query("""
+            SELECT id,characteristic_code,characteristic_name,characteristic_type,unit_code,lower_spec,
+              upper_spec,sample_size,acceptance_number,sequence_no,inspection_method,required_flag,remark
+             FROM mom_quality_plan_characteristic WHERE tenant_id=? AND quality_plan_id=? ORDER BY sequence_no
+            """,(rs,n)->new QualityPlanReceipt.Characteristic(rs.getLong(1),rs.getString(2),rs.getString(3),
+                rs.getString(4),rs.getString(5),rs.getBigDecimal(6),rs.getBigDecimal(7),rs.getInt(8),
+                rs.getInt(9),rs.getInt(10),rs.getString(11),rs.getInt(12)==1,rs.getString(13)),tenantId,planId);
+        return new QualityPlanReceipt(header.id,header.tenantId,header.code,header.name,header.materialCode,
+            header.inspectionType,header.revision,header.status,header.effectiveFrom,header.effectiveTo,
+            header.samplingMethod,header.remark,chars);
     }
 
     public InspectionLotReceipt createLot(InspectionLotCommand c) {
@@ -455,6 +457,9 @@ public final class JdbcQualityInspectionService {
     private static Long nullableLong(java.sql.ResultSet rs,int index)throws java.sql.SQLException{long v=rs.getLong(index);return rs.wasNull()?null:v;}
     private static void requireTenant(long id){if(id<=0)throw new IllegalArgumentException("tenantId must be positive");}
     private static void requireText(String v,int max,String f){if(v==null||v.isBlank()||v.length()>max)throw new IllegalArgumentException(f+" is required and must not exceed "+max+" characters");}
+    private record PlanHeader(long id,long tenantId,String code,String name,String materialCode,
+        String inspectionType,int revision,String status,java.time.LocalDate effectiveFrom,
+        java.time.LocalDate effectiveTo,String samplingMethod,String remark){}
     private record Plan(String materialCode,String inspectionType,String status,java.time.LocalDate effectiveFrom,java.time.LocalDate effectiveTo){}
     private record Characteristic(long id,String name,String type,BigDecimal lowerSpec,BigDecimal upperSpec,int sampleSize,int acceptanceNumber,int requiredFlag){}
     private record LotHeader(long id,long planId,String inspectionType,String sourceType,String sourceNo,Long sourceLineId,
