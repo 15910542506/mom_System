@@ -25,6 +25,8 @@ class WorkflowPreviewBoundaryTest {
         jdbc.execute("CREATE TABLE flow_definition (id BIGINT PRIMARY KEY, tenant_id VARCHAR(40), del_flag CHAR(1))");
         jdbc.execute("CREATE TABLE flow_instance (id BIGINT PRIMARY KEY, definition_id BIGINT, tenant_id VARCHAR(40), del_flag CHAR(1))");
         jdbc.execute("CREATE TABLE flow_task (id BIGINT PRIMARY KEY, instance_id BIGINT, definition_id BIGINT, tenant_id VARCHAR(40), del_flag CHAR(1))");
+        jdbc.execute("CREATE TABLE flow_user (id BIGINT PRIMARY KEY, task_id BIGINT, type INT, processed_by BIGINT)");
+        jdbc.execute("CREATE TABLE flow_his_task (id BIGINT PRIMARY KEY, tenant_id VARCHAR(40), processed_by BIGINT)");
         jdbc.update("INSERT INTO flow_definition VALUES (11, '101', '0')");
         jdbc.update("INSERT INTO flow_instance VALUES (111, 11, '101', '0')");
         jdbc.update("INSERT INTO flow_task VALUES (1111, 111, 11, '101', '0')");
@@ -87,4 +89,34 @@ class WorkflowPreviewBoundaryTest {
                 () -> boundary.preview(1111, Map.of("", "bad")));
         }
     }
+
+    @Test
+    void previewBoundaryDoesNotChangeWorkflowRowsOnSuccessOrResolverFailure() {
+        WorkflowPreviewBoundary successful = new WorkflowPreviewBoundary(
+            ownership, (actor, taskId) -> {},
+            (taskId, variables) -> List.of(new WorkflowPreviewNode("approve", "审批", "7")));
+        Map<String, Long> before = workflowRowCounts();
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            assertEquals(1, successful.preview(1111, Map.of()).size());
+        }
+        assertEquals(before, workflowRowCounts(), "successful preview must not write workflow rows");
+
+        WorkflowPreviewBoundary failing = new WorkflowPreviewBoundary(
+            ownership, (actor, taskId) -> {},
+            (taskId, variables) -> { throw new IllegalStateException("resolver failure"); });
+        try (var scope = TenantContext.open(new TenantIdentity(101, 7, 0))) {
+            assertThrows(IllegalStateException.class, () -> failing.preview(1111, Map.of()));
+        }
+        assertEquals(before, workflowRowCounts(), "failed preview must not write workflow rows");
+    }
+
+    private Map<String, Long> workflowRowCounts() {
+        return Map.of(
+            "flow_task", jdbc.queryForObject("SELECT COUNT(*) FROM flow_task", Long.class),
+            "flow_user", jdbc.queryForObject("SELECT COUNT(*) FROM flow_user", Long.class),
+            "flow_his_task", jdbc.queryForObject("SELECT COUNT(*) FROM flow_his_task", Long.class),
+            "flow_instance", jdbc.queryForObject("SELECT COUNT(*) FROM flow_instance", Long.class)
+        );
+    }
+
 }
