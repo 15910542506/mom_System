@@ -6,7 +6,6 @@ function Require-Command([string]$Name, [string]$Hint) {
     }
 }
 
-Require-Command "git" "Install Git for Windows."
 Require-Command "node" "Install Node.js 22.12.0."
 Require-Command "corepack" "Install Node.js 22.12.0 with Corepack."
 Require-Command "java" "Install and select JDK 17."
@@ -27,10 +26,13 @@ if ($node -ne "v22.12.0") { throw "Expected Node.js v22.12.0, got $node" }
 if ($java -notmatch '17\.') { throw "Expected JDK 17, got: $java" }
 if ($pnpm -ne "10.34.5") { throw "Expected pnpm 10.34.5, got $pnpm" }
 
-$submodules = git submodule status --recursive
-if ($LASTEXITCODE -ne 0) { throw "Unable to read Git submodule status." }
-if ($submodules -match '(?m)^[-+U]') {
-    throw "One or more Git submodules are missing or not at the pinned revision. Run: git submodule update --init --recursive"
+if (Test-Path ".git") {
+    Require-Command "git" "Install Git for Windows."
+    $submodules = git submodule status --recursive
+    if ($LASTEXITCODE -ne 0) { throw "Unable to read Git submodule status." }
+    if ($submodules -match '(?m)^[-+U]') {
+        throw "One or more Git submodules are missing or not at the pinned revision. Run: git submodule update --init --recursive"
+    }
 }
 
 if (-not (Test-Path "frontend/plus-ui/package.json")) { throw "Frontend source missing: frontend/plus-ui/package.json" }
