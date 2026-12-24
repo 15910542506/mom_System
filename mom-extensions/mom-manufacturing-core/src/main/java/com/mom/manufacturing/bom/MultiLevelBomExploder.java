@@ -27,11 +27,11 @@ public final class MultiLevelBomExploder {
         }
         Map<String, BomRequirement> requirements = new LinkedHashMap<>();
         Deque<String> path = new ArrayDeque<>();
-        explodeNode(root, productionQuantity, children, requirements, path, scale);
+        explodeNode(root, productionQuantity, productionQuantity, children, requirements, path, scale);
         return List.copyOf(requirements.values());
     }
 
-    private void explodeNode(String parent, BigDecimal parentQuantity,
+    private void explodeNode(String parent, BigDecimal parentQuantity, BigDecimal rootProductionQuantity,
                              Map<String, List<BomStructureLine>> children,
                              Map<String, BomRequirement> requirements,
                              Deque<String> path, int scale) {
@@ -50,19 +50,20 @@ public final class MultiLevelBomExploder {
             List<BomStructureLine> nested = children.get(line.componentMaterialCode());
             if (nested == null || nested.isEmpty()) {
                 BigDecimal rounded = componentQuantity.setScale(scale, RoundingMode.CEILING);
+                BigDecimal perRootUnit = componentQuantity.divide(rootProductionQuantity, scale + 12, RoundingMode.HALF_UP);
                 BomRequirement previous = requirements.get(line.componentMaterialCode());
                 if (previous != null) {
                     if (!previous.unit().equals(line.unit()))
                         throw new IllegalArgumentException("Conflicting units for material " + line.componentMaterialCode());
                     requirements.put(line.componentMaterialCode(), new BomRequirement(
-                        line.componentMaterialCode(), line.unit(), previous.perUnit().add(netPerParent),
+                        line.componentMaterialCode(), line.unit(), previous.perUnit().add(perRootUnit),
                         previous.requiredQuantity().add(rounded).setScale(scale, RoundingMode.CEILING)));
                 } else {
                     requirements.put(line.componentMaterialCode(), new BomRequirement(
-                        line.componentMaterialCode(), line.unit(), netPerParent, rounded));
+                        line.componentMaterialCode(), line.unit(), perRootUnit, rounded));
                 }
             } else {
-                explodeNode(line.componentMaterialCode(), componentQuantity, children, requirements, path, scale);
+                explodeNode(line.componentMaterialCode(), componentQuantity, rootProductionQuantity, children, requirements, path, scale);
             }
         }
         path.removeLast();
