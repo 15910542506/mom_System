@@ -22,3 +22,18 @@ Call `WorkflowActionAuditWriter.record` in the same database transaction as each
 ## Integration status
 
 The guard is a reusable security component, not proof that upstream controllers invoke it. The host must wire it into every relevant `IFlwTaskService` and `IFlwInstanceService` call path, add MockMvc tests for all exposed endpoints, and prove transaction rollback keeps audit and workflow state consistent. Until those call sites are wired and tested, do not expose the upstream workflow controllers to production tenants.
+
+
+## Pinned DTO identifier adapter
+
+`WarmFlowCommandIds` is compiled against the pinned RuoYi-Vue-Plus 6.1.0
+`ruoyi-workflow` artifact. It extracts exact typed identifiers from task,
+instance, business, and event-wait command DTOs. It intentionally does not
+perform authorization or call the engine: integration code must authorize
+all extracted IDs (including every member of a batch) through
+`WorkflowOwnershipGuard` before invoking the corresponding service.
+
+The adapter prevents a common category error: `businessId` is never returned
+as an engine instance ID, and `FlowTimerTriggerBo.waitId` is explicitly an
+event-wait resource. This is a compile-time DTO contract, not proof that
+upstream controllers or scheduled engine dispatch are already intercepted.

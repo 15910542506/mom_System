@@ -125,6 +125,11 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Install pinned RuoYi reactor
+        working-directory: framework/ruoyi-vue-plus
+        run: |
+          chmod +x mvnw
+          ./mvnw -B -DskipTests install
       - name: Install MOM security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
       - name: Test workflow governance module
