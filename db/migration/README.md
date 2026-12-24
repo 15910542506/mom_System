@@ -11,6 +11,11 @@ These migrations extend the pinned RuoYi-Vue-Plus 6.1.0 / Warm-Flow 2.1.1 baseli
 5. Apply `V003__warm_flow_global_catalogs.sql`.
 6. Apply `V004__workflow_action_audit.sql`, `V005__workflow_instance_action_audit.sql` and `V006__workflow_start_action_audit.sql`.
 7. Apply `V009__manufacturing_inventory_foundation.sql`.
+8. Apply `V010__inventory_movement_idempotency_lock.sql`.
+9. Apply `V011__supplier_purchase_order_receiving.sql`.
+10. Apply `V015__sales_production_work_execution.sql`.
+11. Apply `V017__quality_inspection_and_nonconformance.sql`.
+12. Demo-only fixtures are under `db/demo`; in particular `V018__demo_stroller_quality_inspection.sql` is not a schema migration.
 
 Do not run V002 before `flow_instance` exists. V002 creates `flow_instance_biz_ext` if absent, conditionally adds `tenant_id` for an older existing table, backfills it from the owning `flow_instance`, and creates a tenant/instance index. Orphan rows remain NULL for explicit review.
 
@@ -61,4 +66,8 @@ V015 adds tenant-composite customer and sales-order master/line tables, producti
 
 ## V017 quality inspection and nonconformance
 
-V017 creates tenant-composite quality plans and characteristics, inspection lots, immutable sample results, nonconformance records and append-only disposition history. V018 seeds two stroller final-inspection plans, five characteristics, one failed lot with 15 samples and an open NCR, plus one open lot for the second stroller model. Sample-result acceptance is evaluated by the quality service; the migration seed represents a historical failed inspection.
+V017 creates tenant-composite quality plans and characteristics, inspection lots, immutable sample results, nonconformance records and append-only disposition history. The demo fixture `db/demo/V018__demo_stroller_quality_inspection.sql` seeds two stroller final-inspection plans, five characteristics, one failed lot with 15 samples and an open NCR, plus one open lot for the second stroller model. Sample-result acceptance is evaluated by the quality service; the demo seed represents a historical failed inspection.
+
+## Migration versioning rule
+
+Do not reuse an existing version prefix. V002 is reserved for `V002__warm_flow_tenant_extension.sql`; all schema additions after V017 must use the next unused version (V018 is already occupied by the demo fixture filename but is outside the schema migration directory; verify both directories before selecting a new version). The retired duplicate `V002__mom_manufacturing_execution.sql` was removed before any database application. The proposed manufacturing execution schema is a design contract only and must be reconciled with V009/V015/V017 before a new migration is authored.
