@@ -37,6 +37,10 @@ public final class JdbcFinishedGoodsReceiptService {
             FinishedGoodsReceiptReceipt replay=findByKey(c);
             if(replay!=null) return verifyReplay(c,replay);
             WorkOrder w=lockWorkOrder(c.tenantId(),c.workOrderNo());
+            // Recheck after acquiring the serialized work-order lock. A concurrent retry may
+            // have committed while this transaction waited; the initial snapshot read is stale.
+            replay=findByKey(c);
+            if(replay!=null) return verifyReplay(c,replay);
             if(!"COMPLETED".equals(w.status)) throw new InventoryReservationException("Finished goods can only be received from a completed work order");
             if(w.lotNo==null||!w.lotNo.equals(c.lotNo())) throw new InventoryReservationException("Finished goods lot must match the work order lot");
             Integer warehouse=jdbc.queryForObject("""
