@@ -1,0 +1,57 @@
+name: MOM Complete Source Bundle
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-bundle:
+    name: Package complete source including Git submodules
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout complete source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Verify required source modules
+        run: |
+          test -f frontend/plus-ui/package.json
+          test -f framework/ruoyi-vue-plus/pom.xml
+          test -f mom-extensions/mom-ruoyi-integration/pom.xml
+          test -d db/migration
+          test -d docs
+          git submodule status --recursive
+
+      - name: Create self-contained source archive
+        run: |
+          mkdir -p dist-package
+          rsync -a \
+            --exclude='.git' \
+            --exclude='*/.git' \
+            --exclude='node_modules' \
+            --exclude='**/node_modules' \
+            --exclude='target' \
+            --exclude='**/target' \
+            --exclude='dist' \
+            --exclude='**/dist' \
+            ./ dist-package/mom_System/
+          cd dist-package
+          zip -qr "mom_System-develop-${GITHUB_SHA}.zip" mom_System
+          sha256sum "mom_System-develop-${GITHUB_SHA}.zip" > "mom_System-develop-${GITHUB_SHA}.zip.sha256"
+
+      - name: Upload complete source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: mom-System-complete-source-${{ github.sha }}
+          path: |
+            dist-package/mom_System-develop-${{ github.sha }}.zip
+            dist-package/mom_System-develop-${{ github.sha }}.zip.sha256
+          if-no-files-found: error
+          retention-days: 30
