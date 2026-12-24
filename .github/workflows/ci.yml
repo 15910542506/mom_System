@@ -134,6 +134,8 @@ jobs:
           node-version: '22.12.0'
           cache: pnpm
           cache-dependency-path: frontend/plus-ui/pnpm-lock.yaml
+      - name: Apply MOM frontend overlay
+        run: ./scripts/apply-mom-frontend-overlay.sh
       - name: Install dependencies
         working-directory: frontend/plus-ui
         run: pnpm install --frozen-lockfile
