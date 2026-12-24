@@ -112,13 +112,16 @@ public final class JdbcBomRevisionService {
             if (!"DRAFT".equals(bom.status))
                 throw new IllegalStateException("Only DRAFT BOM revisions can be released");
 
-            // The parent-material mutex serializes all releases for this tenant/material.
-            // A locking range scan is unnecessary and would introduce avoidable gap/row locks.
+            // Use a current/locking read: under MySQL REPEATABLE READ, a plain SELECT
+            // may reuse a snapshot established before waiting for the parent-material mutex.
+            // The parent mutex is acquired first, so this range lock cannot deadlock with
+            // another release following the same lock order.
             List<DateRange> releasedRanges = jdbc.query("""
                     SELECT effective_from, effective_to
                       FROM mom_bom
                      WHERE tenant_id = ? AND parent_material_code = ? AND bom_status = 'RELEASED'
                        AND deleted = 0 AND id <> ?
+                     FOR UPDATE
                     """, RANGE_MAPPER, tenantId, bom.parentMaterialCode, bom.id);
             for (DateRange range : releasedRanges) {
                 if (overlaps(bom.effectiveFrom, bom.effectiveTo, range.from, range.to))
