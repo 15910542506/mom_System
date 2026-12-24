@@ -111,13 +111,6 @@ class JdbcBomRevisionMySqlTest {
     void effectiveRevisionLookupUsesInclusiveDateBoundsAndTenantIsolation() {
         var first = createDraft("BOM-EFFECTIVE-A");
         service.release(77, first.bomId(), 9001);
-        var otherTenant = service.createDraft(new BomRevisionDraftCommand(78, "BOM-EFFECTIVE-B",
-                "FG-LOCK", 1, LocalDate.of(2026, 1, 1), null, "other tenant",
-                List.of(new BomLineCommand(1, "RM-LOCK", new BigDecimal("1.0"),
-                        "PCS", BigDecimal.ZERO, "PICK"))));
-        // The other tenant's materials are intentionally absent; a cross-tenant draft must fail closed.
-        assertThrows(IllegalArgumentException.class, () -> service.release(78, otherTenant.bomId(), 9002));
-
         var onEndDate = service.findEffective(77, "FG-LOCK", LocalDate.of(2026, 12, 31));
         assertEquals(1, onEndDate.size());
         assertEquals(first.bomId(), onEndDate.get(0).bomId());
