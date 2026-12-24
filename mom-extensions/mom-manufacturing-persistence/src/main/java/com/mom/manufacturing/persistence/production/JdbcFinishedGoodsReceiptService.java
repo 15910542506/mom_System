@@ -12,6 +12,7 @@ import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.util.List;
 import java.util.Objects;
 import java.util.function.LongSupplier;
 
@@ -47,19 +48,24 @@ public final class JdbcFinishedGoodsReceiptService {
                 SELECT id,operation_no FROM mom_work_order_operation
                  WHERE tenant_id=? AND work_order_id=? ORDER BY operation_no DESC LIMIT 1 FOR UPDATE
                 """,(rs,n)->new Operation(rs.getLong(1),rs.getInt(2)),c.tenantId(),w.id);
-            Integer passed=jdbc.queryForObject("""
-                SELECT COUNT(*) FROM mom_inspection_lot
+            List<BigDecimal> passedLots=jdbc.query("""
+                SELECT passed_quantity FROM mom_inspection_lot
                  WHERE tenant_id=? AND source_document_type='WORK_ORDER_OPERATION'
                    AND source_document_no=? AND source_document_line_id=?
                    AND inspection_type='FINAL' AND lot_status='PASSED' AND batch_no=?
-                """,Integer.class,c.tenantId(),w.no,op.id,c.lotNo());
-            if(passed==null||passed==0) throw new InventoryReservationException("A PASSED final inspection lot is required before finished goods receipt");
+                 FOR UPDATE
+                """,(rs,n)->rs.getBigDecimal(1),c.tenantId(),w.no,op.id,c.lotNo());
+            BigDecimal qualified=passedLots.stream().reduce(BigDecimal.ZERO,BigDecimal::add);
+            if(qualified.signum()<=0) throw new InventoryReservationException("A PASSED final inspection lot with qualified quantity is required before finished goods receipt");
             BigDecimal already=jdbc.queryForObject("""
                 SELECT COALESCE(SUM(receipt_quantity),0) FROM mom_finished_goods_receipt
                  WHERE tenant_id=? AND work_order_id=? AND receipt_status='POSTED'
                 """,BigDecimal.class,c.tenantId(),w.id);
-            BigDecimal remaining=w.completed.subtract(already==null?BigDecimal.ZERO:already);
+            BigDecimal alreadyReceived=already==null?BigDecimal.ZERO:already;
+            BigDecimal remaining=w.completed.subtract(alreadyReceived);
             if(c.quantity().compareTo(remaining)>0) throw new InventoryReservationException("Finished goods receipt exceeds unreceived good production quantity");
+            BigDecimal remainingQualified=qualified.subtract(alreadyReceived);
+            if(c.quantity().compareTo(remainingQualified)>0) throw new InventoryReservationException("Finished goods receipt exceeds final inspection qualified quantity");
 
             String movementNo="FG-"+c.receiptNo();
             String movementKey="FG:"+c.receiptNo();
