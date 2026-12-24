@@ -27,6 +27,8 @@ class MomWorkflowGovernanceConfigurationTest {
                 () -> (actor, taskId, operation) -> Set.of(1001L));
             context.registerBean(WorkflowInstanceOperationPolicy.class,
                 () -> (actor, instanceId, operation) -> {});
+            context.registerBean(WorkflowStartPolicy.class,
+                () -> (actor, request) -> assertEquals(7L, actor.userId()));
             context.register(MomWorkflowGovernanceConfiguration.class);
             context.refresh();
 
@@ -34,6 +36,7 @@ class MomWorkflowGovernanceConfigurationTest {
                 context.getBean(WorkflowOperationPolicy.class));
             assertNotNull(context.getBean(WorkflowMutationBoundary.class));
             assertNotNull(context.getBean(WorkflowInstanceMutationBoundary.class));
+            assertNotNull(context.getBean(WorkflowStartMutationBoundary.class));
         }
     }
 }
