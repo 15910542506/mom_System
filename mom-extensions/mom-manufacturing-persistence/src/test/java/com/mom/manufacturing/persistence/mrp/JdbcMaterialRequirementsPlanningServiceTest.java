@@ -49,13 +49,13 @@ class JdbcMaterialRequirementsPlanningServiceTest {
         assertEquals(2,result.requirements().size());
         assertEquals(1,result.substitutions().size());
         assertEquals("RM-003",result.substitutions().get(0).plannedMaterialCode());
-        assertEquals(new BigDecimal("3"),result.requirements().stream()
-            .filter(x->x.materialCode().equals("RM-003")).findFirst().orElseThrow().requiredQuantity());
+        assertEquals(0,new BigDecimal("3").compareTo(result.requirements().stream()
+            .filter(x->x.materialCode().equals("RM-003")).findFirst().orElseThrow().requiredQuantity()));
         var rm1=result.shortages().stream().filter(x->x.materialCode().equals("RM-001")).findFirst().orElseThrow();
-        assertEquals(new BigDecimal("3"),rm1.availableQuantity());
-        assertEquals(new BigDecimal("7"),rm1.shortageQuantity());
+        assertEquals(0,new BigDecimal("3").compareTo(rm1.availableQuantity()));
+        assertEquals(0,new BigDecimal("7").compareTo(rm1.shortageQuantity()));
         var rm3=result.purchaseSuggestions().stream().filter(x->x.materialCode().equals("RM-003")).findFirst().orElseThrow();
-        assertEquals(new BigDecimal("3"),rm3.suggestedQuantity());
+        assertEquals(0,new BigDecimal("3").compareTo(rm3.suggestedQuantity()));
         assertEquals(LocalDate.parse("2026-12-24"),rm3.requiredDate());
     }
 
