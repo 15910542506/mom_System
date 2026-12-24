@@ -30,11 +30,15 @@ public final class BomRevisionSelector {
     private static void validateNoOverlaps(List<BomRevision> revisions) {
         List<BomRevision> released = revisions.stream().filter(r -> r.status() == BomRevision.Status.RELEASED)
             .sorted(Comparator.comparing(BomRevision::effectiveFrom)).toList();
-        for (int i = 1; i < released.size(); i++) {
-            BomRevision previous = released.get(i - 1), current = released.get(i);
-            if (previous.effectiveTo() == null || !current.effectiveFrom().isAfter(previous.effectiveTo()))
+        BomRevision furthest = null;
+        for (BomRevision current : released) {
+            if (furthest != null && (furthest.effectiveTo() == null
+                || !current.effectiveFrom().isAfter(furthest.effectiveTo())))
                 throw new IllegalStateException("Overlapping released BOM revisions: "
-                    + previous.revision() + " and " + current.revision());
+                    + furthest.revision() + " and " + current.revision());
+            if (furthest == null || furthest.effectiveTo() != null
+                && (current.effectiveTo() == null || current.effectiveTo().isAfter(furthest.effectiveTo())))
+                furthest = current;
         }
     }
     private static String requireText(String value, String name) {
