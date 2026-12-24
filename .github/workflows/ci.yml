@@ -381,40 +381,8 @@ jobs:
           cache-dependency-path: |
             framework/ruoyi-vue-plus/**/pom.xml
             mom-extensions/**/pom.xml
-      - name: Build and install SnailJob 2.0.2 client
-        working-directory: .ci/snail-job
-        run: mvn -B -U -Djava.version=17 -Dmaven.compiler.source=17 -Dmaven.compiler.target=17 -pl snail-job-client-starter -am -DskipTests install
-      - name: Install RuoYi host modules required by MOM integration
-        working-directory: framework/ruoyi-vue-plus
-        run: |
-          chmod +x mvnw
-          ./mvnw -B -U -Djava.version=17 -pl ruoyi-common/ruoyi-common-satoken,ruoyi-common/ruoyi-common-mybatis,ruoyi-modules/ruoyi-system,ruoyi-modules/ruoyi-job,ruoyi-modules/ruoyi-workflow -am -DskipTests install
-      - name: Install complete MOM runtime integration reactor
-        run: mvn -B -U -f mom-extensions/pom.xml -Pruoyi-integration -DskipTests install
-      - name: Package full executable RuoYi Admin host on Java 17
-        working-directory: framework/ruoyi-vue-plus
-        run: ./mvnw -B -U -Djava.version=17 -pl ruoyi-admin -am -DskipTests package
-      - name: Verify executable contains MOM and excludes Snail AI
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import zipfile
-
-          jar = Path("framework/ruoyi-vue-plus/ruoyi-admin/target/ruoyi-admin.jar")
-          if not jar.is_file():
-              raise SystemExit(f"Expected executable JAR was not created: {jar}")
-          with zipfile.ZipFile(jar) as archive:
-              names = archive.namelist()
-              libs = [name.rsplit("/", 1)[-1].lower() for name in names if name.startswith("BOOT-INF/lib/")]
-              if not any("mom-ruoyi-integration" in name for name in libs):
-                  raise SystemExit("MOM RuoYi integration is missing from the executable JAR")
-              if any("snail-ai" in name or "ruoyi-ai-" in name for name in libs):
-                  raise SystemExit("Snail AI / ruoyi-ai unexpectedly remains in the Java 17 runtime")
-              app_classes = [name for name in names if name.startswith("BOOT-INF/classes/") and name.endswith(".class")]
-              if not app_classes:
-                  raise SystemExit("Executable JAR contains no application classes")
-          print(f"Verified executable JAR: {jar} ({jar.stat().st_size} bytes), MOM integration present, Snail AI excluded")
-          PY
+      - name: Build and verify complete Java 17 Admin executable with transient repository retries
+        run: bash ./scripts/ci/build-ruoyi-admin-java17.sh
       - name: Install runtime smoke-test clients
         run: |
           sudo apt-get update
