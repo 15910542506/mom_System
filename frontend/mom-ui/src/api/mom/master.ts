@@ -43,3 +43,8 @@ export const createMomCustomer = (data: Record<string, any>) =>
   request({ url: `${base}/customers`, method: 'post', data });
 export const updateMomCustomer = (code: string, data: Record<string, any>) =>
   request({ url: `${base}/customers/${encodeURIComponent(code)}`, method: 'put', data });
+
+export const getMomInventoryBalance = (materialCode: string, warehouseCode: string) =>
+  request({ url: `${base}/inventory/balances/${encodeURIComponent(materialCode)}/${encodeURIComponent(warehouseCode)}`, method: 'get' });
+export const listMomInventoryTransactions = (params: { materialCode?: string; warehouseCode?: string; limit?: number }) =>
+  request({ url: `${base}/inventory/transactions`, method: 'get', params });
