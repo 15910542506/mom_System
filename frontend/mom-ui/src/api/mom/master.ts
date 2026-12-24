@@ -141,3 +141,10 @@ export const postMomWipTransfer = (data: Record<string, any>) =>
 
 export const findMomWorkOrder = (workOrderNo: string) =>
   request({ url: `${base}/work-orders/${encodeURIComponent(workOrderNo)}`, method: 'get' });
+
+export const listMomQualityPlans = (params: { keyword?: string; status?: string; limit?: number }) =>
+  request({ url: `${base}/quality/plans`, method: 'get', params });
+export const createMomQualityPlanDraft = (data: Record<string, any>) =>
+  request({ url: `${base}/quality/plans/drafts`, method: 'post', data });
+export const releaseMomQualityPlan = (planId: number) =>
+  request({ url: `${base}/quality/plans/${planId}/release`, method: 'post' });
