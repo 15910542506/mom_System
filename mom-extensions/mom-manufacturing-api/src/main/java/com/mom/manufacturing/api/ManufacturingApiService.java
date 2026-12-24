@@ -18,29 +18,32 @@ import java.util.Objects;
  */
 public final class ManufacturingApiService {
     private final ManufacturingPersistencePort persistence;
+    private final ManufacturingPermissionChecker permissions;
 
-    public ManufacturingApiService(ManufacturingPersistencePort persistence) {
+    public ManufacturingApiService(ManufacturingPersistencePort persistence, ManufacturingPermissionChecker permissions) {
         this.persistence = Objects.requireNonNull(persistence, "persistence");
+        this.permissions = Objects.requireNonNull(permissions, "permissions");
     }
 
     public InventoryReservationReceipt reserve(ReserveRequest request) {
-        TenantIdentity actor = identity();
+        TenantIdentity actor = authorized("mom:inventory:reservation:add");
         return persistence.reserve(new InventoryReservationCommand(actor.tenantId(), request.reservationNo(),
                 request.lineNo(), request.sourceDocumentType(), request.sourceDocumentNo(),
                 request.materialCode(), request.warehouseCode(), request.quantity()));
     }
 
     public InventoryReservationReceipt releaseReservation(String reservationNo, int lineNo) {
-        return persistence.releaseReservation(identity().tenantId(), reservationNo, lineNo);
+        TenantIdentity actor = authorized("mom:inventory:reservation:release");
+        return persistence.releaseReservation(actor.tenantId(), reservationNo, lineNo);
     }
 
     public InventoryReservationReceipt consumeReservation(String reservationNo, int lineNo) {
-        TenantIdentity actor = identity();
+        TenantIdentity actor = authorized("mom:inventory:reservation:consume");
         return persistence.consumeReservation(actor.tenantId(), reservationNo, lineNo, actor.userId());
     }
 
     public RoutingRevisionReceipt createRoutingDraft(RoutingDraftRequest request) {
-        TenantIdentity actor = identity();
+        TenantIdentity actor = authorized("mom:routing:add");
         List<RoutingOperationCommand> operations = request.operations().stream()
                 .map(op -> new RoutingOperationCommand(op.operationNo(), op.operationCode(), op.operationName(),
                         op.workCenterCode(), op.standardSetupMinutes(), op.standardRunMinutes(), op.outsource()))
@@ -51,16 +54,20 @@ public final class ManufacturingApiService {
     }
 
     public RoutingRevisionReceipt releaseRouting(long routingId) {
-        return persistence.releaseRouting(identity().tenantId(), routingId);
+        TenantIdentity actor = authorized("mom:routing:release");
+        return persistence.releaseRouting(actor.tenantId(), routingId);
     }
 
     public List<RoutingRevisionReceipt> findEffectiveRoutings(String parentMaterialCode, LocalDate productionDate) {
-        return persistence.findEffectiveRoutings(identity().tenantId(), parentMaterialCode, productionDate);
+        TenantIdentity actor = authorized("mom:routing:query");
+        return persistence.findEffectiveRoutings(actor.tenantId(), parentMaterialCode, productionDate);
     }
 
-    private TenantIdentity identity() {
-        return TenantContext.current().orElseThrow(
+    private TenantIdentity authorized(String permission) {
+        TenantIdentity actor = TenantContext.current().orElseThrow(
                 () -> new ManufacturingAccessDeniedException("Authenticated tenant context is required"));
+        permissions.requirePermission(permission);
+        return actor;
     }
 
     public record ReserveRequest(String reservationNo, int lineNo, String sourceDocumentType,

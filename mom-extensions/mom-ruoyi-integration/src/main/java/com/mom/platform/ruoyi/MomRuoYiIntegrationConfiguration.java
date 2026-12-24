@@ -1,6 +1,7 @@
 package com.mom.platform.ruoyi;
 
 import com.mom.platform.security.AuthenticatedUserIdProvider;
+import com.mom.manufacturing.api.ManufacturingPermissionChecker;
 import com.mom.platform.security.MomPlatformSecurityConfiguration;
 import com.mom.platform.security.TenantContextInterceptor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -23,6 +24,12 @@ public class MomRuoYiIntegrationConfiguration {
     @ConditionalOnMissingBean(AuthenticatedUserIdProvider.class)
     public AuthenticatedUserIdProvider momAuthenticatedUserIdProvider() {
         return new RuoYiAuthenticatedUserIdProvider();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ManufacturingPermissionChecker.class)
+    public ManufacturingPermissionChecker momManufacturingPermissionChecker() {
+        return new RuoYiManufacturingPermissionChecker();
     }
 
     @Bean

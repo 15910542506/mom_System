@@ -27,7 +27,7 @@ class ManufacturingApiServiceTest {
                         InventoryReservationReceipt.Status.RESERVED);
             }
         };
-        ManufacturingApiService service = new ManufacturingApiService(port);
+        ManufacturingApiService service = new ManufacturingApiService(port, permission -> { });
         try (var ignored = TenantContext.open(new TenantIdentity(41, 9001, 0))) {
             service.reserve(new ManufacturingApiService.ReserveRequest("RES-1", 1, "MO", "MO-1",
                     "MAT-1", "WH-1", new BigDecimal("3.000")));
@@ -38,7 +38,7 @@ class ManufacturingApiServiceTest {
 
     @Test
     void deniesCallsWithoutTenantContext() {
-        ManufacturingApiService service = new ManufacturingApiService(new StubPort());
+        ManufacturingApiService service = new ManufacturingApiService(new StubPort(), permission -> { });
         assertThrows(ManufacturingAccessDeniedException.class, () ->
                 service.releaseReservation("RES-1", 1));
     }
@@ -53,9 +53,29 @@ class ManufacturingApiServiceTest {
             }
         };
         try (var ignored = TenantContext.open(new TenantIdentity(72, 1200, 0))) {
-            new ManufacturingApiService(port).consumeReservation("RES-2", 1);
+            new ManufacturingApiService(port, permission -> { }).consumeReservation("RES-2", 1);
         }
         assertArrayEquals(new long[]{72, 1200}, captured.get());
+    }
+
+
+    @Test
+    void checksEndpointPermissionBeforePersistenceMutation() {
+        AtomicReference<String> permission = new AtomicReference<>();
+        AtomicReference<InventoryReservationCommand> captured = new AtomicReference<>();
+        ManufacturingPersistencePort port = new StubPort() {
+            @Override public InventoryReservationReceipt reserve(InventoryReservationCommand command) {
+                captured.set(command);
+                return null;
+            }
+        };
+        try (var ignored = TenantContext.open(new TenantIdentity(8, 99, 0))) {
+            new ManufacturingApiService(port, permission::set).reserve(
+                    new ManufacturingApiService.ReserveRequest("RES-P", 1, "MO", "MO-P",
+                            "MAT-P", "WH-P", new BigDecimal("1")));
+        }
+        assertEquals("mom:inventory:reservation:add", permission.get());
+        assertNotNull(captured.get());
     }
 
     private static class StubPort implements ManufacturingPersistencePort {

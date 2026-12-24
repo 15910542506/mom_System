@@ -376,5 +376,9 @@ jobs:
           ./mvnw -B -U -Djava.version=17 -pl ruoyi-common/ruoyi-common-bom,ruoyi-modules/ruoyi-workflow -am -DskipTests install
       - name: Install MOM security core
         run: mvn -B -f mom-extensions/mom-platform-security/pom.xml -DskipTests install
+      - name: Install manufacturing persistence core
+        run: mvn -B -f mom-extensions/mom-manufacturing-persistence/pom.xml -DskipTests install
+      - name: Install manufacturing API boundary
+        run: mvn -B -f mom-extensions/mom-manufacturing-api/pom.xml -DskipTests install
       - name: Test MOM RuoYi adapter
         run: mvn -B -f mom-extensions/mom-ruoyi-integration/pom.xml test
