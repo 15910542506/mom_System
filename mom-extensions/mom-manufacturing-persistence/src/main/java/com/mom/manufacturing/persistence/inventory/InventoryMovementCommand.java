@@ -5,7 +5,13 @@ import java.util.Objects;
 
 public record InventoryMovementCommand(long tenantId, String transactionNo, String idempotencyKey,
         String materialCode, String warehouseCode, Type type, BigDecimal quantityDelta,
-        String sourceDocumentType, String sourceDocumentNo, Long actorUserId, String remark) {
+        String sourceDocumentType, String sourceDocumentNo, Long actorUserId, String remark, String lotNo) {
+    public InventoryMovementCommand(long tenantId,String transactionNo,String idempotencyKey,String materialCode,
+            String warehouseCode,Type type,BigDecimal quantityDelta,String sourceDocumentType,String sourceDocumentNo,
+            Long actorUserId,String remark) {
+        this(tenantId,transactionNo,idempotencyKey,materialCode,warehouseCode,type,quantityDelta,
+                sourceDocumentType,sourceDocumentNo,actorUserId,remark,null);
+    }
     public enum Type { RECEIPT, ISSUE, RETURN, ADJUSTMENT }
 
     public InventoryMovementCommand {
@@ -28,6 +34,7 @@ public record InventoryMovementCommand(long tenantId, String transactionNo, Stri
         if (sourceDocumentNo != null && sourceDocumentNo.length() > 96)
             throw new IllegalArgumentException("sourceDocumentNo exceeds 96 characters");
         if (remark != null && remark.length() > 500) throw new IllegalArgumentException("remark exceeds 500 characters");
+        if (lotNo != null && (lotNo.isBlank() || lotNo.length() > 64)) throw new IllegalArgumentException("lotNo must be non-blank and at most 64 characters");
     }
 
     private static void require(String value, int max, String field) {
