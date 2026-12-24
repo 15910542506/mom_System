@@ -30,6 +30,10 @@ public final class WarmFlowTaskMutationGateway {
         }
         boundary.execute(taskId, operation, targetUserIds, operation.name(), traceId, mutation);
     }
+    /** Copy recipients are checked as active tenant members and against persisted task organization scope. */
+    public void copy(long taskId, Collection<Long> targetUserIds, String traceId, Runnable mutation) {
+        boundary.execute(taskId, WorkflowOperation.COPY, targetUserIds, "COPY", traceId, mutation);
+    }
     public void updateAssignee(Collection<Long> taskIds, long targetUserId, String traceId, Runnable mutation) {
         WorkflowBatchOperationRequest request = new WorkflowBatchOperationRequest(
             taskIds, WorkflowOperation.REASSIGN, List.of(targetUserId));

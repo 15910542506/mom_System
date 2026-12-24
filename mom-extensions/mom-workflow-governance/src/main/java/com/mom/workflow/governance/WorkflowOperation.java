@@ -5,6 +5,7 @@ public enum WorkflowOperation {
     COMPLETE(true, false, false), REJECT(true, false, false),
     DELEGATE(true, true, true), TRANSFER(true, true, true),
     ADD_SIGNER(true, true, true), REMOVE_SIGNER(true, true, true),
+    COPY(true, true, true),
     REASSIGN(false, true, true), URGE(false, false, false),
     TERMINATE_TASK(false, false, false), DELETE_INSTANCE(false, false, false);
     private final boolean currentAssigneeRequired;
