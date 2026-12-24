@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
+import org.apache.ibatis.exceptions.PersistenceException;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -113,7 +114,14 @@ class MySqlTenantIsolationIntegrationTest {
     void refusesTenantScopedReadsWhenNoTrustedContextExists() {
         try (SqlSession session = sessionFactory.openSession(true)) {
             TenantIsolationMapper mapper = session.getMapper(TenantIsolationMapper.class);
-            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, mapper::countWorkOrders);
+            PersistenceException exception = org.junit.jupiter.api.Assertions.assertThrows(
+                PersistenceException.class, mapper::countWorkOrders);
+            Throwable rootCause = exception;
+            while (rootCause.getCause() != null) {
+                rootCause = rootCause.getCause();
+            }
+            org.junit.jupiter.api.Assertions.assertInstanceOf(IllegalStateException.class, rootCause);
+            org.junit.jupiter.api.Assertions.assertEquals("Tenant context is required", rootCause.getMessage());
         }
     }
 
