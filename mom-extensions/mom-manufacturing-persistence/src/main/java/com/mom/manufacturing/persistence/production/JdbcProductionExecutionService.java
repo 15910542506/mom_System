@@ -390,7 +390,8 @@ public final class JdbcProductionExecutionService {
             SELECT o.operation_no,o.operation_code,o.operation_name,o.operation_status,
                    o.planned_quantity,o.completed_quantity,o.scrapped_quantity,
                    (SELECT COUNT(*) FROM mom_work_report r
-                     WHERE r.tenant_id=o.tenant_id AND r.work_order_operation_id=o.id) report_count
+                     WHERE r.tenant_id=o.tenant_id AND r.work_order_operation_id=o.id) report_count,
+                   o.id operation_id
               FROM mom_work_order_operation o
              WHERE o.tenant_id=? AND o.work_order_id=?
              ORDER BY o.operation_no
@@ -398,7 +399,7 @@ public final class JdbcProductionExecutionService {
                 rs.getInt("operation_no"),rs.getString("operation_code"),rs.getString("operation_name"),
                 rs.getString("operation_status"),rs.getBigDecimal("planned_quantity"),
                 rs.getBigDecimal("completed_quantity"),rs.getBigDecimal("scrapped_quantity"),
-                rs.getLong("report_count")),tenantId,work.id());
+                rs.getLong("report_count"),rs.getLong("operation_id")),tenantId,work.id());
         return new WorkOrderProgressReceipt(work.workOrderNo(),work.workOrderStatus(),work.plannedQuantity(),
             work.completedQuantity(),work.scrappedQuantity(),operations);
     }
