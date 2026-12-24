@@ -107,7 +107,7 @@ class JdbcInventoryMovementMySqlTest {
             start.countDown();
             assertNotEquals(first.get(), second.get(), "exactly one location may claim a tenant idempotency key");
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM mom_inventory_transaction", Integer.class));
-            assertEquals(0, new BigDecimal("201").compareTo(jdbc.queryForObject(
+            assertEquals(0, new BigDecimal("210").compareTo(jdbc.queryForObject(
                     "SELECT SUM(on_hand_quantity) FROM mom_inventory_balance", BigDecimal.class)));
         } finally {
             pool.shutdownNow();

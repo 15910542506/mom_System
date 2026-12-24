@@ -97,11 +97,8 @@ public final class JdbcInventoryMovementService {
                 VALUES (?, ?, ?)
                 ON DUPLICATE KEY UPDATE id = id
                 """, nextId(), command.tenantId(), command.idempotencyKey());
-        jdbc.queryForObject("""
-                SELECT id FROM mom_inventory_idempotency_lock
-                 WHERE tenant_id = ? AND idempotency_key = ?
-                 FOR UPDATE
-                """, Long.class, command.tenantId(), command.idempotencyKey());
+        // INSERT .. ON DUPLICATE KEY UPDATE acquires and retains the unique-row lock
+        // until this transaction commits; no follow-up read is required.
     }
 
     private InventoryMovementReceipt replay(InventoryMovementCommand command, InventoryMovementReceipt prior) {
