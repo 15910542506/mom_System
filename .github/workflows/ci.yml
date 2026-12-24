@@ -178,7 +178,7 @@ jobs:
           cache: maven
       - name: Run platform security tests
         working-directory: mom-extensions/mom-platform-security
-        run: mvn -B test
+        run: mvn -B -Dmaven.wagon.http.retryHandler.count=5 test
 
   workflow-governance:
     name: Workflow ownership governance tests (JDK 17)
