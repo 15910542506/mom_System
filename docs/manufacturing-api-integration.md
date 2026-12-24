@@ -36,7 +36,7 @@ The host must provide the production DataSource, a durable collision-safe LongSu
 
 ## Security contract
 
-Every endpoint checks a dedicated permission before persistence. Keys: `mom:customer:query|add|edit|status`, `mom:supplier:query|add|edit|status`, `mom:purchase-order:query|add|release`, `mom:purchase-receipt:query|add`, `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:balance:query|transaction:query|receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`, `mom:work-order-material:add|supplement:approve|post`, and `mom:wip:transfer`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
+Every endpoint checks a dedicated permission before persistence. Keys: `mom:customer:query|add|edit|status`, `mom:supplier:query|add|edit|status`, `mom:purchase-order:query|add|release`, `mom:purchase-receipt:query|add`, `mom:material:query|add|edit|status`, `mom:warehouse:query|add|edit|status`, `mom:inventory:balance:query|transaction:query|receipt:add|issue:add|return:add|adjustment:add|reservation:add|release|consume`, `mom:routing:add|release|query`, `mom:bom:add|release|query`, and `mom:bom:substitute:add|release|query`, `mom:work-order-material:add|supplement:approve|post`, `mom:wip:transfer`, `mom:finished-goods:receipt:add`, and `mom:sales-shipment:add`. Tenant and actor IDs are never accepted in request DTOs; they come only from authenticated TenantContext. Missing context fails closed.
 
 ## Limitations
 
@@ -51,8 +51,9 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - `POST /mom/api/v1/sales-orders/{salesOrderNo}/confirm`: DRAFT -> CONFIRMED.
 - `POST /mom/api/v1/sales-orders/{salesOrderNo}/release`: CONFIRMED -> RELEASED.
 - `POST /mom/api/v1/sales-orders/{salesOrderNo}/cancel`: cancel DRAFT or CONFIRMED only.
+- `POST /mom/api/v1/sales-shipments`: post one or more shipment lines against released sales-order lines; each line specifies the order-line ID, warehouse, lot and quantity. Shipment posting atomically deducts aggregate/lot stock, appends ISSUE ledger entries, updates shipped quantities and transitions the sales order to PARTIAL_SHIPPED or SHIPPED. Tenant-scoped idempotency prevents duplicate shipping.
 - Permissions: `mom:sales-order:add`, `mom:sales-order:query`, `mom:sales-order:confirm`, `mom:sales-order:release`, `mom:sales-order:cancel`.
-- Draft creation validates enabled tenant customer/material, material base unit, date range, quantity/price precision and totals in a database transaction. Confirm/release lock the order and revalidate customer/material state. Shipped quantities and fulfillment are intentionally not writable through these endpoints; shipping/inventory posting requires a separate transactional workflow.
+- Draft creation validates enabled tenant customer/material, material base unit, date range, quantity/price precision and totals in a database transaction. Confirm/release lock the order and revalidate customer/material state. Shipped quantities are writable only through the transactional sales shipment endpoint.
 
 
 ## Production order, work order and shop-floor reporting
@@ -71,7 +72,7 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - Trace query permission: `mom:production-trace:query`. Trace event actor identity is taken from the authenticated user; tenant and source references are checked by tenant-composite foreign keys.
 - Query permissions: `mom:work-report:query` for report history and `mom:work-order:query` for progress. Both derive tenant identity from the authenticated request; no tenant ID is accepted from query parameters.
 - Permissions: `mom:production-order:add|query|release`, `mom:work-order:add|query|release|dispatch`, `mom:work-report:add`.
-- Scope note: work-order material issue/return/supplement and WIP transfer endpoints are now exposed below. Quality rework automation, finished-goods receipt, sales shipment posting, work-center capacity scheduling and host-level authenticated end-to-end verification remain separate release gates.
+- Scope note: work-order material issue/return/supplement, WIP transfer, finished-goods receipt and sales shipment endpoints are implemented. Work-center capacity scheduling and host-level authenticated end-to-end verification remain separate release gates.
 
 
 ## Material requirements planning (MRP)
@@ -91,7 +92,7 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - Failed lots automatically create a nonconformance record.
 - `GET /mom/api/v1/quality/nonconformances/{ncrNo}`, `POST /quality/nonconformances/{ncrNo}/disposition`, `POST /quality/nonconformances/{ncrNo}/close`: query, record disposition and close NCR with append-only disposition history.
 - Permissions: `mom:quality:lot:add|query`, `mom:quality:result:add`, `mom:quality:ncr:query|disposition|close`.
-- REWORK disposition creates a tenant-scoped rework work order in the same transaction as the NCR disposition/history update. The rework order links to the NCR and parent work order, uses the defective quantity, and snapshots the failed operation plus all downstream routing operations. Repeating the same disposition does not create duplicate rework orders.
+- REWORK disposition creates a tenant-scoped rework work order in the same transaction as the NCR disposition/history update. The response includes `reworkWorkOrderNo`; the rework order links to the NCR and parent work order, uses the defective quantity, and snapshots the failed operation plus all downstream routing operations. Repeating the same disposition does not create duplicate rework orders.
 - REJECT and RETURN_TO_SUPPLIER remain audited quality dispositions; automated scrap posting and supplier return posting are separate inventory/purchasing workflows and are not implied by changing the NCR disposition.
 - V022 adds `work_order_type`, `parent_work_order_id` and `rework_source_ncr_id` to `mom_work_order`; a unique tenant/NCR key prevents duplicate rework work orders.
 
@@ -112,3 +113,9 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - Transfers must move forward in routing sequence, cannot exceed untransferred good quantity reported at the source operation, and cannot exceed the target operation's remaining planned receipt capacity. The tenant-scoped transfer ledger is immutable and idempotent.
 - Downstream operation reports are capped by WIP received from preceding operations; the first routing operation is not subject to an inbound-WIP gate.
 - Permission: `mom:wip:transfer`.
+
+## Finished goods receipt
+
+- `POST /mom/api/v1/finished-goods/receipts`: post a receipt for a completed work order with `receiptNo`, `idempotencyKey`, `workOrderNo`, `warehouseCode`, `lotNo`, positive `quantity`, `receivedAt` and optional `remark`.
+- The lot must match the work-order lot, the work order must be COMPLETED, and a PASSED FINAL inspection lot must exist for the final operation and batch. The quantity cannot exceed completed good quantity not already received.
+- Posting updates aggregate and lot inventory, appends a RECEIPT ledger row linked to work order/final operation, and records the receipt in one transaction. Permission: `mom:finished-goods:receipt:add`.
