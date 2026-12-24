@@ -65,6 +65,9 @@ Purchase-order update/cancel endpoints, receipt cancel/return workflows, multi-l
 - `GET /mom/api/v1/work-orders/{workOrderNo}`, `POST /work-orders/{workOrderNo}/release`: detail and release.
 - `POST /mom/api/v1/work-orders/{workOrderNo}/operations/{operationNo}/dispatch`: dispatch in routing sequence; prior operations must be completed or skipped.
 - `POST /mom/api/v1/work-reports`: append an immutable report. Operator identity is taken from authenticated context, not request payload. Tenant-scoped idempotency key rejects reuse with different report content. Operation, work-order and production-order quantities are updated transactionally; order completion is driven by final-operation reports.
+- `GET /mom/api/v1/work-orders/{workOrderNo}/reports?operationNo=...&limit=50`: tenant-scoped immutable report history, optionally filtered by operation; limit is 1–200 and results are newest first.
+- `GET /mom/api/v1/work-orders/{workOrderNo}/progress`: tenant-scoped work-order totals plus operation-level planned/good/scrap quantities, status and report counts. Values are read from persisted work-order snapshots and report records.
+- Query permissions: `mom:work-report:query` for report history and `mom:work-order:query` for progress. Both derive tenant identity from the authenticated request; no tenant ID is accepted from query parameters.
 - Permissions: `mom:production-order:add|query|release`, `mom:work-order:add|query|release|dispatch`, `mom:work-report:add`.
 - Scope note: quality inspection, material issue/backflush, WIP transfer between operations, work-center capacity scheduling and production completion inventory posting remain separate implementation tasks. Reports currently represent final-operation good/scrap quantities for completed production totals.
 
