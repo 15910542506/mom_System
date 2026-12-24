@@ -55,10 +55,15 @@ public final class JdbcSalesShipmentService {
                 BigDecimal remaining=orderLine.ordered.subtract(orderLine.shipped);
                 if(line.quantity().compareTo(remaining)>0)
                     throw new InventoryReservationException("Shipment exceeds remaining sales order line quantity");
+                Integer material=jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM mom_material WHERE tenant_id=? AND material_code=?
+                      AND material_status='ENABLED' AND deleted=0
+                    """,Integer.class,c.tenantId(),orderLine.material);
                 Integer warehouse=jdbc.queryForObject("""
                     SELECT COUNT(*) FROM mom_warehouse WHERE tenant_id=? AND warehouse_code=?
                       AND warehouse_status='ENABLED' AND deleted=0
                     """,Integer.class,c.tenantId(),line.warehouseCode());
+                if(material==null||material!=1) throw new InventoryReservationException("Shipment material is missing or disabled");
                 if(warehouse==null||warehouse!=1) throw new InventoryReservationException("Shipment warehouse is missing or disabled");
                 String txnNo=c.shipmentNo()+"-"+line.lineNo();
                 String key=c.shipmentNo()+":"+line.lineNo();
@@ -81,7 +86,7 @@ public final class JdbcSalesShipmentService {
                     """,nextId(),c.tenantId(),shipmentId,order.id,line.salesOrderLineId(),line.lineNo(),
                         orderLine.material,line.warehouseCode(),line.lotNo(),line.quantity(),txnId,line.remark());
                 total=total.add(line.quantity());
-                posted.add(new ShipmentLineReceipt(line.lineNo(),orderLine.material,line.warehouseCode(),
+                posted.add(new ShipmentLineReceipt(line.lineNo(),line.salesOrderLineId(),orderLine.material,line.warehouseCode(),
                     line.lotNo(),line.quantity(),movement.transactionNo()));
             }
             Integer openLines=jdbc.queryForObject("""
@@ -92,7 +97,7 @@ public final class JdbcSalesShipmentService {
                 UPDATE mom_sales_order SET order_status=?
                  WHERE tenant_id=? AND id=?
                 """,openLines==null||openLines==0?"SHIPPED":"PARTIAL_SHIPPED",c.tenantId(),order.id);
-            return new SalesShipmentReceipt(c.shipmentNo(),c.salesOrderNo(),"POSTED",posted.size(),total,posted,false);
+            return new SalesShipmentReceipt(c.shipmentNo(),c.salesOrderNo(),"POSTED",posted.size(),posted,false);
         });
     }
 
@@ -108,24 +113,25 @@ public final class JdbcSalesShipmentService {
             if(!h.shipmentNo.equals(c.shipmentNo())||!h.salesOrderNo.equals(c.salesOrderNo()))
                 throw new InventoryReservationException("Sales shipment idempotency key was reused with a different order");
             List<ShipmentLineReceipt> lines=jdbc.query("""
-                SELECT l.line_no,l.material_code,l.warehouse_code,l.lot_no,l.shipped_quantity,t.transaction_no
+                SELECT l.line_no,l.sales_order_line_id,l.material_code,l.warehouse_code,l.lot_no,l.shipped_quantity,t.transaction_no
                   FROM mom_sales_shipment_line l JOIN mom_inventory_transaction t
                     ON t.tenant_id=l.tenant_id AND t.id=l.inventory_transaction_id
                  WHERE l.tenant_id=? AND l.shipment_id=? ORDER BY l.line_no
-                """,(rs,n)->new ShipmentLineReceipt(rs.getInt(1),rs.getString(2),rs.getString(3),
-                    rs.getString(4),rs.getBigDecimal(5),rs.getString(6)),c.tenantId(),h.id);
+                """,(rs,n)->new ShipmentLineReceipt(rs.getInt(1),rs.getLong(2),rs.getString(3),rs.getString(4),
+                    rs.getString(5),rs.getBigDecimal(6),rs.getString(7)),c.tenantId(),h.id);
             if(lines.size()!=c.lines().size()) throw new InventoryReservationException("Sales shipment idempotency payload line count differs");
             BigDecimal total=BigDecimal.ZERO;
             for(int i=0;i<lines.size();i++) {
                 ShipmentLineReceipt old=lines.get(i);
                 SalesShipmentCommand.Line requested=c.lines().stream().filter(x->x.lineNo()==old.lineNo()).findFirst()
                     .orElseThrow(()->new InventoryReservationException("Sales shipment idempotency payload differs"));
-                if(!old.warehouseCode().equals(requested.warehouseCode())||!old.lotNo().equals(requested.lotNo())
+                if(old.salesOrderLineId()!=requested.salesOrderLineId()
+                    ||!old.warehouseCode().equals(requested.warehouseCode())||!old.lotNo().equals(requested.lotNo())
                     ||old.quantity().compareTo(requested.quantity())!=0)
                     throw new InventoryReservationException("Sales shipment idempotency key was reused with different lines");
                 total=total.add(old.quantity());
             }
-            return new SalesShipmentReceipt(h.shipmentNo,h.salesOrderNo,h.status,lines.size(),total,lines,true);
+            return new SalesShipmentReceipt(h.shipmentNo,h.salesOrderNo,h.status,lines.size(),lines,true);
         } catch(EmptyResultDataAccessException ex) { return null; }
     }
 
@@ -148,8 +154,8 @@ public final class JdbcSalesShipmentService {
     private record SalesOrder(long id,String status){}
     private record SalesOrderLine(long id,String material,BigDecimal ordered,BigDecimal shipped){}
     private record ShipmentHeader(long id,String shipmentNo,String salesOrderNo,String status){}
-    public record ShipmentLineReceipt(int lineNo,String materialCode,String warehouseCode,String lotNo,
+    public record ShipmentLineReceipt(int lineNo,long salesOrderLineId,String materialCode,String warehouseCode,String lotNo,
         BigDecimal quantity,String transactionNo){}
     public record SalesShipmentReceipt(String shipmentNo,String salesOrderNo,String status,int lineCount,
-        BigDecimal totalQuantity,List<ShipmentLineReceipt> lines,boolean replayed){}
+        List<ShipmentLineReceipt> lines,boolean replayed){}
 }
