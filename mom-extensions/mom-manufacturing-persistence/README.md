@@ -1,21 +1,22 @@
 # MOM Manufacturing Persistence (Java 17)
 
-JDBC persistence adapter for the V009 manufacturing and inventory schema.
+JDBC persistence adapter for V009 manufacturing/inventory and V011 purchasing schemas.
 
-## Inventory reservation transaction
+## Supplier and purchasing (V011)
 
-`JdbcInventoryReservationService` provides a single-warehouse, all-or-nothing reserve/release/consume flow:
+- \`mom_supplier\`: tenant-scoped supplier master, status, contacts, payment terms and currency.
+- \`mom_purchase_order\` / \`mom_purchase_order_line\`: order lifecycle, supplier/material/warehouse tenant-composite foreign keys, ordered/received/rejected quantities and amount constraints.
+- \`mom_purchase_receipt\` / \`mom_purchase_receipt_line\`: receiving evidence, accepted/rejected split, tenant-scoped idempotency key, and optional unique link to the immutable inventory transaction.
+- Accepted receiving quantity is designed to post a \`RECEIPT\` inventory movement in the same host transaction. The schema does not post stock itself. Production APIs must lock order and line rows, validate remaining quantity, post inventory movement, and update receipt/order statuses atomically.
 
-- Tenant ID is explicit on every database predicate. The host must derive it from authenticated tenant context, never from request input.
-- Balance and reservation rows are selected `FOR UPDATE` inside a Spring JDBC transaction.
-- Balance updates use `row_version` compare-and-set as a second concurrency guard.
-- Available stock is `max(on_hand - reserved - safety_stock, 0)`.
-- A failed reservation insert rolls back the balance update.
-- Consumption atomically decreases on-hand and reserved quantity, appends an ISSUE movement with a tenant-scoped idempotency key, and marks the reservation CONSUMED.
-- Repeated consume of an already-consumed reservation is idempotent; release is likewise idempotent after RELEASED.
+## Demo data (V012)
 
-This adapter currently supports one material/warehouse line per call. A production host still needs authenticated tenant/organization authorization, request-level permission checks, batch reservation with deterministic lock ordering, integration with work-order state transitions, and MySQL 8 concurrency tests under parallel sessions. Do not expose it as a public API until those host controls are wired.
+After V008 creates the demo tenant, V012 seeds seven stroller materials, three warehouses, three suppliers, two released purchase orders and two order lines. It is deterministic and intended only for disposable/test databases.
+
+## Inventory reservation
+
+The current adapter supports single-warehouse reserve/release/consume with row locks, optimistic versioning and idempotent consumption. Batch reservation, authenticated host API integration, production workflow transitions and multi-warehouse allocation remain open. Supplier/purchase APIs and atomic receipt posting are not yet exposed.
 
 ## Verify
 
-`mvn -B test` (Java 17).
+Run \`mvn -B test\` with Java 17.
