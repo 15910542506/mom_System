@@ -29,9 +29,9 @@ jobs:
           test -d docs
           git submodule status --recursive
 
-      - name: Create self-contained source archive
+      - name: Prepare directly extractable source tree
         run: |
-          mkdir -p dist-package
+          mkdir -p dist-package/mom_System
           rsync -a \
             --exclude='.git' \
             --exclude='*/.git' \
@@ -42,16 +42,25 @@ jobs:
             --exclude='dist' \
             --exclude='**/dist' \
             ./ dist-package/mom_System/
-          cd dist-package
-          zip -qr "mom_System-develop-${GITHUB_SHA}.zip" mom_System
-          sha256sum "mom_System-develop-${GITHUB_SHA}.zip" > "mom_System-develop-${GITHUB_SHA}.zip.sha256"
+          {
+            echo "MOM complete source bundle"
+            echo "Branch: develop"
+            echo "Commit: ${GITHUB_SHA}"
+            echo
+            echo "Pinned submodule revisions:"
+            git submodule status --recursive
+            echo
+            echo "This is a source package, not a prebuilt/runnable release."
+            echo "See docs/deployment-frontend-backend.md for current build and runtime gates."
+          } > dist-package/mom_System/SOURCE-BUNDLE.txt
+          cd dist-package/mom_System
+          sha256sum SOURCE-BUNDLE.txt > SOURCE-BUNDLE.txt.sha256
 
-      - name: Upload complete source package
+      - name: Upload directly extractable complete source
         uses: actions/upload-artifact@v4
         with:
           name: mom-System-complete-source-${{ github.sha }}
-          path: |
-            dist-package/mom_System-develop-${{ github.sha }}.zip
-            dist-package/mom_System-develop-${{ github.sha }}.zip.sha256
+          path: dist-package/mom_System/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
