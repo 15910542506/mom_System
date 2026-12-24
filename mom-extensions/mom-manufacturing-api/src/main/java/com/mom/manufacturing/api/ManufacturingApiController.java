@@ -150,6 +150,21 @@ public final class ManufacturingApiController {
     @PostMapping("/work-reports")
     public com.mom.manufacturing.persistence.production.WorkReportReceipt reportWork(@RequestBody ManufacturingApiService.WorkReportRequest request) { return service.reportWork(request); }
 
+    @PostMapping("/work-order-material-requests")
+    public com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt createWorkOrderMaterialRequest(
+            @RequestBody ManufacturingApiService.WorkOrderMaterialRequest request) { return service.createWorkOrderMaterialRequest(request); }
+    @PostMapping("/work-order-material-requests/{requestNo}/approve-supplement")
+    public com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt approveWorkOrderSupplement(
+            @PathVariable("requestNo") String no,@RequestBody ManufacturingApiService.SupplementApprovalRequest request) {
+        return service.approveWorkOrderSupplement(no,request);
+    }
+    @PostMapping("/work-order-material-requests/{requestNo}/post")
+    public com.mom.manufacturing.persistence.inventory.JdbcWorkOrderMaterialService.RequestReceipt postWorkOrderMaterialRequest(
+            @PathVariable("requestNo") String no) { return service.postWorkOrderMaterialRequest(no); }
+    @PostMapping("/wip-transfers")
+    public com.mom.manufacturing.persistence.production.JdbcWipTransferService.WipTransferReceipt postWipTransfer(
+            @RequestBody ManufacturingApiService.WipTransferRequest request) { return service.postWipTransfer(request); }
+
     @GetMapping("/sales-orders")
     public MasterPage<com.mom.manufacturing.persistence.sales.SalesOrderReceipt> searchSalesOrders(@RequestParam(value="keyword",required=false) String keyword,@RequestParam(value="status",required=false) String status,@RequestParam(value="from",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate from,@RequestParam(value="to",required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate to,@RequestParam(value="pageNum",defaultValue="1") int pageNum,@RequestParam(value="pageSize",defaultValue="20") int pageSize) {
         return service.searchSalesOrders(keyword,status,from,to,pageNum,pageSize);
