@@ -206,6 +206,26 @@ if old_merge_first in excel_builder_test:
 elif new_merge_first not in excel_builder_test:
     raise SystemExit("Unexpected ExcelBuilderTest merge range access; refusing a partial patch")
 
+# Warm-Flow workflow module Java 21 SequencedCollection calls.
+def replace_once_or_already(source, old, new, expected_count, label):
+    count = source.count(old)
+    if count == expected_count:
+        return source.replace(old, new)
+    if count == 0 and new in source:
+        return source
+    raise SystemExit(f"Unexpected {label} source (found {count} occurrences of {old!r}); refusing a partial patch")
+
+workflow_global = replace_once_or_already(
+    workflow_global, "nextTasks.getFirst()", "nextTasks.get(0)", 2, "WorkflowGlobalListener")
+workflow_start_execute = replace_once_or_already(
+    workflow_start_execute, "taskList.getFirst()", "taskList.get(0)", 1, "StartExecuteComponent")
+workflow_start_resume = replace_once_or_already(
+    workflow_start_resume, "taskList.getFirst()", "taskList.get(0)", 2, "StartResumeComponent")
+workflow_common = replace_once_or_already(
+    workflow_common, "firstBetweenNode.getFirst()", "firstBetweenNode.get(0)", 1, "FlwCommonServiceImpl")
+workflow_task = replace_once_or_already(
+    workflow_task, "nodeCodes.getFirst()", "nodeCodes.get(0)", 1, "FlwTaskServiceImpl")
+
 thread_file.write_text(thread, encoding="utf-8")
 tree_file.write_text(tree, encoding="utf-8")
 json_file.write_text(json_source, encoding="utf-8")
