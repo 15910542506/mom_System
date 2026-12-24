@@ -11,7 +11,7 @@
             <el-form-item label="入库仓库" required><el-input v-model="receiptForm.warehouseCode" maxlength="64" /></el-form-item>
             <el-form-item label="成品批次" required><el-input v-model="receiptForm.lotNo" maxlength="64" /></el-form-item>
             <el-form-item label="入库数量" required><el-input-number v-model="receiptForm.quantity" :min="0.000001" :precision="6" class="w-full" /></el-form-item>
-            <el-form-item label="入库时间" required><el-date-picker v-model="receiptForm.receivedAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" class="w-full" /></el-form-item>
+            <el-form-item label="入库时间" required><el-date-picker v-model="receiptForm.receivedAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" class="w-full" /></el-form-item>
             <el-form-item label="备注"><el-input v-model="receiptForm.remark" maxlength="500" /></el-form-item>
             <el-form-item><el-button v-hasPermi="['mom:finished-goods:receipt:post']" type="primary" :loading="saving" @click="submitReceipt">确认完工入库</el-button></el-form-item>
           </el-form>
@@ -29,7 +29,7 @@
           <template #header><div class="flex items-center justify-between"><span class="font-bold">{{activeSalesOrder.salesOrderNo}} - 发货明细</span><el-button v-hasPermi="['mom:sales-shipment:post']" type="primary" :loading="saving" @click="submitShipment">确认发货</el-button></div></template>
           <el-form :model="shipmentForm" inline>
             <el-form-item label="发货单号" required><el-input v-model="shipmentForm.shipmentNo" maxlength="64" /></el-form-item>
-            <el-form-item label="发货时间" required><el-date-picker v-model="shipmentForm.shippedAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss[Z]" /></el-form-item>
+            <el-form-item label="发货时间" required><el-date-picker v-model="shipmentForm.shippedAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" /></el-form-item>
             <el-form-item label="备注"><el-input v-model="shipmentForm.remark" maxlength="500" /></el-form-item>
           </el-form>
           <el-table :data="shipmentLines" border stripe>
