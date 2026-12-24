@@ -314,8 +314,31 @@ jobs:
         run: mvn -B -U -f mom-extensions/pom.xml test
 
   ruoyi-admin-java17:
-    name: Full RuoYi Admin package with MOM (JDK 17; Snail AI excluded)
+    name: Full RuoYi Admin package and login smoke test (JDK 17; Snail AI excluded)
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4.4
+        env:
+          MYSQL_DATABASE: mom_host_it
+          MYSQL_ROOT_PASSWORD: root-host-test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot-host-test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+      redis:
+        image: redis:7.4-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli -a redis-host-test ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+        command: ["redis-server", "--requirepass", "redis-host-test"]
     steps:
       - name: Checkout source with pinned submodules
         uses: actions/checkout@v4
@@ -372,6 +395,20 @@ jobs:
                   raise SystemExit("Executable JAR contains no application classes")
           print(f"Verified executable JAR: {jar} ({jar.stat().st_size} bytes), MOM integration present, Snail AI excluded")
           PY
+      - name: Install runtime smoke-test clients
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mysql-client redis-tools curl
+      - name: Start full Admin host, apply database migrations and verify login
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_USER: root
+          MYSQL_PASSWORD: root-host-test
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: redis-host-test
+        run: bash ./scripts/ci/verify-admin-java17-runtime.sh
 
   manufacturing-core:
     name: Manufacturing BOM and routing domain tests (JDK 17)
