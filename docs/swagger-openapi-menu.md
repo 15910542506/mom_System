@@ -37,4 +37,4 @@ MOM Controller 的接口边界见 `docs/manufacturing-api-integration.md`。`Mom
 
 ## 5. 当前边界
 
-当前 MOM 根仓库把 RuoYi 后端和 Vue 前端作为固定 Git 子模块；本轮在根仓库 MOM 扩展集成模块内完成 OpenAPI 分组、UI 依赖和文档权限拦截，不直接修改上游子模块。宿主只需将 `mom-ruoyi-integration` 模块加入 `ruoyi-admin` 的依赖。`AutoConfiguration.imports` 会自动注册 MOM 安全/文档分组；当宿主提供 `DataSource` 和唯一、持久化安全的 `LongSupplier` ID 生成器时，自动加载 `ManufacturingApiConfiguration` 与 MOM REST Controller。集成模块提供 UTC `Clock` 默认 Bean。CI 编译通过不等于宿主已启动验收；完整验收仍须对 `/v3/api-docs/6.MOM制造模块` 返回 200 且 JSON 可解析、Swagger UI 静态资源可加载、无权限用户返回 401/403、有权限用户可访问进行真实宿主 HTTP 测试。
+当前 MOM 根仓库把 RuoYi 后端和 Vue 前端作为固定 Git 子模块；本轮在根仓库 MOM 扩展集成模块内完成 OpenAPI 分组、UI 依赖和文档权限拦截，不直接修改上游子模块。宿主只需将 `mom-ruoyi-integration` 模块加入 `ruoyi-admin` 的依赖。`AutoConfiguration.imports` 会自动注册 MOM 安全/文档分组；当宿主提供 `DataSource` 和 RuoYi MyBatis-Plus `IdentifierGenerator` 时，集成模块会将宿主 Snowflake 生成器适配为 `LongSupplier`（若宿主自定义了 `LongSupplier` 则优先使用），自动加载 `ManufacturingApiConfiguration` 与 MOM REST Controller；同时提供 UTC `Clock` 默认 Bean。CI 编译通过不等于宿主已启动验收；完整验收仍须对 `/v3/api-docs/6.MOM制造模块` 返回 200 且 JSON 可解析、Swagger UI 静态资源可加载、无权限用户返回 401/403、有权限用户可访问进行真实宿主 HTTP 测试。
